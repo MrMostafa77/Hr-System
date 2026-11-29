@@ -897,7 +897,7 @@
     }
     currentView = view;
     try{ pjTabsSync(view); }catch(e){ console.error('tabs',e); }
-    document.querySelector('main')?.classList.toggle('wide-data-view', view==='attendance' || view==='reports' || view==='projectaccounts' || view==='all-employees');
+    document.querySelector('main')?.classList.toggle('wide-data-view', view==='attendance' || view==='reports' || view==='projectaccounts' || view==='all-employees' || view==='debtaging');
     document.body.classList.toggle('hr-source-readonly', !!hrSourceReadOnly);
     // Printing orientation for wide data screens. Projects, All Contracts and Coverage
     // are intentionally landscape so their full tables/columns fit on the printed page.
@@ -3767,9 +3767,9 @@
      لكل عميل وكل شهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط، وإلا يُحتسب أمر البيع.
      (لا يوجد ربط مباشر بين الأمر والفاتورة، فالمطابقة بالعميل + شهر فترة التوريد.)
      المسدد = دفعات تُدخل يدويًا | المتبقي = المستحق − المسدد | أقدم شهر متبقي: يُطبَّق المسدد على الأقدم أولًا. */
-  const dagState={q:'',hide:false}; const dagOpen=new Set(); const DAG_NODATE='nodate';
+  const dagState={q:'',hide:false}; const DAG_NODATE='nodate';
   function dagMonthLabel(m){ return m===DAG_NODATE?'بدون تاريخ':monthLabel(m); }
-  function dagCompute(){
+  function dagCompute(all){
     const calc=window.HRSales&&window.HRSales._calc, cust=new Map(), months=new Set();
     const get=n=>{ if(!cust.has(n)) cust.set(n,{name:n,m:{}}); return cust.get(n); };
     (invoices||[]).forEach(i=>{
@@ -3793,8 +3793,8 @@
       return {name:c.name,cells,total,paid,rem,pays,oldest:rem>0.005?oldest:'',age};
     });
     const q=dagState.q.trim().toLowerCase();
-    if(q) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
-    if(dagState.hide) rows=rows.filter(r=>r.rem>0.005);
+    if(q&&!all) rows=rows.filter(r=>r.name.toLowerCase().includes(q));
+    if(dagState.hide&&!all) rows=rows.filter(r=>r.rem>0.005);
     rows.sort((a,b)=>b.rem-a.rem||String(a.name).localeCompare(String(b.name),'ar'));
     const tot={total:0,paid:0,rem:0,cols:{}}; cols.forEach(m=>{ tot.cols[m]=0; });
     rows.forEach(r=>{ tot.total+=r.total; tot.paid+=r.paid; tot.rem+=r.rem; cols.forEach(m=>{ if(r.cells[m]) tot.cols[m]+=r.cells[m].amt; }); });
@@ -3803,14 +3803,10 @@
   }
   function dagTableHtml(d,edit){
     const head=`<tr><th class="pnl-name">العميل</th>${d.cols.map(m=>`<th>${escapeHtml(dagMonthLabel(m))}</th>`).join('')}<th>إجمالي المستحق</th><th>المسدد</th><th>المتبقي</th><th>أقدم شهر متبقي</th><th>العمر (شهر)</th>${edit?'<th class="no-print">الدفعات</th>':''}</tr>`;
-    const span=d.cols.length+6+(edit?1:0), can=edit&&pdrCanFinance();
+    const span=d.cols.length+6+(edit?1:0);
     const body=d.rows.map(r=>{
       const cells=d.cols.map(m=>{ const c=r.cells[m]; return c?`<td class="mono">${pnlNum(c.amt)}<small class="dag-tag ${c.type}">${c.type==='inv'?'فاتورة':'أمر بيع'}</small></td>`:'<td class="dag-empty">—</td>'; }).join('');
-      const main=`<tr><td class="pnl-name">${escapeHtml(r.name)}</td>${cells}<td class="mono pnl-tot">${pnlNum(r.total)}</td><td class="mono">${pnlNum(r.paid)}</td><td class="mono pnl-gross ${r.rem>0.005?'pnl-neg':(r.rem<-0.005?'pnl-pos':'')}">${pnlNum(r.rem)}</td><td>${r.oldest?escapeHtml(dagMonthLabel(r.oldest)):'—'}</td><td>${r.age===''?'—':r.age}</td>${edit?`<td class="no-print"><button type="button" class="btn btn-sm" data-dag-toggle="${escapeAttr(r.name)}">${dagOpen.has(r.name)?'إخفاء':'دفعات ('+r.pays.length+')'}</button></td>`:''}</tr>`;
-      if(!edit||!dagOpen.has(r.name)) return main;
-      const list=r.pays.length?r.pays.slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).map(p=>`<tr><td class="mono">${escapeHtml(p.date?fmtDMY(p.date):'—')}</td><td class="mono">${pnlNum(p.amount)}</td><td>${escapeHtml(p.note||'')}</td><td>${can?`<button type="button" class="btn btn-sm" data-dag-del="${escapeAttr(r.name)}" data-pid="${escapeAttr(p.id)}">حذف</button>`:''}</td></tr>`).join(''):'<tr><td colspan="4" class="empty-note">لا توجد دفعات مسجلة</td></tr>';
-      const form=can?`<div class="dag-form"><input type="date" data-dag-date value="${todayISO()}"><input type="number" step="0.01" min="0" data-dag-amt placeholder="المبلغ المسدد"><input type="text" data-dag-note placeholder="ملاحظة (اختياري)"><button type="button" class="btn btn-sm btn-primary" data-dag-add="${escapeAttr(r.name)}">إضافة دفعة</button></div>`:'';
-      return main+`<tr class="dag-det"><td colspan="${span}">${form}<table class="dag-pays"><thead><tr><th>التاريخ</th><th>المبلغ</th><th>ملاحظة</th><th></th></tr></thead><tbody>${list}</tbody></table></td></tr>`;
+      return `<tr><td class="pnl-name">${escapeHtml(r.name)}</td>${cells}<td class="mono pnl-tot">${pnlNum(r.total)}</td><td class="mono">${pnlNum(r.paid)}</td><td class="mono pnl-gross ${r.rem>0.005?'pnl-neg':(r.rem<-0.005?'pnl-pos':'')}">${pnlNum(r.rem)}</td><td>${r.oldest?escapeHtml(dagMonthLabel(r.oldest)):'—'}</td><td>${r.age===''?'—':r.age}</td>${edit?`<td class="no-print"><button type="button" class="btn btn-sm" data-dag-open="${escapeAttr(r.name)}">دفعات (${r.pays.length})</button></td>`:''}</tr>`;
     }).join('')||`<tr><td colspan="${span}" class="empty-note">لا توجد مديونيات مطابقة.</td></tr>`;
     const t=d.tot, foot=`<tr><td class="pnl-name">الإجمالي — ${d.rows.length} عميل</td>${d.cols.map(m=>`<td class="mono">${pnlNum(t.cols[m])}</td>`).join('')}<td class="mono">${pnlNum(t.total)}</td><td class="mono">${pnlNum(t.paid)}</td><td class="mono pnl-gross ${t.rem>0.005?'pnl-neg':''}">${pnlNum(t.rem)}</td><td></td><td></td>${edit?'<td class="no-print"></td>':''}</tr>`;
     return `<table class="pnl-table dag-table"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
@@ -3820,28 +3816,87 @@
     const d=dagCompute(), t=d.tot, c=(l,v,cls)=>`<div${cls?` class="${cls}"`:''}><small>${l}</small><b>${pnlNum(v)}</b></div>`;
     document.getElementById('dagCount').textContent=`${d.rows.length} عميل — مدين ${d.debtors}`;
     out.innerHTML=`<div class="bank-summary pnl-cards">${c('إجمالي المستحق (شامل الضريبة)',t.total)}${c('المسدد',t.paid)}<div class="main ${t.rem>0.005?'pnl-neg':'pnl-pos'}"><small>المتبقي على العملاء</small><b>${pnlNum(t.rem)}</b></div></div><div class="table-wrap">${dagTableHtml(d,true)}</div>
-      <div class="payroll-info-note">لكل عميل وشهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط ولا يُحتسب أمر البيع. الشهر حسب «فترة التوريد» (وإلا تاريخ المستند). المبالغ شاملة الضريبة. «أقدم شهر متبقي» يُحسب بتطبيق المسدد على الأقدم أولًا.</div>`;
+      <div class="payroll-info-note">لكل عميل وشهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط ولا يُحتسب أمر البيع. الشهر حسب «فترة التوريد» (وإلا تاريخ المستند). المبالغ شاملة الضريبة. «أقدم شهر متبقي» يُحسب بتطبيق المسدد على الأقدم أولًا. لتسجيل أو تعديل الدفعات اضغط زر «الدفعات» بالأعلى ثم «حفظ».</div>`;
   }
   document.getElementById('dagSearch')?.addEventListener('input',e=>{ dagState.q=e.target.value; renderDebtAging(); });
   document.getElementById('dagHide')?.addEventListener('change',e=>{ dagState.hide=e.target.checked; renderDebtAging(); });
-  document.getElementById('dagOutput')?.addEventListener('click',e=>{
-    const tg=e.target.closest('[data-dag-toggle]'), ad=e.target.closest('[data-dag-add]'), dl=e.target.closest('[data-dag-del]');
-    if(tg){ const n=tg.dataset.dagToggle; dagOpen.has(n)?dagOpen.delete(n):dagOpen.add(n); renderDebtAging(); return; }
-    if(ad){
-      if(!pdrCanFinance()){ showToast('تسجيل الدفعات يحتاج صلاحية المالية'); return; }
-      const n=ad.dataset.dagAdd, box=ad.closest('.dag-form'), amt=Number(box.querySelector('[data-dag-amt]').value)||0;
-      if(!(amt>0)){ showToast('اكتب مبلغًا صحيحًا'); return; }
-      if(!Array.isArray(arPay[n])) arPay[n]=[];
-      arPay[n].push({id:'pay'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),date:box.querySelector('[data-dag-date]').value||todayISO(),amount:amt,note:box.querySelector('[data-dag-note]').value.trim()});
-      persistCloud('تم تسجيل الدفعة'); renderDebtAging(); return;
+  /* ===== نافذة الدفعات: كل التعديلات على مسودة، ولا تُثبَّت إلا عند الضغط على «حفظ» ===== */
+  let dagDraft=null, dagDraftCust='', dagDirty=false, dagTotals={};
+  const dagEl=id=>document.getElementById(id);
+  const dagClone=o=>JSON.parse(JSON.stringify(o||{}));
+  const dagNewId=()=>'pay'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  const dagDraftPaid=n=>r2((dagDraft[n]||[]).reduce((s,p)=>s+(Number(p.amount)||0),0));
+  function dagSetDirty(v){ dagDirty=!!v; const el=dagEl('dagPayDirty'); if(el) el.textContent=dagDirty?'● تغييرات غير محفوظة':''; }
+  function dagPaySummary(){
+    const n=dagDraftCust, total=dagTotals[n]||0, paid=dagDraftPaid(n), rem=r2(total-paid), box=dagEl('dagPaySum'); if(!box) return;
+    box.innerHTML=`<div><small>إجمالي المستحق</small><b>${pnlNum(total)}</b></div><div><small>المسدد (بعد التعديل)</small><b>${pnlNum(paid)}</b></div><div class="${rem>0.005?'pnl-neg':(rem<-0.005?'pnl-pos':'')}"><small>المتبقي</small><b>${pnlNum(rem)}</b></div>`;
+  }
+  function dagPayRows(){
+    const list=dagDraft[dagDraftCust]||[], body=dagEl('dagPayBody'); if(!body) return;
+    body.innerHTML=list.length?list.map((p,i)=>`<tr data-i="${i}"><td>${i+1}</td><td><input type="date" data-f="date" value="${escapeAttr(p.date||'')}"></td><td><input type="number" step="0.01" min="0" data-f="amount" value="${p.amount===''||p.amount==null?'':escapeAttr(p.amount)}" placeholder="0.00"></td><td><input type="text" data-f="note" value="${escapeAttr(p.note||'')}" placeholder="ملاحظة (اختياري)"></td><td><button type="button" class="btn btn-sm btn-danger" data-del="${i}">حذف</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty-note">لا توجد دفعات مسجلة لهذا العميل — اضغط «إضافة دفعة»</td></tr>';
+    dagPaySummary();
+  }
+  function dagOpenPay(name){
+    if(!pdrCanFinance()){ showToast('الدفعات تحتاج صلاحية المالية'); return; }
+    const rows=dagCompute(true).rows; if(!rows.length){ showToast('لا يوجد عملاء لتسجيل دفعات'); return; }
+    dagDraft=dagClone(arPay); dagTotals={};
+    rows.forEach(r=>{ dagTotals[r.name]=r.total; if(!Array.isArray(dagDraft[r.name])) dagDraft[r.name]=[]; });
+    Object.keys(dagDraft).forEach(n=>{ if(!Array.isArray(dagDraft[n])) dagDraft[n]=[]; dagDraft[n].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))); });
+    dagDraftCust=name&&dagTotals.hasOwnProperty(name)?name:rows[0].name;
+    dagEl('dagPaySel').innerHTML=rows.map(r=>`<option value="${escapeAttr(r.name)}">${escapeHtml(r.name)} — المتبقي ${pnlNum(r.rem)}</option>`).join('');
+    dagEl('dagPaySel').value=dagDraftCust;
+    dagSetDirty(false); dagPayRows();
+    dagEl('dagPayOverlay').classList.add('open');
+  }
+  function dagClosePay(force){
+    if(!force&&dagDirty&&!confirm('توجد تغييرات غير محفوظة. هل تريد تجاهلها وإغلاق النافذة؟')) return;
+    dagEl('dagPayOverlay').classList.remove('open'); dagDraft=null; dagSetDirty(false);
+  }
+  async function dagSavePay(){
+    if(!dagDraft) return;
+    if(!pdrCanFinance()){ showToast('حفظ الدفعات يحتاج صلاحية المالية'); return; }
+    const out={};
+    for(const n of Object.keys(dagDraft)){
+      const list=[];
+      for(const p of (dagDraft[n]||[])){
+        const raw=String(p.amount==null?'':p.amount).trim(), note=String(p.note||'').trim();
+        if(raw===''&&!note) continue;                       // سطر فارغ يُتجاهل
+        const amt=Number(raw);
+        if(raw===''||!(amt>0)){ dagDraftCust=n; dagEl('dagPaySel').value=n; dagPayRows(); showToast('اكتب مبلغًا صحيحًا أكبر من صفر لكل دفعة (العميل: '+n+')'); return; }
+        list.push({id:p.id||dagNewId(),date:p.date||todayISO(),amount:r2(amt),note});
+      }
+      list.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+      if(list.length) out[n]=list;
     }
-    if(dl){
-      if(!pdrCanFinance()){ showToast('حذف الدفعات يحتاج صلاحية المالية'); return; }
-      if(!confirm('حذف هذه الدفعة؟')) return;
-      const n=dl.dataset.dagDel; arPay[n]=(arPay[n]||[]).filter(p=>String(p.id)!==String(dl.dataset.pid)); if(!arPay[n].length) delete arPay[n];
-      persistCloud('تم حذف الدفعة'); renderDebtAging();
-    }
+    arPay=out;
+    const btn=dagEl('dagPaySave'); if(btn) btn.disabled=true;
+    try{ await saveCloudNow(); showToast('تم حفظ الدفعات'); }
+    catch(err){ console.error(err); showToast('تم الحفظ محليًا، وتعذر مزامنة الدفعات مع قاعدة البيانات'); }
+    finally{ if(btn) btn.disabled=false; }
+    dagClosePay(true); renderDebtAging();
+  }
+  dagEl('dagPaymentsBtn')?.addEventListener('click',()=>dagOpenPay(''));
+  dagEl('dagOutput')?.addEventListener('click',e=>{ const b=e.target.closest('[data-dag-open]'); if(b) dagOpenPay(b.dataset.dagOpen); });
+  dagEl('dagPaySel')?.addEventListener('change',e=>{ dagDraftCust=e.target.value; dagPayRows(); });
+  dagEl('dagPayBody')?.addEventListener('input',e=>{
+    const inp=e.target.closest('[data-f]'), tr=e.target.closest('tr[data-i]'); if(!inp||!tr||!dagDraft) return;
+    const p=(dagDraft[dagDraftCust]||[])[Number(tr.dataset.i)]; if(!p) return;
+    p[inp.dataset.f]=inp.value; dagSetDirty(true); dagPaySummary();
   });
+  dagEl('dagPayBody')?.addEventListener('click',e=>{
+    const d=e.target.closest('[data-del]'); if(!d||!dagDraft) return;
+    (dagDraft[dagDraftCust]||[]).splice(Number(d.dataset.del),1); dagSetDirty(true); dagPayRows();
+  });
+  dagEl('dagPayAdd')?.addEventListener('click',()=>{
+    if(!dagDraft) return;
+    (dagDraft[dagDraftCust]=dagDraft[dagDraftCust]||[]).push({id:dagNewId(),date:todayISO(),amount:'',note:''});
+    dagSetDirty(true); dagPayRows();
+    const last=[...document.querySelectorAll('#dagPayBody [data-f="amount"]')].pop(); if(last) last.focus();
+  });
+  dagEl('dagPaySave')?.addEventListener('click',dagSavePay);
+  dagEl('dagPayCancel')?.addEventListener('click',()=>dagClosePay(false));
+  dagEl('dagPayClose')?.addEventListener('click',()=>dagClosePay(false));
+  dagEl('dagPayOverlay')?.addEventListener('mousedown',e=>{ if(e.target===dagEl('dagPayOverlay')) dagClosePay(false); });
   document.getElementById('dagPrintBtn')?.addEventListener('click',()=>{
     const d=dagCompute(); if(!d.rows.length){ showToast('لا توجد بيانات للطباعة'); return; }
     const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
