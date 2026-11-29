@@ -3862,12 +3862,22 @@
     list.sort((a,b)=>b.days-a.days||String(a.name).localeCompare(String(b.name),'ar'));
     return list;
   }
+  const DAG_AL_OPEN_KEY='hr_dag_alerts_open';
+  function dagAlertsOpen(){ try{ return localStorage.getItem(DAG_AL_OPEN_KEY)!=='0'; }catch(e){ return true; } }
+  function dagAlertsToggle(card){
+    if(!card) return;
+    const open=!card.classList.contains('open');
+    card.classList.toggle('open',open);
+    const h=card.querySelector('[data-dag-al-toggle]'); if(h){ h.setAttribute('aria-expanded',String(open)); const t=h.querySelector('.dag-al-hint'); if(t) t.textContent=open?'اضغط للطي':'اضغط للعرض'; }
+    try{ localStorage.setItem(DAG_AL_OPEN_KEY,open?'1':'0'); }catch(e){}
+  }
   function dagAlertsHtml(){
     const cfg=dagAlertCfg(), list=dagAlertsCompute(), can=pdrCanFinance();
     const offNames=[...new Set([...(projects||[]).filter(p=>p.salesStopped&&p.name).map(p=>String(p.name).trim()),...Object.keys(cfg.off).filter(n=>cfg.off[n])])], skipN=Object.keys(cfg.skip).filter(k=>cfg.skip[k]).length;
     const rows=list.map(a=>`<tr><td class="pnl-name">${escapeHtml(a.name)}</td><td><b>${escapeHtml(monthLabel(a.ym))}</b></td><td class="mono">${escapeHtml(fmtDMY(a.due))}</td><td class="${a.days>0?'pnl-neg':''}">${a.days>0?'متأخر '+a.days+' يوم':'مستحق اليوم'}</td><td class="dag-al-act"><button type="button" class="btn btn-sm btn-primary" data-dag-al-so="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}">إنشاء أمر بيع</button><button type="button" class="btn btn-sm btn-primary" data-dag-al-inv="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}">إنشاء فاتورة مبيعات</button>${can?`<button type="button" class="btn btn-sm" data-dag-al-skip="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}" title="إخفاء هذا التنبيه">تجاهل</button><button type="button" class="btn btn-sm" data-dag-al-off="${escapeAttr(a.name)}" title="إيقاف تنبيهات هذا المشروع (مشروع منتهي)">إيقاف المشروع</button>`:''}</td></tr>`).join('');
     const foot=(offNames.length||skipN)&&can?`<div class="dag-al-foot">${offNames.length?`<span>مشاريع موقوفة التنبيه: ${offNames.map(n=>`<button type="button" class="btn btn-sm" data-dag-al-on="${escapeAttr(n)}">${escapeHtml(n)} ✕</button>`).join(' ')}</span>`:''}${skipN?`<button type="button" class="btn btn-sm" data-dag-al-unskip="1">إظهار التنبيهات المتجاهَلة (${skipN})</button>`:''}</div>`:'';
-    return `<div class="card dag-alerts${list.length?' has':''}"><div class="dag-al-head"><h3>🔔 التنبيهات</h3><span class="pill ${list.length?'pill-red':'pill-gray'}">${list.length}</span><span class="dag-al-day"><label for="dagAlertDay">يوم الاستحقاق من كل شهر</label><input type="number" id="dagAlertDay" min="1" max="31" value="${cfg.day}"${can?'':' disabled'}></span></div>${list.length?`<div class="table-wrap"><table class="pnl-table dag-al-table"><thead><tr><th class="pnl-name">المشروع</th><th>الشهر المستحق</th><th>موعد الإصدار</th><th>التأخير</th><th>إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty-note">لا توجد تنبيهات — كل مشروع له أمر بيع أو فاتورة مبيعات عن الأشهر التي حلّ موعدها.</div>'}${foot}</div>`;
+    const open=dagAlertsOpen();
+    return `<div class="card dag-alerts${list.length?' has':''}${open?' open':''}"><div class="dag-al-head" role="button" tabindex="0" data-dag-al-toggle aria-expanded="${open}"><span class="dag-al-chev">▾</span><h3>🔔 التنبيهات</h3><span class="pill ${list.length?'pill-red':'pill-gray'}">${list.length}</span><span class="dag-al-hint">${open?'اضغط للطي':'اضغط للعرض'}</span></div><div class="dag-al-body"><div class="dag-al-dayrow"><span class="dag-al-day"><label for="dagAlertDay">يوم الاستحقاق من كل شهر</label><input type="number" id="dagAlertDay" min="1" max="31" value="${cfg.day}"${can?'':' disabled'}></span></div>${list.length?`<div class="table-wrap"><table class="pnl-table dag-al-table"><thead><tr><th class="pnl-name">المشروع</th><th>الشهر المستحق</th><th>موعد الإصدار</th><th>التأخير</th><th>إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty-note">لا توجد تنبيهات — كل مشروع له أمر بيع أو فاتورة مبيعات عن الأشهر التي حلّ موعدها.</div>'}${foot}</div></div>`;
   }
   function dagUpdateBadge(){
     const b=document.getElementById('dagNavBadge'); if(!b) return;
@@ -3963,6 +3973,9 @@
   dagEl('dagPayCancel')?.addEventListener('click',()=>dagClosePay(false));
   dagEl('dagPayClose')?.addEventListener('click',()=>dagClosePay(false));
   dagEl('dagPayOverlay')?.addEventListener('mousedown',e=>{ if(e.target===dagEl('dagPayOverlay')) dagClosePay(false); });
+  /* ===== طي/فرد قسم التنبيهات ===== */
+  document.getElementById('dagOutput')?.addEventListener('click',e=>{ const t=e.target.closest('[data-dag-al-toggle]'); if(t) dagAlertsToggle(t.closest('.dag-alerts')); });
+  document.getElementById('dagOutput')?.addEventListener('keydown',e=>{ if(e.key!=='Enter'&&e.key!==' ') return; const t=e.target.closest('[data-dag-al-toggle]'); if(!t) return; e.preventDefault(); dagAlertsToggle(t.closest('.dag-alerts')); });
   /* ===== أزرار التنبيهات ===== */
   document.getElementById('dagOutput')?.addEventListener('click',e=>{
     const so=e.target.closest('[data-dag-al-so]'), iv=e.target.closest('[data-dag-al-inv]'), sk=e.target.closest('[data-dag-al-skip]'),
