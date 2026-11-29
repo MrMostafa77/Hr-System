@@ -645,7 +645,7 @@
   function projectRevenueTotal(p){return Number(p.revenueTotal)||0;}
   function toggleProjectConfig(){ updateProjectTotals(); }
   function resetProjectForm(){
-    document.getElementById('projectForm').reset(); document.getElementById('projectId').value='';
+    document.getElementById('projectForm').reset(); document.getElementById('projectId').value=''; syncProjectStopBtn(null);
     document.querySelectorAll('[data-project-revenue-toggle],[data-project-cost-toggle]').forEach(c=>c.checked=(c.dataset.projectRevenueToggle==='guards'||c.dataset.projectCostToggle==='guards'));
     renderDynamicDetails('revenue',{});renderDynamicDetails('cost',{});
     refreshRegionSelects();
@@ -669,15 +669,29 @@
     }
     updateProjectTotals();
   }
+  function syncProjectStopBtn(p){
+    const b=document.getElementById('stopProjectBtn'); if(!b) return;
+    b.hidden=!p; if(p) b.textContent=p.salesStopped?'تفعيل المشروع':'إيقاف المشروع';
+  }
+  function toggleProjectStop(id){
+    const p=projects.find(x=>String(x.id)===String(id)); if(!p) return;
+    if(!p.salesStopped){
+      if(!confirm('إيقاف المشروع «'+(p.name||'')+'»؟\nلن تظهر له تنبيهات أوامر البيع والفواتير في أعمار المديونيات، ويمكنك تفعيله في أي وقت.')) return;
+      p.salesStopped=true;
+    } else delete p.salesStopped;
+    saveProjects(); renderProjects(); syncProjectStopBtn(document.getElementById('projectId').value===String(p.id)?p:null);
+    showToast(p.salesStopped?'تم إيقاف المشروع':'تم تفعيل المشروع');
+    try{ dagUpdateBadge(); }catch(e){}
+  }
   function renderProjects(){
     const q=(document.getElementById('projectSearch')?.value||'').trim().toLowerCase();
     const list=projects.filter(p=>!q||[p.name,p.region].some(v=>String(v||'').toLowerCase().includes(q)));
     document.getElementById('projectCount').textContent=`${list.length} مشروع`;
     const body=document.getElementById('projectsTableBody');
-    body.innerHTML=list.map(p=>`<tr><td><b>${escapeHtml(p.name||'—')}</b>${projectOverList(p.name,Object.fromEntries(Object.keys(roleCapacityLabels).map(k=>[k,projectRoleCapacity(p,k)]))).map(o=>`<div class="pj-over">⚠ عدد ${o.label} زيادة بمقدار ${fmt(o.over)}</div>`).join('')}${socialInsuranceComplianceHtml(p.costItems||{},!!p.siEnabled)}</td><td>${escapeHtml(p.region||'—')}</td><td class="mono">${Number(p.guards)||0}</td><td class="mono">${money(Number(p.revenueGuard)||0)}</td><td class="mono">${money(Number(p.costGuard)||0)}</td><td class="mono"><b>${money(p.revenueTotal)}</b></td><td class="mono"><b>${money(p.costTotal)}</b></td><td><div class="row-actions"><button class="btn btn-sm" data-project-view="${p.id}">عرض</button><button class="btn btn-sm" data-project-edit="${p.id}">تعديل</button><button class="btn btn-sm btn-danger" data-project-del="${p.id}">حذف</button></div></td></tr>`).join('')||'<tr><td colspan="8" class="empty-note">لا توجد مشاريع مطابقة.</td></tr>';
+    body.innerHTML=list.map(p=>`<tr><td><b>${escapeHtml(p.name||'—')}</b>${p.salesStopped?' <span class="pill pill-gray">موقوف</span>':''}${projectOverList(p.name,Object.fromEntries(Object.keys(roleCapacityLabels).map(k=>[k,projectRoleCapacity(p,k)]))).map(o=>`<div class="pj-over">⚠ عدد ${o.label} زيادة بمقدار ${fmt(o.over)}</div>`).join('')}${socialInsuranceComplianceHtml(p.costItems||{},!!p.siEnabled)}</td><td>${escapeHtml(p.region||'—')}</td><td class="mono">${Number(p.guards)||0}</td><td class="mono">${money(Number(p.revenueGuard)||0)}</td><td class="mono">${money(Number(p.costGuard)||0)}</td><td class="mono"><b>${money(p.revenueTotal)}</b></td><td class="mono"><b>${money(p.costTotal)}</b></td><td><div class="row-actions"><button class="btn btn-sm" data-project-view="${p.id}">عرض</button><button class="btn btn-sm" data-project-edit="${p.id}">تعديل</button><button class="btn btn-sm" data-project-stop="${p.id}">${p.salesStopped?'تفعيل':'إيقاف'}</button><button class="btn btn-sm btn-danger" data-project-del="${p.id}">حذف</button></div></td></tr>`).join('')||'<tr><td colspan="8" class="empty-note">لا توجد مشاريع مطابقة.</td></tr>';
     body.querySelectorAll('[data-project-edit]').forEach(b=>b.onclick=()=>{
       const p=projects.find(x=>x.id===b.dataset.projectEdit);if(!p)return;
-      document.getElementById('projectId').value=p.id;document.getElementById('projectName').value=p.name||'';document.getElementById('projectRegion').value=p.region||'';
+      document.getElementById('projectId').value=p.id;syncProjectStopBtn(p);document.getElementById('projectName').value=p.name||'';document.getElementById('projectRegion').value=p.region||'';
       const sv=(id,v)=>document.getElementById(id).value=v??''; sv('projectCR',p.cr);sv('projectVatNo',p.vatNo);sv('projectAddress',p.address);sv('projectRepId',p.repId);sv('projectRepName',p.repName);sv('projectVat',p.vatRate??15);setMulti('phone',p.phones);setMulti('email',p.emails);
       const rev=p.revenueItems||{}, cost=p.costItems||{};
       document.querySelectorAll('[data-project-revenue-toggle]').forEach(c=>c.checked=c.dataset.projectRevenueToggle==='guards' || Array.isArray(rev[c.dataset.projectRevenueToggle]));
@@ -686,6 +700,7 @@
       renderProjectPenalties(p.penaltiesPolicy);
       renderDynamicDetails('revenue',rev);renderDynamicDetails('cost',cost);updateProjectTotals();window.scrollTo({top:0,behavior:'smooth'});
     });
+    body.querySelectorAll('[data-project-stop]').forEach(b=>b.onclick=()=>toggleProjectStop(b.dataset.projectStop));
     body.querySelectorAll('[data-project-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>x.id===b.dataset.projectView); if(p)showProjectView(p);});
     body.querySelectorAll('[data-project-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف المشروع؟')){projects=projects.filter(x=>x.id!==b.dataset.projectDel);saveProjects();renderProjects();refreshEmployeeProjectSelect();}});
   }
@@ -708,6 +723,7 @@
   document.getElementById('addProjectBtn').onclick=()=>{resetProjectForm();window.scrollTo({top:0,behavior:'smooth'});};
   document.getElementById('newProjectEntryBtn').onclick=()=>{resetProjectForm();window.scrollTo({top:0,behavior:'smooth'});};
   document.getElementById('cancelProjectBtn').onclick=resetProjectForm;
+  document.getElementById('stopProjectBtn')?.addEventListener('click',()=>{ const id=document.getElementById('projectId').value; if(id) toggleProjectStop(id); });
   document.querySelectorAll('[data-project-section-reset]').forEach(btn=>btn.addEventListener('click',()=>resetProjectSection(btn.dataset.projectSectionReset)));
   document.getElementById('projectForm').addEventListener('submit',ev=>{
     ev.preventDefault();
@@ -743,6 +759,7 @@
     data.costTotal=sumRows(projectBreakdown().cost).ex;
     if(!data.name||!data.region){showToast('يرجى إدخال اسم المشروع واختيار المنطقة');return;}
     const existing=projects.find(x=>x.id===data.id);
+    if(existing&&existing.salesStopped) data.salesStopped=true;
     if(existing&&Array.isArray(existing.capacityHistory)&&existing.capacityHistory.length){   // حفظ سجل تعديلات الأعداد من التاريخ
       data.capacityHistory=existing.capacityHistory;
       Object.keys(roleCapacityLabels).forEach(k=>{ const h=projCapHist(existing,k); if(h.length>=2) data[k]=h[h.length-1].qty; });
@@ -3833,7 +3850,7 @@
     const lastDue=today>=dueOf(nowYm)?nowYm:ymAdd(nowYm,-1), floor=ymAdd(lastDue,-11);
     const list=[];
     (projects||[]).forEach(p=>{
-      const name=String(p.name||'').trim(); if(!name||cfg.off[name]) return;
+      const name=String(p.name||'').trim(); if(!name||p.salesStopped||cfg.off[name]) return;
       const set=docs.get(key(name))||new Set(), first=[...set].sort()[0];
       let start=first||lastDue; if(start<floor) start=floor;
       for(let ym=start; ym<=lastDue; ym=ymAdd(ym,1)){
@@ -3847,7 +3864,7 @@
   }
   function dagAlertsHtml(){
     const cfg=dagAlertCfg(), list=dagAlertsCompute(), can=pdrCanFinance();
-    const offNames=Object.keys(cfg.off).filter(n=>cfg.off[n]), skipN=Object.keys(cfg.skip).filter(k=>cfg.skip[k]).length;
+    const offNames=[...new Set([...(projects||[]).filter(p=>p.salesStopped&&p.name).map(p=>String(p.name).trim()),...Object.keys(cfg.off).filter(n=>cfg.off[n])])], skipN=Object.keys(cfg.skip).filter(k=>cfg.skip[k]).length;
     const rows=list.map(a=>`<tr><td class="pnl-name">${escapeHtml(a.name)}</td><td><b>${escapeHtml(monthLabel(a.ym))}</b></td><td class="mono">${escapeHtml(fmtDMY(a.due))}</td><td class="${a.days>0?'pnl-neg':''}">${a.days>0?'متأخر '+a.days+' يوم':'مستحق اليوم'}</td><td class="dag-al-act"><button type="button" class="btn btn-sm btn-primary" data-dag-al-so="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}">إنشاء أمر بيع</button><button type="button" class="btn btn-sm btn-primary" data-dag-al-inv="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}">إنشاء فاتورة مبيعات</button>${can?`<button type="button" class="btn btn-sm" data-dag-al-skip="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}" title="إخفاء هذا التنبيه">تجاهل</button><button type="button" class="btn btn-sm" data-dag-al-off="${escapeAttr(a.name)}" title="إيقاف تنبيهات هذا المشروع (مشروع منتهي)">إيقاف المشروع</button>`:''}</td></tr>`).join('');
     const foot=(offNames.length||skipN)&&can?`<div class="dag-al-foot">${offNames.length?`<span>مشاريع موقوفة التنبيه: ${offNames.map(n=>`<button type="button" class="btn btn-sm" data-dag-al-on="${escapeAttr(n)}">${escapeHtml(n)} ✕</button>`).join(' ')}</span>`:''}${skipN?`<button type="button" class="btn btn-sm" data-dag-al-unskip="1">إظهار التنبيهات المتجاهَلة (${skipN})</button>`:''}</div>`:'';
     return `<div class="card dag-alerts${list.length?' has':''}"><div class="dag-al-head"><h3>🔔 التنبيهات</h3><span class="pill ${list.length?'pill-red':'pill-gray'}">${list.length}</span><span class="dag-al-day"><label for="dagAlertDay">يوم الاستحقاق من كل شهر</label><input type="number" id="dagAlertDay" min="1" max="31" value="${cfg.day}"${can?'':' disabled'}></span></div>${list.length?`<div class="table-wrap"><table class="pnl-table dag-al-table"><thead><tr><th class="pnl-name">المشروع</th><th>الشهر المستحق</th><th>موعد الإصدار</th><th>التأخير</th><th>إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty-note">لا توجد تنبيهات — كل مشروع له أمر بيع أو فاتورة مبيعات عن الأشهر التي حلّ موعدها.</div>'}${foot}</div>`;
@@ -3961,8 +3978,8 @@
     if(!pdrCanFinance()){ showToast('تعديل التنبيهات يحتاج صلاحية المالية'); return; }
     const cfg=dagAlertCfg();
     if(sk){ cfg.skip[sk.dataset.n+'|'+sk.dataset.ym]=true; persistCloud('تم تجاهل التنبيه'); }
-    else if(off){ const n=off.dataset.dagAlOff; if(!confirm('إيقاف تنبيهات المشروع «'+n+'»؟ (يُستخدم للمشروع المنتهي، ويمكن إعادة تفعيله لاحقًا)')) return; cfg.off[n]=true; persistCloud('تم إيقاف تنبيهات المشروع'); }
-    else if(on){ delete cfg.off[on.dataset.dagAlOn]; persistCloud('تم إعادة تفعيل التنبيهات'); }
+    else if(off){ const n=off.dataset.dagAlOff; if(!confirm('إيقاف المشروع «'+n+'»؟ لن تظهر له تنبيهات أوامر البيع والفواتير (ويمكن تفعيله من صفحة المشاريع).')) return; const pj=(projects||[]).find(x=>String(x.name||'').trim()===n); if(pj) pj.salesStopped=true; else cfg.off[n]=true; persistCloud('تم إيقاف المشروع'); }
+    else if(on){ const n=on.dataset.dagAlOn; delete cfg.off[n]; (projects||[]).forEach(x=>{ if(String(x.name||'').trim()===n) delete x.salesStopped; }); persistCloud('تم تفعيل المشروع من جديد'); }
     else if(un){ cfg.skip={}; persistCloud('تمت إعادة إظهار التنبيهات المتجاهَلة'); }
     renderDebtAging();
   });
