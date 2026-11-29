@@ -3741,7 +3741,7 @@
     document.getElementById('pnlSrc').value=pnlState.src; document.getElementById('pnlVat').value=pnlState.vat; document.getElementById('pnlHide').checked=!!pnlState.hide;
     const d=pnlCompute();
     document.getElementById('pnlCount').textContent=`${d.rows.length} مشروع`;
-    out.innerHTML=`<div class="bank-summary pnl-cards">${pnlCardsHtml(d)}</div><div class="table-wrap">${pnlTableHtml(d,true)}</div>
+    out.innerHTML=dagAlertsHtml()+`<div class="bank-summary pnl-cards">${pnlCardsHtml(d)}</div><div class="table-wrap">${pnlTableHtml(d,true)}</div>
       <div class="payroll-info-note">${escapeHtml(pnlMsg(d.ym))}. الإيرادات تُنسب للشهر حسب «فترة التوريد» في الفاتورة (وإن لم تُحدَّد فتاريخ الفاتورة). الرواتب المستحقة تشمل المرحَّلة التي لم تُصرف، ولا تشمل الموظفين الموقوفة رواتبهم.${d.ym?'':' الإدخال اليدوي متاح عند اختيار شهر واحد.'}</div>`;
   }
   ['pnlMonth','pnlProject','pnlSrc','pnlVat','pnlHide'].forEach(id=>{ document.getElementById(id)?.addEventListener('change',e=>{
@@ -3811,12 +3811,61 @@
     const t=d.tot, foot=`<tr><td class="pnl-name">الإجمالي — ${d.rows.length} عميل</td>${d.cols.map(m=>`<td class="mono">${pnlNum(t.cols[m])}</td>`).join('')}<td class="mono">${pnlNum(t.total)}</td><td class="mono">${pnlNum(t.paid)}</td><td class="mono pnl-gross ${t.rem>0.005?'pnl-neg':''}">${pnlNum(t.rem)}</td><td></td><td></td>${edit?'<td class="no-print"></td>':''}</tr>`;
     return `<table class="pnl-table dag-table"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
   }
+  /* ===== تنبيهات المبيعات: مشروع بلا أمر بيع/فاتورة لشهر حلّ موعد إصداره =====
+     الإعدادات محفوظة في settings.salesAlerts: day = يوم الاستحقاق من كل شهر | off = مشاريع موقوفة | skip = تنبيهات متجاهَلة */
+  function dagAlertCfg(){
+    const s=(settings.salesAlerts&&typeof settings.salesAlerts==='object')?settings.salesAlerts:(settings.salesAlerts={});
+    const day=Math.round(Number(s.day)); s.day=(day>=1&&day<=31)?day:28;
+    if(!s.off||typeof s.off!=='object') s.off={};
+    if(!s.skip||typeof s.skip!=='object') s.skip={};
+    return s;
+  }
+  function dagAlertsCompute(){
+    const cfg=dagAlertCfg(), today=todayISO(), nowYm=today.slice(0,7), key=n=>normalizeCapacityText(n);
+    const ymAdd=(ym,n)=>{ const y=+ym.slice(0,4), m=+ym.slice(5,7), d=new Date(y,m-1+n,1); return d.getFullYear()+'-'+pad2(d.getMonth()+1); };
+    const dueOf=ym=>{ const y=+ym.slice(0,4), m=+ym.slice(5,7), last=new Date(y,m,0).getDate(); return ym+'-'+pad2(Math.min(cfg.day,last)); };
+    const docs=new Map();
+    (invoices||[]).forEach(i=>{
+      const k=i.kind||'invoice'; if(k!=='invoice'&&k!=='order') return;
+      const ym=pnlInvMonth(i); if(!ym) return;
+      const n=key(pnlInvProject(i)); if(!docs.has(n)) docs.set(n,new Set()); docs.get(n).add(ym);
+    });
+    const lastDue=today>=dueOf(nowYm)?nowYm:ymAdd(nowYm,-1), floor=ymAdd(lastDue,-11);
+    const list=[];
+    (projects||[]).forEach(p=>{
+      const name=String(p.name||'').trim(); if(!name||cfg.off[name]) return;
+      const set=docs.get(key(name))||new Set(), first=[...set].sort()[0];
+      let start=first||lastDue; if(start<floor) start=floor;
+      for(let ym=start; ym<=lastDue; ym=ymAdd(ym,1)){
+        if(set.has(ym)||cfg.skip[name+'|'+ym]) continue;
+        const due=dueOf(ym), days=Math.round((Date.parse(today)-Date.parse(due))/86400000);
+        list.push({name,ym,due,days});
+      }
+    });
+    list.sort((a,b)=>b.days-a.days||String(a.name).localeCompare(String(b.name),'ar'));
+    return list;
+  }
+  function dagAlertsHtml(){
+    const cfg=dagAlertCfg(), list=dagAlertsCompute(), can=pdrCanFinance();
+    const offNames=Object.keys(cfg.off).filter(n=>cfg.off[n]), skipN=Object.keys(cfg.skip).filter(k=>cfg.skip[k]).length;
+    const rows=list.map(a=>`<tr><td class="pnl-name">${escapeHtml(a.name)}</td><td><b>${escapeHtml(monthLabel(a.ym))}</b></td><td class="mono">${escapeHtml(fmtDMY(a.due))}</td><td class="${a.days>0?'pnl-neg':''}">${a.days>0?'متأخر '+a.days+' يوم':'مستحق اليوم'}</td><td class="dag-al-act"><button type="button" class="btn btn-sm btn-primary" data-dag-al-so="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}">إنشاء أمر بيع</button><button type="button" class="btn btn-sm btn-primary" data-dag-al-inv="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}">إنشاء فاتورة مبيعات</button>${can?`<button type="button" class="btn btn-sm" data-dag-al-skip="1" data-n="${escapeAttr(a.name)}" data-ym="${a.ym}" title="إخفاء هذا التنبيه">تجاهل</button><button type="button" class="btn btn-sm" data-dag-al-off="${escapeAttr(a.name)}" title="إيقاف تنبيهات هذا المشروع (مشروع منتهي)">إيقاف المشروع</button>`:''}</td></tr>`).join('');
+    const foot=(offNames.length||skipN)&&can?`<div class="dag-al-foot">${offNames.length?`<span>مشاريع موقوفة التنبيه: ${offNames.map(n=>`<button type="button" class="btn btn-sm" data-dag-al-on="${escapeAttr(n)}">${escapeHtml(n)} ✕</button>`).join(' ')}</span>`:''}${skipN?`<button type="button" class="btn btn-sm" data-dag-al-unskip="1">إظهار التنبيهات المتجاهَلة (${skipN})</button>`:''}</div>`:'';
+    return `<div class="card dag-alerts${list.length?' has':''}"><div class="dag-al-head"><h3>🔔 التنبيهات</h3><span class="pill ${list.length?'pill-red':'pill-gray'}">${list.length}</span><span class="dag-al-day"><label for="dagAlertDay">يوم الاستحقاق من كل شهر</label><input type="number" id="dagAlertDay" min="1" max="31" value="${cfg.day}"${can?'':' disabled'}></span></div>${list.length?`<div class="table-wrap"><table class="pnl-table dag-al-table"><thead><tr><th class="pnl-name">المشروع</th><th>الشهر المستحق</th><th>موعد الإصدار</th><th>التأخير</th><th>إجراء</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<div class="empty-note">لا توجد تنبيهات — كل مشروع له أمر بيع أو فاتورة مبيعات عن الأشهر التي حلّ موعدها.</div>'}${foot}</div>`;
+  }
+  function dagUpdateBadge(){
+    const b=document.getElementById('dagNavBadge'); if(!b) return;
+    let n=0; try{ n=pdrCanFinance()?dagAlertsCompute().length:0; }catch(e){}
+    b.textContent=n; b.hidden=!n;
+  }
+  setTimeout(dagUpdateBadge,3000); setInterval(dagUpdateBadge,30000);
   function renderDebtAging(){
     const out=document.getElementById('dagOutput'); if(!out) return;
     const d=dagCompute(), t=d.tot, c=(l,v,cls)=>`<div${cls?` class="${cls}"`:''}><small>${l}</small><b>${pnlNum(v)}</b></div>`;
     document.getElementById('dagCount').textContent=`${d.rows.length} عميل — مدين ${d.debtors}`;
     out.innerHTML=`<div class="bank-summary pnl-cards">${c('إجمالي المستحق (شامل الضريبة)',t.total)}${c('المسدد',t.paid)}<div class="main ${t.rem>0.005?'pnl-neg':'pnl-pos'}"><small>المتبقي على العملاء</small><b>${pnlNum(t.rem)}</b></div></div><div class="table-wrap">${dagTableHtml(d,true)}</div>
       <div class="payroll-info-note">لكل عميل وشهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط ولا يُحتسب أمر البيع. الشهر حسب «فترة التوريد» (وإلا تاريخ المستند). المبالغ شاملة الضريبة. «أقدم شهر متبقي» يُحسب بتطبيق المسدد على الأقدم أولًا. لتسجيل أو تعديل الدفعات اضغط زر «الدفعات» بالأعلى ثم «حفظ».</div>`;
+
+    dagUpdateBadge();
   }
   document.getElementById('dagSearch')?.addEventListener('input',e=>{ dagState.q=e.target.value; renderDebtAging(); });
   document.getElementById('dagHide')?.addEventListener('change',e=>{ dagState.hide=e.target.checked; renderDebtAging(); });
@@ -3897,6 +3946,33 @@
   dagEl('dagPayCancel')?.addEventListener('click',()=>dagClosePay(false));
   dagEl('dagPayClose')?.addEventListener('click',()=>dagClosePay(false));
   dagEl('dagPayOverlay')?.addEventListener('mousedown',e=>{ if(e.target===dagEl('dagPayOverlay')) dagClosePay(false); });
+  /* ===== أزرار التنبيهات ===== */
+  document.getElementById('dagOutput')?.addEventListener('click',e=>{
+    const so=e.target.closest('[data-dag-al-so]'), iv=e.target.closest('[data-dag-al-inv]'), sk=e.target.closest('[data-dag-al-skip]'),
+          off=e.target.closest('[data-dag-al-off]'), on=e.target.closest('[data-dag-al-on]'), un=e.target.closest('[data-dag-al-unskip]');
+    if(so||iv){
+      const b=so||iv, name=b.dataset.n, ym=b.dataset.ym;
+      if(!window.HRSales){ showToast('وحدة المبيعات غير متاحة'); return; }
+      switchView(so?'salesorder':'sales');
+      if(so) window.HRSales.startOrder(name,ym); else window.HRSales.startInvoice(name,ym);
+      return;
+    }
+    if(!(sk||off||on||un)) return;
+    if(!pdrCanFinance()){ showToast('تعديل التنبيهات يحتاج صلاحية المالية'); return; }
+    const cfg=dagAlertCfg();
+    if(sk){ cfg.skip[sk.dataset.n+'|'+sk.dataset.ym]=true; persistCloud('تم تجاهل التنبيه'); }
+    else if(off){ const n=off.dataset.dagAlOff; if(!confirm('إيقاف تنبيهات المشروع «'+n+'»؟ (يُستخدم للمشروع المنتهي، ويمكن إعادة تفعيله لاحقًا)')) return; cfg.off[n]=true; persistCloud('تم إيقاف تنبيهات المشروع'); }
+    else if(on){ delete cfg.off[on.dataset.dagAlOn]; persistCloud('تم إعادة تفعيل التنبيهات'); }
+    else if(un){ cfg.skip={}; persistCloud('تمت إعادة إظهار التنبيهات المتجاهَلة'); }
+    renderDebtAging();
+  });
+  document.getElementById('dagOutput')?.addEventListener('change',e=>{
+    if(e.target.id!=='dagAlertDay') return;
+    if(!pdrCanFinance()){ showToast('تعديل التنبيهات يحتاج صلاحية المالية'); return; }
+    const v=Math.round(Number(e.target.value));
+    if(!(v>=1&&v<=31)){ showToast('اكتب يومًا من 1 إلى 31'); e.target.value=dagAlertCfg().day; return; }
+    dagAlertCfg().day=v; persistCloud('تم حفظ يوم الاستحقاق'); renderDebtAging();
+  });
   document.getElementById('dagPrintBtn')?.addEventListener('click',()=>{
     const d=dagCompute(); if(!d.rows.length){ showToast('لا توجد بيانات للطباعة'); return; }
     const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }

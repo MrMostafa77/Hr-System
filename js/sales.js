@@ -472,7 +472,20 @@
   const api = {
     bind, render(){ if(!ctx) return; if(!cur) cur = blankInvoice(); renderList(); if(!rendered) renderAll(); },
     reset(){ cur = null; rendered = false; const s = $('sheet'); if(s) s.innerHTML = ''; const f = $('form'); if(f) f.innerHTML = ''; },
-    open(id, asCopy){ openInvoice(id, asCopy); }
+    open(id, asCopy){ openInvoice(id, asCopy); },
+    // مستند جديد جاهز لمشروع وشهر معيّن (من تنبيهات أعمار المديونيات)
+    startFor(name, ym){
+      if(!ctx) return;
+      cur = blankInvoice();
+      fillFromProject(name);
+      if(/^\d{4}-\d{2}$/.test(String(ym || ''))){
+        const y = +ym.slice(0, 4), m = +ym.slice(5, 7), last = new Date(y, m, 0).getDate();
+        cur.supply = ym + '-01'; cur.supplyEnd = ym + '-' + String(last).padStart(2, '0');
+      }
+      cur.date = ctx.todayISO();
+      renderAll(); renderList();
+      const w = $('form'); if(w) w.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
   };
   return api;
   }
@@ -585,6 +598,8 @@
     // يُستدعى عند فتح التبويب: يحافظ على المسودة المفتوحة عند التنقل بين التبويبات
     render(){ inv && inv.render(); },
     renderOrder(){ ord && ord.render(); },
+    startInvoice(name, ym){ inv && inv.startFor(name, ym); },
+    startOrder(name, ym){ ord && ord.startFor(name, ym); },
     renderAll: renderAllInvoices,
     renderOrderReport(){ renderReport('order', 'repOrd', 'أمر بيع'); },
     renderInvoiceReport(){ renderReport('invoice', 'repInv', 'فاتورة'); },
