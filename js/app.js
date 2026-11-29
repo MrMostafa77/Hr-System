@@ -3758,7 +3758,7 @@
     document.getElementById('pnlSrc').value=pnlState.src; document.getElementById('pnlVat').value=pnlState.vat; document.getElementById('pnlHide').checked=!!pnlState.hide;
     const d=pnlCompute();
     document.getElementById('pnlCount').textContent=`${d.rows.length} مشروع`;
-    out.innerHTML=dagAlertsHtml()+`<div class="bank-summary pnl-cards">${pnlCardsHtml(d)}</div><div class="table-wrap">${pnlTableHtml(d,true)}</div>
+    out.innerHTML=`<div class="bank-summary pnl-cards">${pnlCardsHtml(d)}</div><div class="table-wrap">${pnlTableHtml(d,true)}</div>
       <div class="payroll-info-note">${escapeHtml(pnlMsg(d.ym))}. الإيرادات تُنسب للشهر حسب «فترة التوريد» في الفاتورة (وإن لم تُحدَّد فتاريخ الفاتورة). الرواتب المستحقة تشمل المرحَّلة التي لم تُصرف، ولا تشمل الموظفين الموقوفة رواتبهم.${d.ym?'':' الإدخال اليدوي متاح عند اختيار شهر واحد.'}</div>`;
   }
   ['pnlMonth','pnlProject','pnlSrc','pnlVat','pnlHide'].forEach(id=>{ document.getElementById(id)?.addEventListener('change',e=>{
@@ -3879,7 +3879,7 @@
     const out=document.getElementById('dagOutput'); if(!out) return;
     const d=dagCompute(), t=d.tot, c=(l,v,cls)=>`<div${cls?` class="${cls}"`:''}><small>${l}</small><b>${pnlNum(v)}</b></div>`;
     document.getElementById('dagCount').textContent=`${d.rows.length} عميل — مدين ${d.debtors}`;
-    out.innerHTML=`<div class="bank-summary pnl-cards">${c('إجمالي المستحق (شامل الضريبة)',t.total)}${c('المسدد',t.paid)}<div class="main ${t.rem>0.005?'pnl-neg':'pnl-pos'}"><small>المتبقي على العملاء</small><b>${pnlNum(t.rem)}</b></div></div><div class="table-wrap">${dagTableHtml(d,true)}</div>
+    out.innerHTML=dagAlertsHtml()+`<div class="bank-summary pnl-cards">${c('إجمالي المستحق (شامل الضريبة)',t.total)}${c('المسدد',t.paid)}<div class="main ${t.rem>0.005?'pnl-neg':'pnl-pos'}"><small>المتبقي على العملاء</small><b>${pnlNum(t.rem)}</b></div></div><div class="table-wrap">${dagTableHtml(d,true)}</div>
       <div class="payroll-info-note">لكل عميل وشهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط ولا يُحتسب أمر البيع. الشهر حسب «فترة التوريد» (وإلا تاريخ المستند). المبالغ شاملة الضريبة. «أقدم شهر متبقي» يُحسب بتطبيق المسدد على الأقدم أولًا. لتسجيل أو تعديل الدفعات اضغط زر «الدفعات» بالأعلى ثم «حفظ».</div>`;
 
     dagUpdateBadge();
