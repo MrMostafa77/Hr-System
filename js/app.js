@@ -3786,6 +3786,19 @@
      المسدد = دفعات تُدخل يدويًا | المتبقي = المستحق − المسدد | أقدم شهر متبقي: يُطبَّق المسدد على الأقدم أولًا. */
   const dagState={q:'',hide:false}; const DAG_NODATE='nodate';
   function dagMonthLabel(m){ return m===DAG_NODATE?'بدون تاريخ':monthLabel(m); }
+  /* توزيع الدفعات على الشهور: الدفعة التي حُدّد لها «تخص شهر» تُخصم من فاتورة/أمر ذلك الشهر أولًا،
+     وما بلا شهر (أو زاد عن مستحق شهره) يُوزَّع على الأقدم فالأحدث. */
+  function dagAllocate(list,pays){
+    const rows=list.map(x=>({ym:x.ym,due:r2(x.due),exp:0,auto:0,remain:r2(x.due)})), by={}; rows.forEach(r=>{ by[r.ym]=r; });
+    let pool=0;
+    (pays||[]).forEach(p=>{
+      let a=r2(p.amount); const r=p.forYm&&by[p.forYm];
+      if(r){ const use=r2(Math.min(a,Math.max(0,r.remain))); r.exp=r2(r.exp+use); r.remain=r2(r.remain-use); a=r2(a-use); }
+      pool=r2(pool+a);
+    });
+    rows.forEach(r=>{ if(pool<=0.005||r.remain<=0.005) return; const use=r2(Math.min(pool,r.remain)); r.auto=r2(r.auto+use); r.remain=r2(r.remain-use); pool=r2(pool-use); });
+    return {rows,over:pool>0.005?pool:0};
+  }
   function dagCompute(all){
     const calc=window.HRSales&&window.HRSales._calc, cust=new Map(), months=new Set();
     const get=n=>{ if(!cust.has(n)) cust.set(n,{name:n,m:{}}); return cust.get(n); };
@@ -3803,9 +3816,8 @@
       cols.forEach(ym=>{ const x=c.m[ym]; if(!x){ cells[ym]=null; return; } const useInv=x.nInv>0, amt=r2(useInv?x.inv:x.ord); cells[ym]={amt,type:useInv?'inv':'ord'}; total+=amt; });
       total=r2(total);
       const pays=Array.isArray(arPay[c.name])?arPay[c.name]:[], paid=r2(pays.reduce((s,p)=>s+(Number(p.amount)||0),0)), rem=r2(total-paid);
-      // أقدم شهر متبقي (المسدد على الأقدم أولًا)
-      let left=paid, oldest='';
-      for(const ym of cols){ const cell=cells[ym]; if(!cell) continue; if(left>=cell.amt-0.005){ left=r2(left-cell.amt); continue; } oldest=ym; break; }
+      // أقدم شهر متبقي (بعد توزيع الدفعات حسب «تخص شهر» ثم الأقدم أولًا)
+      const al=dagAllocate(cols.filter(ym=>cells[ym]).map(ym=>({ym,due:cells[ym].amt})),pays), firstOpen=al.rows.find(x=>x.remain>0.005), oldest=firstOpen?firstOpen.ym:'';
       let age=''; if(oldest&&oldest!==DAG_NODATE&&rem>0.005){ const [y1,m1]=oldest.split('-').map(Number), [y2,m2]=nowYm.split('-').map(Number); age=Math.max(0,(y2-y1)*12+(m2-m1)); }
       return {name:c.name,cells,total,paid,rem,pays,oldest:rem>0.005?oldest:'',age};
     });
@@ -3897,7 +3909,7 @@
   document.getElementById('dagSearch')?.addEventListener('input',e=>{ dagState.q=e.target.value; renderDebtAging(); });
   document.getElementById('dagHide')?.addEventListener('change',e=>{ dagState.hide=e.target.checked; renderDebtAging(); });
   /* ===== نافذة الدفعات: كل التعديلات على مسودة، ولا تُثبَّت إلا عند الضغط على «حفظ» ===== */
-  let dagDraft=null, dagDraftCust='', dagDirty=false, dagTotals={};
+  let dagDraft=null, dagDraftCust='', dagDirty=false, dagTotals={}, dagMonthsOf={};
   const dagEl=id=>document.getElementById(id);
   const dagClone=o=>JSON.parse(JSON.stringify(o||{}));
   const dagNewId=()=>'pay'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
@@ -3907,16 +3919,20 @@
     const n=dagDraftCust, total=dagTotals[n]||0, paid=dagDraftPaid(n), rem=r2(total-paid), box=dagEl('dagPaySum'); if(!box) return;
     box.innerHTML=`<div><small>إجمالي المستحق</small><b>${pnlNum(total)}</b></div><div><small>المسدد (بعد التعديل)</small><b>${pnlNum(paid)}</b></div><div class="${rem>0.005?'pnl-neg':(rem<-0.005?'pnl-pos':'')}"><small>المتبقي</small><b>${pnlNum(rem)}</b></div>`;
   }
+  function dagForYmOptions(cust,sel){
+    const ms=(dagMonthsOf[cust]||[]).slice(); if(sel&&!ms.includes(sel)) ms.push(sel);
+    return '<option value="">تلقائي (الأقدم أولًا)</option>'+ms.map(m=>`<option value="${escapeAttr(m)}"${m===sel?' selected':''}>عن شهر ${escapeHtml(dagMonthLabel(m))}</option>`).join('');
+  }
   function dagPayRows(){
     const list=dagDraft[dagDraftCust]||[], body=dagEl('dagPayBody'); if(!body) return;
-    body.innerHTML=list.length?list.map((p,i)=>`<tr data-i="${i}"><td>${i+1}</td><td><input type="date" data-f="date" value="${escapeAttr(p.date||'')}"></td><td><input type="number" step="0.01" min="0" data-f="amount" value="${p.amount===''||p.amount==null?'':escapeAttr(p.amount)}" placeholder="0.00"></td><td><input type="text" data-f="note" value="${escapeAttr(p.note||'')}" placeholder="ملاحظة (اختياري)"></td><td><button type="button" class="btn btn-sm btn-danger" data-del="${i}">حذف</button></td></tr>`).join(''):'<tr><td colspan="5" class="empty-note">لا توجد دفعات مسجلة لهذا العميل — اضغط «إضافة دفعة»</td></tr>';
+    body.innerHTML=list.length?list.map((p,i)=>`<tr data-i="${i}"><td>${i+1}</td><td><input type="date" data-f="date" value="${escapeAttr(p.date||'')}"></td><td><select data-f="forYm" title="الشهر الذي تخصه هذه الدفعة">${dagForYmOptions(dagDraftCust,p.forYm)}</select></td><td><input type="number" step="0.01" min="0" data-f="amount" value="${p.amount===''||p.amount==null?'':escapeAttr(p.amount)}" placeholder="0.00"></td><td><input type="text" data-f="note" value="${escapeAttr(p.note||'')}" placeholder="ملاحظة (اختياري)"></td><td><button type="button" class="btn btn-sm btn-danger" data-del="${i}">حذف</button></td></tr>`).join(''):'<tr><td colspan="6" class="empty-note">لا توجد دفعات مسجلة لهذا العميل — اضغط «إضافة دفعة»</td></tr>';
     dagPaySummary();
   }
   function dagOpenPay(name){
     if(!pdrCanFinance()){ showToast('الدفعات تحتاج صلاحية المالية'); return; }
     const rows=dagCompute(true).rows; if(!rows.length){ showToast('لا يوجد عملاء لتسجيل دفعات'); return; }
-    dagDraft=dagClone(arPay); dagTotals={};
-    rows.forEach(r=>{ dagTotals[r.name]=r.total; if(!Array.isArray(dagDraft[r.name])) dagDraft[r.name]=[]; });
+    dagDraft=dagClone(arPay); dagTotals={}; dagMonthsOf={};
+    rows.forEach(r=>{ dagMonthsOf[r.name]=Object.keys(r.cells).filter(m=>r.cells[m]); dagTotals[r.name]=r.total; if(!Array.isArray(dagDraft[r.name])) dagDraft[r.name]=[]; });
     Object.keys(dagDraft).forEach(n=>{ if(!Array.isArray(dagDraft[n])) dagDraft[n]=[]; dagDraft[n].sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))); });
     dagDraftCust=name&&dagTotals.hasOwnProperty(name)?name:rows[0].name;
     dagEl('dagPaySel').innerHTML=rows.map(r=>`<option value="${escapeAttr(r.name)}">${escapeHtml(r.name)} — المتبقي ${pnlNum(r.rem)}</option>`).join('');
@@ -3939,7 +3955,7 @@
         if(raw===''&&!note) continue;                       // سطر فارغ يُتجاهل
         const amt=Number(raw);
         if(raw===''||!(amt>0)){ dagDraftCust=n; dagEl('dagPaySel').value=n; dagPayRows(); showToast('اكتب مبلغًا صحيحًا أكبر من صفر لكل دفعة (العميل: '+n+')'); return; }
-        list.push({id:p.id||dagNewId(),date:p.date||todayISO(),amount:r2(amt),note});
+        list.push({id:p.id||dagNewId(),date:p.date||todayISO(),forYm:p.forYm||'',amount:r2(amt),note});
       }
       list.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
       if(list.length) out[n]=list;
@@ -4030,30 +4046,31 @@
       list.forEach(d=>{ d.counted=hasInv?d.kind==='invoice':true; });
       return {ym,docs:list,due:r2(list.filter(d=>d.counted).reduce((s,d)=>s+d.net,0))};
     });
-    const pays=(Array.isArray(arPay[name])?arPay[name]:[]).map(p=>({date:p.date||'',amount:r2(p.amount),note:p.note||'',ym:/^\d{4}-\d{2}/.test(String(p.date||''))?String(p.date).slice(0,7):DAG_NODATE}))
+    const pays=(Array.isArray(arPay[name])?arPay[name]:[]).map(p=>({date:p.date||'',amount:r2(p.amount),note:p.note||'',forYm:p.forYm||''}))
       .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-    const pByM={}; pays.forEach(p=>{ (pByM[p.ym]=pByM[p.ym]||[]).push(p); });
-    const payMonths=Object.keys(pByM).sort(ordM).map(ym=>({ym,pays:pByM[ym],paid:r2(pByM[ym].reduce((s,p)=>s+p.amount,0))}));
-    const allM=[...new Set([...dueMonths.map(x=>x.ym),...payMonths.map(x=>x.ym)])].sort(ordM);
-    let cum=0; const stmt=allM.map(ym=>{
-      const due=(dueMonths.find(x=>x.ym===ym)||{due:0}).due, paid=(payMonths.find(x=>x.ym===ym)||{paid:0}).paid;
-      cum=r2(cum+due-paid); return {ym,due,paid,bal:cum};
-    });
-    const totalDue=r2(dueMonths.reduce((s,x)=>s+x.due,0)), totalPaid=r2(payMonths.reduce((s,x)=>s+x.paid,0));
+    /* الدفعات مجمّعة حسب الشهر الذي تخصه (لا حسب تاريخ السداد)؛ ما بلا شهر في مجموعة «تلقائي» */
+    const gBy={}; pays.forEach(p=>{ const k=p.forYm||'auto'; (gBy[k]=gBy[k]||[]).push(p); });
+    const payMonths=Object.keys(gBy).filter(k=>k!=='auto').sort(ordM).concat(gBy.auto?['auto']:[]).map(k=>({ym:k,auto:k==='auto',pays:gBy[k],paid:r2(gBy[k].reduce((s,p)=>s+p.amount,0))}));
+    const al=dagAllocate(dueMonths.map(m=>({ym:m.ym,due:m.due})),pays);
+    let cum=0; const stmt=al.rows.map(r=>{ cum=r2(cum+r.remain); return {ym:r.ym,due:r.due,paid:r2(r.exp+r.auto),bal:r.remain,cum}; });
+    if(al.over){ cum=r2(cum-al.over); stmt.push({ym:'over',due:0,paid:al.over,bal:r2(-al.over),cum}); }
+    const totalDue=r2(dueMonths.reduce((s,x)=>s+x.due,0)), totalPaid=r2(pays.reduce((s,p)=>s+p.amount,0));
     return {name,dueMonths,payMonths,stmt,totalDue,totalPaid,rem:r2(totalDue-totalPaid)};
   }
+  const dagStLabel=ym=>ym==='over'?'دفعات زائدة عن المستحق':dagMonthLabel(ym);
+  const dagPayGroupLabel=m=>m.auto?'غير محدد الشهر (تُسدَّد على الأقدم أولًا)':'عن شهر '+dagMonthLabel(m.ym);
   const DAG_D_CSS=`<style>.dagd{font-family:Tahoma,Arial,sans-serif;color:#111;direction:rtl;background:#fff;padding:6px 4px}.dagd h2{text-align:center;margin:0 0 4px;font-size:18px}.dagd .sub{text-align:center;font-size:12px;color:#444;margin:0 0 10px}.dagd .sum{display:flex;gap:8px;margin:0 0 12px}.dagd .sum div{flex:1;border:1px solid #888;border-radius:6px;padding:6px 10px;text-align:center;background:#f3f6fa}.dagd .sum small{display:block;font-size:11px;color:#444;font-weight:700}.dagd .sum b{font-size:15px;font-family:Arial,sans-serif;direction:ltr;unicode-bidi:embed}.dagd table{width:100%;border-collapse:collapse;font-size:11.5px;margin:0 0 14px}.dagd th,.dagd td{border:1px solid #888;padding:5px 6px;text-align:center;color:#111}.dagd th{background:#dce6f5}.dagd th.sec{background:#1f3a5f;color:#fff;text-align:right;font-size:13px}.dagd tr.m td{background:#eef2f7;font-weight:800;text-align:right}.dagd tr.off td{color:#888;background:#fafafa}.dagd tfoot td{background:#eef2f7;font-weight:800}.dagd .neg{color:#b42318!important;font-weight:800}.dagd .pos{color:#146b54!important;font-weight:800}.dagd .tx{text-align:right}.dagd .mono{font-family:Arial,sans-serif;direction:ltr;unicode-bidi:embed;white-space:nowrap}.dagd .inv{color:#146b54;font-weight:700}.dagd .ord{color:#a15c00;font-weight:700}.dagd .empty{color:#777;padding:10px}</style>`;
   function dagDetailHtml(D){
     const n=pnlNum, E=escapeHtml, cls=v=>v>0.005?'neg':(v<-0.005?'pos':'');
     const per=d=>d.supply?(fmtDMY(d.supply)+(d.supplyEnd?' → '+fmtDMY(d.supplyEnd):'')):'—';
     const docRows=D.dueMonths.map(m=>`<tr class="m"><td colspan="9">${E(dagMonthLabel(m.ym))} — المستحق لهذا الشهر: <span class="mono">${n(m.due)}</span></td></tr>`+m.docs.map(d=>`<tr${d.counted?'':' class="off"'}><td class="tx">${E(dagMonthLabel(m.ym))}</td><td class="${d.kind==='invoice'?'inv':'ord'}">${d.kind==='invoice'?'فاتورة':'أمر بيع'}</td><td class="mono">${E(d.no)}</td><td class="mono">${d.date?fmtDMY(d.date):'—'}</td><td class="mono">${per(d)}</td><td class="mono">${n(d.total)}</td><td class="mono">${n(d.vat)}</td><td class="mono">${n(d.net)}</td><td>${d.counted?'محتسب':'غير محتسب (حلّت محله فاتورة)'}</td></tr>`).join('')).join('')||'<tr><td colspan="9" class="empty">لا توجد أوامر بيع أو فواتير لهذا المشروع.</td></tr>';
-    const payRows=D.payMonths.map(m=>`<tr class="m"><td colspan="4">${E(dagMonthLabel(m.ym))} — إجمالي الدفعات: <span class="mono">${n(m.paid)}</span></td></tr>`+m.pays.map((p,i)=>`<tr><td>${i+1}</td><td class="mono">${p.date?fmtDMY(p.date):'—'}</td><td class="mono">${n(p.amount)}</td><td class="tx">${E(p.note||'—')}</td></tr>`).join('')).join('')||'<tr><td colspan="4" class="empty">لا توجد دفعات مسجلة لهذا المشروع.</td></tr>';
-    const stRows=D.stmt.map(s=>`<tr><td class="tx">${E(dagMonthLabel(s.ym))}</td><td class="mono">${n(s.due)}</td><td class="mono">${n(s.paid)}</td><td class="mono ${cls(s.bal)}">${n(s.bal)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">لا توجد حركة.</td></tr>';
+    const payRows=D.payMonths.map(m=>`<tr class="m"><td colspan="4">${E(dagPayGroupLabel(m))} — الإجمالي: <span class="mono">${n(m.paid)}</span></td></tr>`+m.pays.map((p,i)=>`<tr><td>${i+1}</td><td class="mono">${p.date?fmtDMY(p.date):'—'}</td><td class="mono">${n(p.amount)}</td><td class="tx">${E(p.note||'—')}</td></tr>`).join('')).join('')||'<tr><td colspan="4" class="empty">لا توجد دفعات مسجلة لهذا المشروع.</td></tr>';
+    const stRows=D.stmt.map(s=>`<tr><td class="tx">${E(dagStLabel(s.ym))}</td><td class="mono">${n(s.due)}</td><td class="mono">${n(s.paid)}</td><td class="mono ${cls(s.bal)}">${n(s.bal)}</td><td class="mono ${cls(s.cum)}">${n(s.cum)}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">لا توجد حركة.</td></tr>';
     return `${DAG_D_CSS}<div class="dagd"><h2>تفاصيل المشروع: ${E(D.name)}</h2><div class="sub">أعمار المديونيات — المبالغ شاملة الضريبة — تاريخ الطباعة: ${fmtDMY(todayISO())}</div>
 <div class="sum"><div><small>إجمالي المستحق</small><b>${n(D.totalDue)}</b></div><div><small>المسدد</small><b>${n(D.totalPaid)}</b></div><div><small>المتبقي</small><b class="${cls(D.rem)}">${n(D.rem)}</b></div></div>
 <table><thead><tr data-keep="1"><th class="sec" colspan="9">أولًا: الأوامر والفواتير بالشهر</th></tr><tr data-keep="1"><th>الشهر</th><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>فترة التوريد</th><th>قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>${docRows}</tbody><tfoot><tr><td colspan="7" class="tx">إجمالي المستحق (المحتسب فقط)</td><td class="mono">${n(D.totalDue)}</td><td></td></tr></tfoot></table>
-<table><thead><tr data-keep="1"><th class="sec" colspan="4">ثانيًا: الدفعات بالشهر</th></tr><tr data-keep="1"><th>#</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظة</th></tr></thead><tbody>${payRows}</tbody><tfoot><tr><td colspan="2" class="tx">إجمالي المسدد</td><td class="mono">${n(D.totalPaid)}</td><td></td></tr></tfoot></table>
-<table><thead><tr data-keep="1"><th class="sec" colspan="4">ثالثًا: الكشف الشهري (الرصيد التراكمي)</th></tr><tr data-keep="1"><th>الشهر</th><th>المستحق</th><th>المسدد</th><th>الرصيد التراكمي</th></tr></thead><tbody>${stRows}</tbody><tfoot><tr><td class="tx">الإجمالي</td><td class="mono">${n(D.totalDue)}</td><td class="mono">${n(D.totalPaid)}</td><td class="mono ${cls(D.rem)}">${n(D.rem)}</td></tr></tfoot></table></div>`;
+<table><thead><tr data-keep="1"><th class="sec" colspan="4">ثانيًا: الدفعات حسب الشهر الذي تخصه</th></tr><tr data-keep="1"><th>#</th><th>تاريخ السداد</th><th>المبلغ</th><th>ملاحظة</th></tr></thead><tbody>${payRows}</tbody><tfoot><tr><td colspan="2" class="tx">إجمالي المسدد</td><td class="mono">${n(D.totalPaid)}</td><td></td></tr></tfoot></table>
+<table><thead><tr data-keep="1"><th class="sec" colspan="5">ثالثًا: الكشف الشهري (المستحق والمسدد عن كل شهر)</th></tr><tr data-keep="1"><th>الشهر</th><th>المستحق</th><th>المسدد عن الشهر</th><th>المتبقي للشهر</th><th>الرصيد التراكمي</th></tr></thead><tbody>${stRows}</tbody><tfoot><tr><td class="tx">الإجمالي</td><td class="mono">${n(D.totalDue)}</td><td class="mono">${n(D.totalPaid)}</td><td class="mono ${cls(D.rem)}">${n(D.rem)}</td><td></td></tr></tfoot></table></div>`;
   }
   function dagDetailFileBase(D){ return ('تفاصيل_مديونية_'+D.name+'_'+todayISO()).replace(/[\\\/:*?"<>|\s]+/g,'_'); }
   /* ---- Excel: ثلاث أوراق (الأوامر والفواتير / الدفعات / الكشف الشهري) ---- */
@@ -4090,11 +4107,11 @@
     const T=v=>({t:'t',v}), C=v=>({t:'c',v}), Nn=v=>({t:'n',v});
     const per=d=>d.supply?(fmtDMY(d.supply)+(d.supplyEnd?' → '+fmtDMY(d.supplyEnd):'')):'—';
     const docRows=[]; D.dueMonths.forEach(m=>m.docs.forEach(d=>docRows.push([T(dagMonthLabel(m.ym)),C(d.kind==='invoice'?'فاتورة':'أمر بيع'),C(d.no),C(d.date?fmtDMY(d.date):'—'),C(per(d)),Nn(d.total),Nn(d.vat),Nn(d.net),T(d.counted?'محتسب':'غير محتسب (حلّت محله فاتورة)')])));
-    const payRows=[]; D.payMonths.forEach(m=>m.pays.forEach(p=>payRows.push([T(dagMonthLabel(m.ym)),C(p.date?fmtDMY(p.date):'—'),Nn(p.amount),T(p.note||'')])));
+    const payRows=[]; D.payMonths.forEach(m=>m.pays.forEach(p=>payRows.push([T(m.auto?'غير محدد (الأقدم أولًا)':dagMonthLabel(m.ym)),C(p.date?fmtDMY(p.date):'—'),Nn(p.amount),T(p.note||'')])));
     return [
       {name:'الأوامر والفواتير',title:'تفاصيل المشروع: '+D.name+' — الأوامر والفواتير بالشهر',headers:['الشهر','النوع','الرقم','التاريخ','فترة التوريد','قبل الضريبة','الضريبة','الإجمالي','الحالة'],widths:[16,11,14,12,24,14,12,14,30],rows:docRows,total:[T('إجمالي المستحق (المحتسب فقط)'),{t:'b'},{t:'b'},{t:'b'},{t:'b'},{t:'b'},{t:'b'},Nn(D.totalDue),{t:'b'}],totalMerge:7},
-      {name:'الدفعات',title:'تفاصيل المشروع: '+D.name+' — الدفعات بالشهر',headers:['الشهر','التاريخ','المبلغ','ملاحظة'],widths:[16,14,16,40],rows:payRows,total:[T('إجمالي المسدد'),{t:'b'},Nn(D.totalPaid),{t:'b'}],totalMerge:2},
-      {name:'الكشف الشهري',title:'تفاصيل المشروع: '+D.name+' — الكشف الشهري (الرصيد التراكمي)',headers:['الشهر','المستحق','المسدد','الرصيد التراكمي'],widths:[18,16,16,18],rows:D.stmt.map(s=>[T(dagMonthLabel(s.ym)),Nn(s.due),Nn(s.paid),Nn(s.bal)]),total:[T('الإجمالي'),Nn(D.totalDue),Nn(D.totalPaid),Nn(D.rem)]}
+      {name:'الدفعات',title:'تفاصيل المشروع: '+D.name+' — الدفعات حسب الشهر الذي تخصه',headers:['تخص شهر','تاريخ السداد','المبلغ','ملاحظة'],widths:[22,14,16,40],rows:payRows,total:[T('إجمالي المسدد'),{t:'b'},Nn(D.totalPaid),{t:'b'}],totalMerge:2},
+      {name:'الكشف الشهري',title:'تفاصيل المشروع: '+D.name+' — الكشف الشهري',headers:['الشهر','المستحق','المسدد عن الشهر','المتبقي للشهر','الرصيد التراكمي'],widths:[24,16,18,16,18],rows:D.stmt.map(s=>[T(dagStLabel(s.ym)),Nn(s.due),Nn(s.paid),Nn(s.bal),Nn(s.cum)]),total:[T('الإجمالي'),Nn(D.totalDue),Nn(D.totalPaid),Nn(D.rem),{t:'b'}]}
     ];
   }
   async function dagDetailExcel(name){
