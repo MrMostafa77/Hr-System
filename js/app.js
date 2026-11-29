@@ -2974,10 +2974,12 @@
     if(!d.force && !(raw===undefined||raw===''||raw==='ح')) return '';
     return d.code;
   }
-  // الموظف المنتهي (إيقاف/استقالة/تغيب): لا يظهر في حضور ولا مسير أي فترة تبدأ من تاريخ الحالة أو بعده
+  // الموظف المنتهي (إيقاف/استقالة/تغيب/مخالصة): لا يظهر في حضور ولا مسير أي فترة تبدأ من تاريخ الحالة أو بعده
   function empStoppedForCols(e,cols){
     if(!cols||!cols.length) return false;
-    return empStatusPeriods(e).some(p=>(p.k==='stop'||p.k==='resign'||p.k==='settle'||p.k==='absent') && p.from && cols[0].iso>=p.from);
+    if(empStatusPeriods(e).some(p=>(p.k==='stop'||p.k==='resign'||p.k==='settle'||p.k==='absent') && p.from && cols[0].iso>=p.from)) return true;
+    // مخالصة محفوظة من شاشة «المخالصة» (حتى لو لم تُضف حالة «مخالصة» في ملف الموظف): لا يظهر من تاريخ المخالصة فصاعدًا
+    return (Array.isArray(settlements)?settlements:[]).some(r=>r&&String(r.empId)===String(e.id)&&r.endISO&&cols[0].iso>=String(r.endISO).slice(0,10));
   }
   /* ===== ترقيات الحراس: راتب جديد من تاريخ معيّن (salaryHistory) =====
      كل عنصر: {from:'YYYY-MM-DD' ('' = الراتب الأصلي), basic, housing, transport, otherallow, at}
