@@ -3823,7 +3823,7 @@
     const span=d.cols.length+6+(edit?1:0);
     const body=d.rows.map(r=>{
       const cells=d.cols.map(m=>{ const c=r.cells[m]; return c?`<td class="mono">${pnlNum(c.amt)}<small class="dag-tag ${c.type}">${c.type==='inv'?'فاتورة':'أمر بيع'}</small></td>`:'<td class="dag-empty">—</td>'; }).join('');
-      return `<tr><td class="pnl-name">${escapeHtml(r.name)}</td>${cells}<td class="mono pnl-tot">${pnlNum(r.total)}</td><td class="mono">${pnlNum(r.paid)}</td><td class="mono pnl-gross ${r.rem>0.005?'pnl-neg':(r.rem<-0.005?'pnl-pos':'')}">${pnlNum(r.rem)}</td><td>${r.oldest?escapeHtml(dagMonthLabel(r.oldest)):'—'}</td><td>${r.age===''?'—':r.age}</td>${edit?`<td class="no-print"><button type="button" class="btn btn-sm" data-dag-open="${escapeAttr(r.name)}">دفعات (${r.pays.length})</button></td>`:''}</tr>`;
+      return `<tr><td class="pnl-name${edit?' dag-name-link':''}"${edit?` data-dag-detail="${escapeAttr(r.name)}" title="دبل كليك لعرض تفاصيل المشروع"`:''}>${escapeHtml(r.name)}</td>${cells}<td class="mono pnl-tot">${pnlNum(r.total)}</td><td class="mono">${pnlNum(r.paid)}</td><td class="mono pnl-gross ${r.rem>0.005?'pnl-neg':(r.rem<-0.005?'pnl-pos':'')}">${pnlNum(r.rem)}</td><td>${r.oldest?escapeHtml(dagMonthLabel(r.oldest)):'—'}</td><td>${r.age===''?'—':r.age}</td>${edit?`<td class="no-print"><button type="button" class="btn btn-sm" data-dag-open="${escapeAttr(r.name)}">دفعات (${r.pays.length})</button> <button type="button" class="btn btn-sm" data-dag-det-btn="${escapeAttr(r.name)}">تفاصيل</button></td>`:''}</tr>`;
     }).join('')||`<tr><td colspan="${span}" class="empty-note">لا توجد مديونيات مطابقة.</td></tr>`;
     const t=d.tot, foot=`<tr><td class="pnl-name">الإجمالي — ${d.rows.length} عميل</td>${d.cols.map(m=>`<td class="mono">${pnlNum(t.cols[m])}</td>`).join('')}<td class="mono">${pnlNum(t.total)}</td><td class="mono">${pnlNum(t.paid)}</td><td class="mono pnl-gross ${t.rem>0.005?'pnl-neg':''}">${pnlNum(t.rem)}</td><td></td><td></td>${edit?'<td class="no-print"></td>':''}</tr>`;
     return `<table class="pnl-table dag-table"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
@@ -3890,7 +3890,7 @@
     const d=dagCompute(), t=d.tot, c=(l,v,cls)=>`<div${cls?` class="${cls}"`:''}><small>${l}</small><b>${pnlNum(v)}</b></div>`;
     document.getElementById('dagCount').textContent=`${d.rows.length} عميل — مدين ${d.debtors}`;
     out.innerHTML=dagAlertsHtml()+`<div class="bank-summary pnl-cards">${c('إجمالي المستحق (شامل الضريبة)',t.total)}${c('المسدد',t.paid)}<div class="main ${t.rem>0.005?'pnl-neg':'pnl-pos'}"><small>المتبقي على العملاء</small><b>${pnlNum(t.rem)}</b></div></div><div class="table-wrap">${dagTableHtml(d,true)}</div>
-      <div class="payroll-info-note">لكل عميل وشهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط ولا يُحتسب أمر البيع. الشهر حسب «فترة التوريد» (وإلا تاريخ المستند). المبالغ شاملة الضريبة. «أقدم شهر متبقي» يُحسب بتطبيق المسدد على الأقدم أولًا. لتسجيل أو تعديل الدفعات اضغط زر «الدفعات» بالأعلى ثم «حفظ».</div>`;
+      <div class="payroll-info-note">لكل عميل وشهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط ولا يُحتسب أمر البيع. الشهر حسب «فترة التوريد» (وإلا تاريخ المستند). المبالغ شاملة الضريبة. «أقدم شهر متبقي» يُحسب بتطبيق المسدد على الأقدم أولًا. لتسجيل أو تعديل الدفعات اضغط زر «الدفعات» بالأعلى ثم «حفظ». لعرض تفاصيل أي مشروع (الأوامر والدفعات بالشهر) اضغط دبل كليك على اسمه أو زر «تفاصيل» — ومنها الطباعة والتنزيل PDF وExcel.</div>`;
 
     dagUpdateBadge();
   }
@@ -4009,6 +4009,167 @@
     w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>أعمار المديونيات للعملاء</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:14px;color:#111}h2{text-align:center;margin:0 0 4px}p{text-align:center;margin:0 0 10px;font-size:12px;color:#333}table{width:100%;border-collapse:collapse;font-size:11px}th,td{border:1px solid #888;padding:5px 6px;text-align:center}th{background:#dce6f5}td.pnl-name,th.pnl-name{text-align:right}tfoot td{background:#eef2f7;font-weight:800}.dag-tag{display:block;font-size:9px;color:#555}.pnl-neg{color:#b42318;font-weight:800}.pnl-pos{color:#146b54;font-weight:800}@page{size:A4 landscape;margin:8mm}</style></head><body><h2>أعمار المديونيات للعملاء</h2><p>المستحق شامل الضريبة — تاريخ الطباعة: ${fmtDMY(todayISO())}</p>${dagTableHtml(d,false)}</body></html>`);
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   });
+
+
+  /* ===== صفحة تفاصيل المشروع (دبل كليك على اسم المشروع في أعمار المديونيات) =====
+     الأوامر/الفواتير بالشهر + الدفعات بالشهر + كشف شهري تراكمي — للطباعة وPDF وExcel.
+     نفس قاعدة dagCompute: في الشهر الذي توجد فيه فاتورة تُحتسب الفواتير فقط وتُعرض أوامر البيع «غير محتسبة». */
+  function dagDetail(name){
+    const calc=window.HRSales&&window.HRSales._calc, docs=[];
+    (invoices||[]).forEach(i=>{
+      const k=i.kind||'invoice'; if((k!=='invoice'&&k!=='order')||!calc) return;
+      if(pnlInvProject(i)!==name) return;
+      const T=calc(i);
+      docs.push({kind:k,no:i.no||'',date:i.date||'',supply:i.supply||'',supplyEnd:i.supplyEnd||'',ym:pnlInvMonth(i)||DAG_NODATE,total:r2(T.total),vat:r2(T.vat),net:r2(T.net)});
+    });
+    const byM={}; docs.forEach(d=>{ (byM[d.ym]=byM[d.ym]||[]).push(d); });
+    const ordM=(a,b)=>a===DAG_NODATE?1:b===DAG_NODATE?-1:a.localeCompare(b);
+    const dueMonths=Object.keys(byM).sort(ordM).map(ym=>{
+      const list=byM[ym].slice().sort((a,b)=>(a.kind===b.kind?0:(a.kind==='invoice'?-1:1))||String(a.date).localeCompare(String(b.date))||String(a.no).localeCompare(String(b.no)));
+      const hasInv=list.some(d=>d.kind==='invoice');
+      list.forEach(d=>{ d.counted=hasInv?d.kind==='invoice':true; });
+      return {ym,docs:list,due:r2(list.filter(d=>d.counted).reduce((s,d)=>s+d.net,0))};
+    });
+    const pays=(Array.isArray(arPay[name])?arPay[name]:[]).map(p=>({date:p.date||'',amount:r2(p.amount),note:p.note||'',ym:/^\d{4}-\d{2}/.test(String(p.date||''))?String(p.date).slice(0,7):DAG_NODATE}))
+      .sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+    const pByM={}; pays.forEach(p=>{ (pByM[p.ym]=pByM[p.ym]||[]).push(p); });
+    const payMonths=Object.keys(pByM).sort(ordM).map(ym=>({ym,pays:pByM[ym],paid:r2(pByM[ym].reduce((s,p)=>s+p.amount,0))}));
+    const allM=[...new Set([...dueMonths.map(x=>x.ym),...payMonths.map(x=>x.ym)])].sort(ordM);
+    let cum=0; const stmt=allM.map(ym=>{
+      const due=(dueMonths.find(x=>x.ym===ym)||{due:0}).due, paid=(payMonths.find(x=>x.ym===ym)||{paid:0}).paid;
+      cum=r2(cum+due-paid); return {ym,due,paid,bal:cum};
+    });
+    const totalDue=r2(dueMonths.reduce((s,x)=>s+x.due,0)), totalPaid=r2(payMonths.reduce((s,x)=>s+x.paid,0));
+    return {name,dueMonths,payMonths,stmt,totalDue,totalPaid,rem:r2(totalDue-totalPaid)};
+  }
+  const DAG_D_CSS=`<style>.dagd{font-family:Tahoma,Arial,sans-serif;color:#111;direction:rtl;background:#fff;padding:6px 4px}.dagd h2{text-align:center;margin:0 0 4px;font-size:18px}.dagd .sub{text-align:center;font-size:12px;color:#444;margin:0 0 10px}.dagd .sum{display:flex;gap:8px;margin:0 0 12px}.dagd .sum div{flex:1;border:1px solid #888;border-radius:6px;padding:6px 10px;text-align:center;background:#f3f6fa}.dagd .sum small{display:block;font-size:11px;color:#444;font-weight:700}.dagd .sum b{font-size:15px;font-family:Arial,sans-serif;direction:ltr;unicode-bidi:embed}.dagd table{width:100%;border-collapse:collapse;font-size:11.5px;margin:0 0 14px}.dagd th,.dagd td{border:1px solid #888;padding:5px 6px;text-align:center;color:#111}.dagd th{background:#dce6f5}.dagd th.sec{background:#1f3a5f;color:#fff;text-align:right;font-size:13px}.dagd tr.m td{background:#eef2f7;font-weight:800;text-align:right}.dagd tr.off td{color:#888;background:#fafafa}.dagd tfoot td{background:#eef2f7;font-weight:800}.dagd .neg{color:#b42318!important;font-weight:800}.dagd .pos{color:#146b54!important;font-weight:800}.dagd .tx{text-align:right}.dagd .mono{font-family:Arial,sans-serif;direction:ltr;unicode-bidi:embed;white-space:nowrap}.dagd .inv{color:#146b54;font-weight:700}.dagd .ord{color:#a15c00;font-weight:700}.dagd .empty{color:#777;padding:10px}</style>`;
+  function dagDetailHtml(D){
+    const n=pnlNum, E=escapeHtml, cls=v=>v>0.005?'neg':(v<-0.005?'pos':'');
+    const per=d=>d.supply?(fmtDMY(d.supply)+(d.supplyEnd?' → '+fmtDMY(d.supplyEnd):'')):'—';
+    const docRows=D.dueMonths.map(m=>`<tr class="m"><td colspan="9">${E(dagMonthLabel(m.ym))} — المستحق لهذا الشهر: <span class="mono">${n(m.due)}</span></td></tr>`+m.docs.map(d=>`<tr${d.counted?'':' class="off"'}><td class="tx">${E(dagMonthLabel(m.ym))}</td><td class="${d.kind==='invoice'?'inv':'ord'}">${d.kind==='invoice'?'فاتورة':'أمر بيع'}</td><td class="mono">${E(d.no)}</td><td class="mono">${d.date?fmtDMY(d.date):'—'}</td><td class="mono">${per(d)}</td><td class="mono">${n(d.total)}</td><td class="mono">${n(d.vat)}</td><td class="mono">${n(d.net)}</td><td>${d.counted?'محتسب':'غير محتسب (حلّت محله فاتورة)'}</td></tr>`).join('')).join('')||'<tr><td colspan="9" class="empty">لا توجد أوامر بيع أو فواتير لهذا المشروع.</td></tr>';
+    const payRows=D.payMonths.map(m=>`<tr class="m"><td colspan="4">${E(dagMonthLabel(m.ym))} — إجمالي الدفعات: <span class="mono">${n(m.paid)}</span></td></tr>`+m.pays.map((p,i)=>`<tr><td>${i+1}</td><td class="mono">${p.date?fmtDMY(p.date):'—'}</td><td class="mono">${n(p.amount)}</td><td class="tx">${E(p.note||'—')}</td></tr>`).join('')).join('')||'<tr><td colspan="4" class="empty">لا توجد دفعات مسجلة لهذا المشروع.</td></tr>';
+    const stRows=D.stmt.map(s=>`<tr><td class="tx">${E(dagMonthLabel(s.ym))}</td><td class="mono">${n(s.due)}</td><td class="mono">${n(s.paid)}</td><td class="mono ${cls(s.bal)}">${n(s.bal)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">لا توجد حركة.</td></tr>';
+    return `${DAG_D_CSS}<div class="dagd"><h2>تفاصيل المشروع: ${E(D.name)}</h2><div class="sub">أعمار المديونيات — المبالغ شاملة الضريبة — تاريخ الطباعة: ${fmtDMY(todayISO())}</div>
+<div class="sum"><div><small>إجمالي المستحق</small><b>${n(D.totalDue)}</b></div><div><small>المسدد</small><b>${n(D.totalPaid)}</b></div><div><small>المتبقي</small><b class="${cls(D.rem)}">${n(D.rem)}</b></div></div>
+<table><thead><tr data-keep="1"><th class="sec" colspan="9">أولًا: الأوامر والفواتير بالشهر</th></tr><tr data-keep="1"><th>الشهر</th><th>النوع</th><th>الرقم</th><th>التاريخ</th><th>فترة التوريد</th><th>قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th><th>الحالة</th></tr></thead><tbody>${docRows}</tbody><tfoot><tr><td colspan="7" class="tx">إجمالي المستحق (المحتسب فقط)</td><td class="mono">${n(D.totalDue)}</td><td></td></tr></tfoot></table>
+<table><thead><tr data-keep="1"><th class="sec" colspan="4">ثانيًا: الدفعات بالشهر</th></tr><tr data-keep="1"><th>#</th><th>التاريخ</th><th>المبلغ</th><th>ملاحظة</th></tr></thead><tbody>${payRows}</tbody><tfoot><tr><td colspan="2" class="tx">إجمالي المسدد</td><td class="mono">${n(D.totalPaid)}</td><td></td></tr></tfoot></table>
+<table><thead><tr data-keep="1"><th class="sec" colspan="4">ثالثًا: الكشف الشهري (الرصيد التراكمي)</th></tr><tr data-keep="1"><th>الشهر</th><th>المستحق</th><th>المسدد</th><th>الرصيد التراكمي</th></tr></thead><tbody>${stRows}</tbody><tfoot><tr><td class="tx">الإجمالي</td><td class="mono">${n(D.totalDue)}</td><td class="mono">${n(D.totalPaid)}</td><td class="mono ${cls(D.rem)}">${n(D.rem)}</td></tr></tfoot></table></div>`;
+  }
+  function dagDetailFileBase(D){ return ('تفاصيل_مديونية_'+D.name+'_'+todayISO()).replace(/[\\\/:*?"<>|\s]+/g,'_'); }
+  /* ---- Excel: ثلاث أوراق (الأوامر والفواتير / الدفعات / الكشف الشهري) ---- */
+  function dagXlsxFiles(sheets){
+    const esc=t=>String(t==null?'':t).replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+    const colName=n=>{ let s=''; n++; while(n>0){ const r=(n-1)%26; s=String.fromCharCode(65+r)+s; n=Math.floor((n-1)/26); } return s; };
+    const sc=(r,c,t,st)=>`<c r="${colName(c)}${r}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${esc(t)}</t></is></c>`;
+    const nc=(r,c,v,st)=>`<c r="${colName(c)}${r}" s="${st}"><v>${Number(v)||0}</v></c>`;
+    const blank=(r,c,st)=>`<c r="${colName(c)}${r}" s="${st}"/>`;
+    const files={}; const ns='http://schemas.openxmlformats.org/';
+    sheets.forEach((S,si)=>{
+      const N=S.headers.length, merges=[`A1:${colName(N-1)}1`], xr=[];
+      xr.push(`<row r="1" ht="26" customHeight="1">${sc(1,0,S.title,1)}${Array.from({length:N-1},(_,i)=>blank(1,i+1,1)).join('')}</row>`);
+      xr.push(`<row r="2" ht="22" customHeight="1">${S.headers.map((h,i)=>sc(2,i,h,2)).join('')}</row>`);
+      let r=3;
+      S.rows.forEach(row=>{ xr.push(`<row r="${r}">${row.map((c,i)=>c.t==='n'?nc(r,i,c.v,5):sc(r,i,c.v,c.t==='c'?4:3)).join('')}</row>`); r++; });
+      if(S.total){
+        xr.push(`<row r="${r}">${S.total.map((c,i)=>c.t==='n'?nc(r,i,c.v,7):(c.t==='b'?blank(r,i,6):sc(r,i,c.v,6))).join('')}</row>`);
+        if(S.totalMerge) merges.push(`A${r}:${colName(S.totalMerge-1)}${r}`);
+      }
+      const cols=S.widths.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
+      files[`xl/worksheets/sheet${si+1}.xml`]=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="${ns}spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView rightToLeft="1" workbookViewId="0"><pane ySplit="2" topLeftCell="A3" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${cols}</cols><sheetData>${xr.join('')}</sheetData><mergeCells count="${merges.length}">${merges.map(x=>`<mergeCell ref="${x}"/>`).join('')}</mergeCells><pageMargins left="0.3" right="0.3" top="0.4" bottom="0.4" header="0.2" footer="0.2"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>`;
+    });
+    const bd='<border><left style="thin"><color rgb="FF6B7780"/></left><right style="thin"><color rgb="FF6B7780"/></right><top style="thin"><color rgb="FF6B7780"/></top><bottom style="thin"><color rgb="FF6B7780"/></bottom><diagonal/></border>';
+    const xf=(num,font,fill,border,h,wrap)=>`<xf numFmtId="${num}" fontId="${font}" fillId="${fill}" borderId="${border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${h}" vertical="center"${wrap?' wrapText="1"':''}/></xf>`;
+    files['xl/styles.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${ns}spreadsheetml/2006/main"><fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font></fonts><fills count="4"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9E2EC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEEF3F4"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border>${bd}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">${xf(0,0,0,0,'center')}${xf(0,2,0,0,'center')}${xf(0,1,2,1,'center',1)}${xf(0,0,0,1,'right')}${xf(49,0,0,1,'center')}${xf(4,0,0,1,'center')}${xf(0,1,3,1,'center')}${xf(4,1,3,1,'center')}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    files['[Content_Types].xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+    files['_rels/.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships"><Relationship Id="rId1" Type="${ns}officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+    files['xl/workbook.xml']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((S,i)=>`<sheet name="${esc(S.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`;
+    files['xl/_rels/workbook.xml.rels']=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${ns}package/2006/relationships">${sheets.map((_,i)=>`<Relationship Id="rId${i+1}" Type="${ns}officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="${ns}officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+    return files;
+  }
+  function dagDetailSheets(D){
+    const T=v=>({t:'t',v}), C=v=>({t:'c',v}), Nn=v=>({t:'n',v});
+    const per=d=>d.supply?(fmtDMY(d.supply)+(d.supplyEnd?' → '+fmtDMY(d.supplyEnd):'')):'—';
+    const docRows=[]; D.dueMonths.forEach(m=>m.docs.forEach(d=>docRows.push([T(dagMonthLabel(m.ym)),C(d.kind==='invoice'?'فاتورة':'أمر بيع'),C(d.no),C(d.date?fmtDMY(d.date):'—'),C(per(d)),Nn(d.total),Nn(d.vat),Nn(d.net),T(d.counted?'محتسب':'غير محتسب (حلّت محله فاتورة)')])));
+    const payRows=[]; D.payMonths.forEach(m=>m.pays.forEach(p=>payRows.push([T(dagMonthLabel(m.ym)),C(p.date?fmtDMY(p.date):'—'),Nn(p.amount),T(p.note||'')])));
+    return [
+      {name:'الأوامر والفواتير',title:'تفاصيل المشروع: '+D.name+' — الأوامر والفواتير بالشهر',headers:['الشهر','النوع','الرقم','التاريخ','فترة التوريد','قبل الضريبة','الضريبة','الإجمالي','الحالة'],widths:[16,11,14,12,24,14,12,14,30],rows:docRows,total:[T('إجمالي المستحق (المحتسب فقط)'),{t:'b'},{t:'b'},{t:'b'},{t:'b'},{t:'b'},{t:'b'},Nn(D.totalDue),{t:'b'}],totalMerge:7},
+      {name:'الدفعات',title:'تفاصيل المشروع: '+D.name+' — الدفعات بالشهر',headers:['الشهر','التاريخ','المبلغ','ملاحظة'],widths:[16,14,16,40],rows:payRows,total:[T('إجمالي المسدد'),{t:'b'},Nn(D.totalPaid),{t:'b'}],totalMerge:2},
+      {name:'الكشف الشهري',title:'تفاصيل المشروع: '+D.name+' — الكشف الشهري (الرصيد التراكمي)',headers:['الشهر','المستحق','المسدد','الرصيد التراكمي'],widths:[18,16,16,18],rows:D.stmt.map(s=>[T(dagMonthLabel(s.ym)),Nn(s.due),Nn(s.paid),Nn(s.bal)]),total:[T('الإجمالي'),Nn(D.totalDue),Nn(D.totalPaid),Nn(D.rem)]}
+    ];
+  }
+  async function dagDetailExcel(name){
+    if(!window.JSZip){ showToast('مكتبة Excel غير محمّلة — تحقق من الاتصال بالإنترنت'); return; }
+    const D=dagDetail(name), files=dagXlsxFiles(dagDetailSheets(D)), zip=new JSZip();
+    ['[Content_Types].xml','_rels/.rels'].concat(Object.keys(files).filter(k=>k!=='[Content_Types].xml'&&k!=='_rels/.rels')).forEach(k=>zip.file(k,files[k]));
+    const blob=await zip.generateAsync({type:'blob',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    ppDownloadBlob(blob,dagDetailFileBase(D)+'.xlsx');
+  }
+  /* ---- طباعة (iframe بدون نوافذ منبثقة) ---- */
+  function dagDetailPrint(name){
+    const D=dagDetail(name), f=document.createElement('iframe');
+    f.style.cssText='position:fixed;left:-10000px;top:0;width:900px;height:700px;border:0;'; document.body.appendChild(f);
+    const d=f.contentDocument; d.open();
+    d.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${escapeHtml(dagDetailFileBase(D))}</title><style>@page{size:A4 portrait;margin:10mm}body{margin:0}.dagd tr{page-break-inside:avoid}.dagd thead{display:table-header-group}.dagd tfoot{display:table-row-group}</style></head><body>${dagDetailHtml(D)}</body></html>`);
+    d.close();
+    setTimeout(()=>{ try{ f.contentWindow.focus(); f.contentWindow.print(); }catch(e){ console.error(e); showToast('تعذرت الطباعة'); } setTimeout(()=>f.remove(),60000); },400);
+  }
+  /* ---- PDF (A4 طولي، لا يقطع صفًا بين صفحتين) ---- */
+  async function dagDetailPdf(name){
+    if(!window.html2canvas||!(window.jspdf&&window.jspdf.jsPDF)){ showToast('مكتبة PDF غير محمّلة — تحقق من الاتصال بالإنترنت'); return; }
+    const D=dagDetail(name), W=794, SC=2, MX=10, MY=10;
+    const host=document.createElement('div'); host.style.cssText=`position:fixed;left:-20000px;top:0;width:${W}px;background:#fff;`; host.innerHTML=dagDetailHtml(D); document.body.appendChild(host);
+    try{
+      const canvas=await html2canvas(host,{scale:SC,backgroundColor:'#ffffff',useCORS:true});
+      const top0=host.getBoundingClientRect().top, totalH=host.getBoundingClientRect().height;
+      const rows=[...host.querySelectorAll('tr')].map(tr=>{ const r=tr.getBoundingClientRect(); return {t:r.top-top0,b:r.bottom-top0,keep:!!tr.closest('thead')||tr.classList.contains('m')}; });
+      const mmPerPx=(210-2*MX)/W, availH=(297-2*MY)/mmPerPx;
+      const pdf=new window.jspdf.jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+      let y0=0, first=true;
+      const put=(y1)=>{
+        const h=Math.max(1,y1-y0), c=document.createElement('canvas'); c.width=canvas.width; c.height=Math.ceil(h*SC);
+        const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(canvas,0,Math.round(y0*SC),canvas.width,Math.ceil(h*SC),0,0,canvas.width,Math.ceil(h*SC));
+        if(!first) pdf.addPage(); first=false;
+        pdf.addImage(c.toDataURL('image/jpeg',0.93),'JPEG',MX,MY,210-2*MX,h*mmPerPx);
+      };
+      while(totalH-y0>availH){
+        let j=-1; for(let k=0;k<rows.length;k++){ if(rows[k].t<y0-0.5) continue; if(rows[k].b-y0<=availH && !rows[k].keep) j=k; if(rows[k].b-y0>availH) break; }
+        let cut=j>=0?rows[j].b+1:y0+availH;
+        if(cut<=y0+20) cut=y0+availH;
+        put(cut); y0=cut;
+      }
+      put(totalH);
+      pdf.save(dagDetailFileBase(D)+'.pdf');
+    }catch(err){ console.error(err); showToast('تعذر إنشاء ملف PDF'); }
+    finally{ host.remove(); }
+  }
+  /* ---- النافذة التفصيلية ---- */
+  let dagDetailName='';
+  function dagDetailEnsure(){
+    let ov=document.getElementById('dagDetailOverlay'); if(ov) return ov;
+    ov=document.createElement('div'); ov.className='overlay'; ov.id='dagDetailOverlay'; ov.style.cssText='justify-content:center;align-items:center;padding:12px';
+    ov.innerHTML=`<div class="card" role="dialog" aria-modal="true" style="width:min(1000px,100%);max-height:94vh;display:flex;flex-direction:column;gap:10px;padding:14px 16px;overflow:hidden"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px;flex:1 1 200px">تفاصيل المشروع</h3><button type="button" class="btn" id="dagDetPrint">🖨 طباعة</button><button type="button" class="btn" id="dagDetPdf">⬇ PDF</button><button type="button" class="btn" id="dagDetXlsx">⬇ Excel</button><button type="button" class="btn icon-btn btn-ghost" id="dagDetClose" aria-label="إغلاق">✕</button></div><div id="dagDetBody" style="overflow:auto;border:1px solid var(--border);border-radius:8px;background:#fff"></div></div>`;
+    document.body.appendChild(ov);
+    ov.addEventListener('mousedown',e=>{ if(e.target===ov) dagDetailClose(); });
+    ov.querySelector('#dagDetClose').addEventListener('click',dagDetailClose);
+    ov.querySelector('#dagDetPrint').addEventListener('click',()=>dagDetailPrint(dagDetailName));
+    ov.querySelector('#dagDetPdf').addEventListener('click',()=>dagDetailPdf(dagDetailName));
+    ov.querySelector('#dagDetXlsx').addEventListener('click',()=>dagDetailExcel(dagDetailName));
+    document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&ov.classList.contains('open')) dagDetailClose(); });
+    return ov;
+  }
+  function dagDetailClose(){ document.getElementById('dagDetailOverlay')?.classList.remove('open'); }
+  function dagDetailOpen(name){
+    if(!pdrCanFinance()){ showToast('تفاصيل المديونية تحتاج صلاحية المالية'); return; }
+    dagDetailName=name; const ov=dagDetailEnsure();
+    ov.querySelector('#dagDetBody').innerHTML=dagDetailHtml(dagDetail(name));
+    ov.classList.add('open');
+  }
+  document.getElementById('dagOutput')?.addEventListener('dblclick',e=>{
+    const c=e.target.closest('[data-dag-detail]'); if(!c) return;
+    try{ window.getSelection&&window.getSelection().removeAllRanges(); }catch(_){}
+    dagDetailOpen(c.dataset.dagDetail);
+  });
+  document.getElementById('dagOutput')?.addEventListener('click',e=>{ const b=e.target.closest('[data-dag-det-btn]'); if(b) dagDetailOpen(b.dataset.dagDetBtn); });
 
   function renderReports(){
     const projectMode=window.currentReport==='projects', employeeMode=window.currentReport==='employees', coverageMode=window.currentReport==='coverage', card=document.querySelector('#view-reports .full-page-data-card'), panel=document.getElementById('projectReportsPanel'), employeePanel=document.getElementById('employeeReportsPanel'), covPanel=document.getElementById('coverageReportsPanel'), bankMode=window.currentReport==='bank', bankPanel=document.getElementById('bankReportsPanel'), delMode=window.currentReport==='delegations', delPanel=document.getElementById('delegationsReportPanel'), pnlMode=window.currentReport==='pnl', pnlPanel=document.getElementById('pnlReportPanel');

@@ -3049,3 +3049,8 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .dag-alerts:not(.open) .dag-al-body{display:none}
 .dag-al-dayrow{display:flex;margin-bottom:8px}
 .dag-al-dayrow .dag-al-day{margin-inline-start:0}
+
+/* تفاصيل المشروع في أعمار المديونيات */
+#view-debtaging .dag-name-link{cursor:pointer;user-select:none;-webkit-user-select:none}
+#view-debtaging .dag-name-link:hover{text-decoration:underline;color:#0a3fcc}
+#dagDetailOverlay{z-index:60}
