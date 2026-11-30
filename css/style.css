@@ -3060,3 +3060,5 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .bank-table .bk-ret-count{color:#b45309;font-weight:700}
 .bank-summary>div.bk-sum-ret{border-color:#dc2626;background:rgba(220,38,38,.08)}
 .bank-summary>div.bk-sum-ok{border-color:#15803d;background:rgba(34,160,90,.08)}
+.atd-table .atd-sub{display:block;font-size:11px;opacity:.7;font-weight:400}
+.atd-table tr.atd-row{cursor:pointer}.atd-table tr.atd-row:hover td{background:rgba(10,63,204,.06)}
