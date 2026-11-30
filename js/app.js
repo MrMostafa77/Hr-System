@@ -3296,6 +3296,12 @@
     const s=String(p&&p.startDate||'').slice(0,10), t=String(p&&p.stopDate||'').slice(0,10);
     return cols.filter(c=>(!s||c.iso>=s)&&(!t||c.iso<=t));
   }
+  // عدد الأفراد المطلوب = كمية بند الفئة في «تكاليف المشروع» (وليس العقد/الإيرادات)؛ وإن لم يوجد بند تكلفة نرجع للعدد المسجل
+  function projCostQty(p,k){
+    const cv=(p&&p.costItems&&Array.isArray(p.costItems[k]))?p.costItems[k]:[];
+    const q=cv.reduce((a,r)=>a+(Number(r.quantity)||0),0);
+    return q>0?q:projectRoleCapacity(p,k);
+  }
   function atdCompute(p,ym){
     const cols=monthCols(ym), today=todayISO(), periodOpen=cols.length>0&&cols[cols.length-1].iso>today;
     const MDP=payMonthDaysFor(cols);                                   // أيام الشهر الفعلية: 28 / 29 / 30 / 31
@@ -3310,7 +3316,7 @@
     ATD_ROLES.forEach(k=>{
       const cv=(p.costItems&&Array.isArray(p.costItems[k]))?p.costItems[k]:[], pf=projQtyFactor(p,k,actCols.length?actCols:cols);
       const monthly=cv.reduce((a,r)=>a+(Number(r.quantity)||0)*(Number(r.unit)||0),0)*pf.factor;
-      roles[k]=mk(k,roleCapacityLabels[k],pf.avg!=null?pf.avg:projectRoleCapacity(p,k),r2(MDP?monthly*periodDays/MDP:0),cv.length>0);
+      roles[k]=mk(k,roleCapacityLabels[k],pf.avg!=null?pf.avg:projCostQty(p,k),r2(MDP?monthly*periodDays/MDP:0),cv.length>0);
     });
     roles.other=mk('other','وظائف أخرى / غير محددة',0,0,false);
     employees.filter(e=>sameProjectName(e.project,p.name)).forEach(e=>{
@@ -3369,7 +3375,7 @@
     const sum=k=>ds.reduce((a,d)=>a+d.tot[k],0), hb=ds.some(d=>d.tot.hasBudget);
     const foot=`<tr class="pj-bd-total"><td>الإجمالي (${ds.length} مشروع)</td><td class="mono">${fmt(sum('guardsCap'))}</td><td class="mono">${fmt(sum('supCap'))}</td><td class="mono">${fmt(sum('expDays'))}</td><td class="mono">${fmt(sum('actDays'))}</td><td>${atdPill(sum('actDays')-sum('expDays'),'days')}</td>`
       +(fin?`<td class="mono">${hb?money(sum('budget')):'—'}</td><td class="mono">${money(sum('actMoney'))}</td><td class="mono">${money(sum('dueMoney'))}</td><td>${hb?atdPill(sum('actMoney')-sum('budget'),'money'):'—'}</td>`:'')+`</tr>`;
-    const head=th(['المشروع','عدد الحراس (العقد)','عدد المشرفين (العقد)','أيام الدوام المطلوبة','أيام الدوام الفعلية','الدوام']
+    const head=th(['المشروع','عدد الحراس (التكاليف)','عدد المشرفين (التكاليف)','أيام الدوام المطلوبة','أيام الدوام الفعلية','الدوام']
       .concat(fin?['الميزانية المطلوبة للرواتب','الرواتب المصروفة (تم صرفها)','رواتب مستحقة (لم تُصرف)','المالية']:[]));
     return `<div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead>${head}</thead><tbody>${rows||`<tr><td colspan="${fin?10:6}" class="empty-note">لا توجد مشاريع بها حراس أو مشرفون لهذا الشهر.</td></tr>`}${rows?foot:''}</tbody></table></div>`;
   }
@@ -3379,7 +3385,7 @@
     h+=`<div class="pdr-cards"><div class="pdr-card"><span>أيام الدوام المطلوبة</span><b>${fmt(t.expDays)} يوم</b></div><div class="pdr-card"><span>أيام الدوام الفعلية</span><b>${fmt(t.actDays)} يوم</b></div><div class="pdr-card"><span>الدوام</span><b>${atdPill(t.actDays-t.expDays,'days')}</b></div>`
       +(fin?`<div class="pdr-card"><span>الميزانية المطلوبة للرواتب</span><b>${t.hasBudget?money(t.budget):'—'}</b></div><div class="pdr-card"><span>الرواتب المصروفة</span><b>${money(t.actMoney)}</b></div><div class="pdr-card"><span>رواتب مستحقة (لم تُصرف)</span><b>${money(t.dueMoney)}</b></div><div class="pdr-card"><span>المالية</span><b>${t.hasBudget?atdPill(t.actMoney-t.budget,'money'):'—'}</b></div>`:'')+`</div>`;
     const roleRows=d.list.filter(r=>r.cap>0||r.emps.length||r.covDays||r.budget>0);
-    h+=`<div class="pj-bd-title">١) الدوام: المطلوب حسب العقد مقابل الفعلي</div><div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead><tr><th>الفئة</th><th>العدد حسب العقد</th><th>عدد من داموا فعليًا</th><th>أيام الدوام المطلوبة</th><th>أيام الموظفين</th><th>أيام التغطيات</th><th>إجمالي الأيام الفعلية</th><th>الفرق</th></tr></thead><tbody>${
+    h+=`<div class="pj-bd-title">١) الدوام: المطلوب حسب التكاليف مقابل الفعلي</div><div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead><tr><th>الفئة</th><th>العدد حسب التكاليف</th><th>عدد من داموا فعليًا</th><th>أيام الدوام المطلوبة</th><th>أيام الموظفين</th><th>أيام التغطيات</th><th>إجمالي الأيام الفعلية</th><th>الفرق</th></tr></thead><tbody>${
       roleRows.map(r=>`<tr><td>${escapeHtml(r.label)}</td><td class="mono">${fmt(r.cap)}</td><td class="mono">${fmt(r.activeN)}</td><td class="mono">${fmt(r.expDays)}</td><td class="mono">${fmt(r.actDays-r.covDays)}</td><td class="mono">${fmt(r.covDays)}</td><td class="mono">${fmt(r.actDays)}</td><td>${r.k==='other'?'—':atdPill(r.actDays-r.expDays,'days')}</td></tr>`).join('')||'<tr><td colspan="8" class="empty-note">لا توجد بيانات.</td></tr>'
     }<tr class="pj-bd-total"><td>الإجمالي</td><td class="mono">${fmt(t.guardsCap+t.supCap+d.list.find(r=>r.k==='managers').cap)}</td><td class="mono">${fmt(d.list.filter(r=>r.k!=='other').reduce((a,r)=>a+r.activeN,0))}</td><td class="mono">${fmt(t.expDays)}</td><td class="mono">${fmt(t.actDays-t.covDays)}</td><td class="mono">${fmt(t.covDays)}</td><td class="mono">${fmt(t.actDays)}</td><td>${atdPill(t.actDays-t.expDays,'days')}</td></tr></tbody></table></div>`;
     if(fin){
@@ -3407,7 +3413,7 @@
       out.innerHTML=p?atdDetailHtml(atdCompute(p,ym),fin):'<div class="empty-note">المشروع غير موجود.</div>'; return;
     }
     const ds=projects.map(p=>atdCompute(p,ym)).filter(d=>d.hasData);
-    out.innerHTML=atdSummaryHtml(ds,fin)+'<div class="empty-note" style="text-align:right;margin-top:6px">اضغط على أي مشروع لعرض تفاصيله (الفئات + الموظفين). الدوام المطلوب = عدد الحراس/المشرفين في العقد × أيام تشغيل المشروع في الشهر (الحد الأقصى = أيام الشهر الفعلية 28/29/30/31، أو من «بداية المشروع» إلى «توقف المشروع» إن وُجدا)، والفعلي = أيام الموظفين + أيام التغطيات. الرواتب الفعلية = المصروف فقط، والمستحق غير المصروف في عمود مستقل.</div>';
+    out.innerHTML=atdSummaryHtml(ds,fin)+'<div class="empty-note" style="text-align:right;margin-top:6px">اضغط على أي مشروع لعرض تفاصيله (الفئات + الموظفين). الدوام المطلوب = عدد الحراس/المشرفين في تكاليف المشروع × أيام تشغيل المشروع في الشهر (الحد الأقصى = أيام الشهر الفعلية 28/29/30/31، أو من «بداية المشروع» إلى «توقف المشروع» إن وُجدا)، والفعلي = أيام الموظفين + أيام التغطيات. الرواتب الفعلية = المصروف فقط، والمستحق غير المصروف في عمود مستقل.</div>';
   }
   document.getElementById('pdrProject')?.addEventListener('change',e=>{pdrState.project=e.target.value;renderDutyReport();});
   document.getElementById('pdrMonth')?.addEventListener('change',e=>{pdrState.month=e.target.value;renderDutyReport();});
