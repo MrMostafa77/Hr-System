@@ -656,7 +656,7 @@
   }
   function resetProjectSection(section){
     if(section==='basic'){
-      ['projectName','projectCR','projectVatNo','projectAddress','projectRepId','projectRepName'].forEach(id=>document.getElementById(id).value='');
+      ['projectName','projectCR','projectVatNo','projectAddress','projectRepId','projectRepName','projectStartDate','projectStopDate'].forEach(id=>document.getElementById(id).value='');
       document.getElementById('projectVat').value='15'; const siB=document.getElementById('projectSiToggle'); if(siB) siB.checked=false; const medB=document.getElementById('projectMedToggle'); if(medB) medB.checked=false; const penB=document.getElementById('projectDefaultPenaltiesToggle'); if(penB) penB.checked=false; setMulti('phone',[]);setMulti('email',[]);
       refreshRegionSelects();
       document.getElementById('projectRegion').value='';
@@ -692,7 +692,7 @@
     body.querySelectorAll('[data-project-edit]').forEach(b=>b.onclick=()=>{
       const p=projects.find(x=>x.id===b.dataset.projectEdit);if(!p)return;
       document.getElementById('projectId').value=p.id;syncProjectStopBtn(p);document.getElementById('projectName').value=p.name||'';document.getElementById('projectRegion').value=p.region||'';
-      const sv=(id,v)=>document.getElementById(id).value=v??''; sv('projectCR',p.cr);sv('projectVatNo',p.vatNo);sv('projectAddress',p.address);sv('projectRepId',p.repId);sv('projectRepName',p.repName);sv('projectVat',p.vatRate??15);setMulti('phone',p.phones);setMulti('email',p.emails);
+      const sv=(id,v)=>document.getElementById(id).value=v??''; sv('projectCR',p.cr);sv('projectVatNo',p.vatNo);sv('projectStartDate',p.startDate);sv('projectStopDate',p.stopDate);sv('projectAddress',p.address);sv('projectRepId',p.repId);sv('projectRepName',p.repName);sv('projectVat',p.vatRate??15);setMulti('phone',p.phones);setMulti('email',p.emails);
       const rev=p.revenueItems||{}, cost=p.costItems||{};
       document.querySelectorAll('[data-project-revenue-toggle]').forEach(c=>c.checked=c.dataset.projectRevenueToggle==='guards' || Array.isArray(rev[c.dataset.projectRevenueToggle]));
       document.querySelectorAll('[data-project-cost-toggle]').forEach(c=>c.checked=c.dataset.projectCostToggle==='guards' || Array.isArray(cost[c.dataset.projectCostToggle]));
@@ -757,6 +757,8 @@
     const allRevenueCards=[...document.querySelectorAll('#projectRevenueDetails .project-detail-card')];
     data.revenueTotal=allRevenueCards.reduce((a,c)=>a+(Number(c.querySelector('.pd-qty')?.value)||0)*(Number(c.querySelector('.pd-unit')?.value)||0),0);
     data.costTotal=sumRows(projectBreakdown().cost).ex;
+    data.startDate=document.getElementById('projectStartDate')?.value||''; data.stopDate=document.getElementById('projectStopDate')?.value||'';   // فترة تشغيل الموقع (تعتمد عليها تقارير الدوام)
+    if(data.startDate&&data.stopDate&&data.stopDate<data.startDate){showToast('تاريخ توقف المشروع قبل تاريخ بدايته');return;}
     if(!data.name||!data.region){showToast('يرجى إدخال اسم المشروع واختيار المنطقة');return;}
     const existing=projects.find(x=>x.id===data.id);
     if(existing&&existing.salesStopped) data.salesStopped=true;
@@ -769,6 +771,9 @@
     const idx=projects.findIndex(x=>x.id===data.id);if(idx>=0)projects[idx]=data;else projects.push(data);
     saveProjects();refreshEmployeeProjectSelect();refreshDepartmentJobSelects();renderProjects();resetProjectForm();showToast(idx>=0?'تم تعديل المشروع':'تم إضافة المشروع');
   });
+  document.getElementById('projectStartTodayBtn')?.addEventListener('click',()=>{ document.getElementById('projectStartDate').value=todayISO(); });
+  document.getElementById('projectStopTodayBtn')?.addEventListener('click',()=>{ document.getElementById('projectStopDate').value=todayISO(); });
+  document.getElementById('projectStopClearBtn')?.addEventListener('click',()=>{ document.getElementById('projectStopDate').value=''; });
   function projectEmployeeTotal(projectName){
     return employees.filter(e=>sameProjectName(e.project,projectName) && empCountsInCapacity(e)).length;
   }
@@ -3284,14 +3289,24 @@
     if(Math.abs(d)<=tol) return '<span class="pdr-pill pdr-ok">✓ مطابق</span>';
     return d>0?`<span class="pdr-pill pdr-down">⚠ زيادة ${txt(Math.abs(d))}</span>`:`<span class="pdr-pill pdr-up">⚠ ناقص ${txt(Math.abs(d))}</span>`;
   }
+  // نافذة تشغيل المشروع داخل الشهر: من «بداية المشروع» إلى «توقف المشروع» إن وُجدا، وإلا كل أيام الشهر
+  function projActiveCols(p,cols){
+    const s=String(p&&p.startDate||'').slice(0,10), t=String(p&&p.stopDate||'').slice(0,10);
+    return cols.filter(c=>(!s||c.iso>=s)&&(!t||c.iso<=t));
+  }
   function atdCompute(p,ym){
     const cols=monthCols(ym), today=todayISO(), periodOpen=cols.length>0&&cols[cols.length-1].iso>today;
-    const MDP=payMonthDaysFor(cols), periodDays=periodOpen?Math.min(MDP,cols.filter(c=>c.iso<=today).length):MDP;
+    const MDP=payMonthDaysFor(cols);                                   // أيام الشهر الفعلية: 28 / 29 / 30 / 31
+    const monthSoFar=periodOpen?cols.filter(c=>c.iso<=today):cols;     // الشهر الجاري يُحسب حتى اليوم فقط
+    const actCols=projActiveCols(p,monthSoFar);                        // أيام تشغيل المشروع فعليًا داخل الشهر
+    const periodDays=actCols.length;                                   // الحد الأقصى لأي حارس في هذا المشروع
+    const from=actCols.length?actCols[0].iso:'', to=actCols.length?actCols[actCols.length-1].iso:'';
+    const partial=!!(p.startDate||p.stopDate)&&periodDays<monthSoFar.length;
     const isoSet=new Set(cols.map(c=>c.iso));
-    const mk=(k,label,cap,budget,hasCost)=>({k,label,cap,budget,hasCost,emps:[],covDays:0,covAmt:0});
+    const mk=(k,label,cap,budget,hasCost)=>({k,label,cap,budget,hasCost,emps:[],covDays:0,covAmt:0,covPaid:0,covDue:0});
     const roles={};
     ATD_ROLES.forEach(k=>{
-      const cv=(p.costItems&&Array.isArray(p.costItems[k]))?p.costItems[k]:[], pf=projQtyFactor(p,k,cols);
+      const cv=(p.costItems&&Array.isArray(p.costItems[k]))?p.costItems[k]:[], pf=projQtyFactor(p,k,actCols.length?actCols:cols);
       const monthly=cv.reduce((a,r)=>a+(Number(r.quantity)||0)*(Number(r.unit)||0),0)*pf.factor;
       roles[k]=mk(k,roleCapacityLabels[k],pf.avg!=null?pf.avg:projectRoleCapacity(p,k),r2(MDP?monthly*periodDays/MDP:0),cv.length>0);
     });
@@ -3301,64 +3316,81 @@
       const k=roleCapacityKey(e.jobtitle), b=(k&&roles[k])?roles[k]:roles.other;
       const st=payrollStatementForCols(e,cols), sm=st.sum||{};
       const absent=(sm['غ']||0)+(sm['ش']||0);
-      const real=Math.min(periodDays,Math.max(0,(st.workDays||0)-absent));   // أقصى حد لأي حارس = أيام الشهر
-      b.emps.push({e,st,real,absent,held:!!st.held,earned:st.held?0:r2((Number(st.totalEarned)||0)-(Number(st.covAdd)||0))});
+      const real=Math.min(periodDays,Math.max(0,(st.workDays||0)-absent));   // أقصى حد لأي حارس = أيام تشغيل المشروع في الشهر
+      const held=!!st.held, paid=payIsPaid(ym,e.id);
+      const earned=held?0:r2((Number(st.totalEarned)||0)-(Number(st.covAdd)||0));
+      // الرواتب الفعلية = ما تم صرفه فقط؛ وما لم يُصرف بعد يظهر كمستحق
+      b.emps.push({e,st,real,absent,held,paid,earned,paidAmt:paid?earned:0,dueAmt:paid?0:earned});
     });
     // التغطيات داخل هذا المشروع: يوم تغطية = يوم دوام فعلي في المشروع، وتكلفتها تُحسب على المشروع المُغطّى
     (coverage||[]).forEach(c=>{
       const d=String(c.date||'').slice(0,10); if(!isoSet.has(d)||(periodOpen&&d>today)) return;
       if(!sameProjectName(c.location||c.project||'',p.name)) return;
       const ab=c.absentId?employees.find(x=>String(x.id)===String(c.absentId)):null, k=(ab&&roleCapacityKey(ab.jobtitle))||'guards', b=roles[k]||roles.guards;
-      b.covDays++; b.covAmt+=Number(c.amount)||0;
+      const amt=Number(c.amount)||0;
+      // كاش / حارس خارجي = مصروف فعلًا | «في الرواتب» = مصروف فقط إذا صُرف راتب الحارس المغطّي
+      const settled=(c.guardType==='manual')||(c.paystatus!=='payroll')||payIsPaid(ym,c.guardId);
+      b.covDays++; b.covAmt+=amt; if(settled) b.covPaid+=amt; else b.covDue+=amt;
     });
     const list=[...ATD_ROLES,'other'].map(k=>{
       const r=roles[k];
       r.expDays=r2(r.cap*periodDays);
       r.actDays=r2(r.emps.reduce((a,x)=>a+x.real,0)+r.covDays);
       r.activeN=r.emps.filter(x=>x.real>0).length;
-      r.actMoney=r2(r.emps.reduce((a,x)=>a+x.earned,0)+r.covAmt);
+      r.paidEmp=r2(r.emps.reduce((a,x)=>a+x.paidAmt,0));
+      r.dueEmp=r2(r.emps.reduce((a,x)=>a+x.dueAmt,0));
+      r.actMoney=r2(r.paidEmp+r.covPaid);      // المصروف فعليًا
+      r.dueMoney=r2(r.dueEmp+r.covDue);        // المستحق ولم يُصرف
       return r;
     });
     const main=list.filter(r=>r.k!=='other');
     const tot={guardsCap:r2(roles.guards.cap+roles.guardsFemale.cap),guardsAct:roles.guards.activeN+roles.guardsFemale.activeN,supCap:roles.supervisors.cap,supAct:roles.supervisors.activeN,
-      expDays:r2(main.reduce((a,r)=>a+r.expDays,0)),actDays:r2(main.reduce((a,r)=>a+r.actDays,0)),budget:r2(main.reduce((a,r)=>a+r.budget,0)),actMoney:r2(main.reduce((a,r)=>a+r.actMoney,0)),
+      expDays:r2(main.reduce((a,r)=>a+r.expDays,0)),actDays:r2(main.reduce((a,r)=>a+r.actDays,0)),budget:r2(main.reduce((a,r)=>a+r.budget,0)),
+      actMoney:r2(main.reduce((a,r)=>a+r.actMoney,0)),dueMoney:r2(main.reduce((a,r)=>a+r.dueMoney,0)),
+      covPaid:r2(main.reduce((a,r)=>a+r.covPaid,0)),covDue:r2(main.reduce((a,r)=>a+r.covDue,0)),
       hasBudget:main.some(r=>r.hasCost),covDays:main.reduce((a,r)=>a+r.covDays,0)};
-    const hasData=list.some(r=>r.cap>0||r.emps.length||r.covDays||r.budget>0);
-    return {p,ym,cols,periodOpen,periodDays,list,tot,hasData,other:roles.other};
+    const hasData=list.some(r=>(periodDays>0&&(r.cap>0||r.budget>0))||r.emps.length||r.covDays);
+    return {p,ym,cols,periodOpen,periodDays,monthDays:MDP,from,to,partial,list,tot,hasData,other:roles.other};
+  }
+  function atdPeriodNote(d){
+    if(!d.partial) return '';
+    if(!d.periodDays) return 'المشروع غير فعّال في هذا الشهر';
+    return `من ${fmtDMY(d.from)} إلى ${fmtDMY(d.to)} (${fmt(d.periodDays)} يوم)`;
   }
   function atdSummaryHtml(ds,fin){
     const th=a=>'<tr>'+a.map(x=>`<th>${x}</th>`).join('')+'</tr>';
-    const rows=ds.map(d=>{ const t=d.tot;
-      return `<tr class="atd-row" data-atd-project="${escapeAttr(d.p.id)}" title="اضغط لعرض تفاصيل المشروع"><td><b>${escapeHtml(d.p.name||'—')}</b></td>`
+    const rows=ds.map(d=>{ const t=d.tot, note=atdPeriodNote(d);
+      return `<tr class="atd-row" data-atd-project="${escapeAttr(d.p.id)}" title="اضغط لعرض تفاصيل المشروع"><td><b>${escapeHtml(d.p.name||'—')}</b>${note?`<small class="atd-sub">${escapeHtml(note)}</small>`:''}</td>`
         +`<td class="mono">${fmt(t.guardsCap)}<small class="atd-sub">فعلي: ${fmt(t.guardsAct)}</small></td><td class="mono">${fmt(t.supCap)}<small class="atd-sub">فعلي: ${fmt(t.supAct)}</small></td>`
         +`<td class="mono">${fmt(t.expDays)}</td><td class="mono">${fmt(t.actDays)}</td><td>${atdPill(t.actDays-t.expDays,'days')}</td>`
-        +(fin?(t.hasBudget?`<td class="mono">${money(t.budget)}</td><td class="mono">${money(t.actMoney)}</td><td>${atdPill(t.actMoney-t.budget,'money')}</td>`:`<td class="mono">—</td><td class="mono">${money(t.actMoney)}</td><td><span class="pdr-pill">لا توجد ميزانية</span></td>`):'')+`</tr>`; }).join('');
+        +(fin?(t.hasBudget?`<td class="mono">${money(t.budget)}</td><td class="mono">${money(t.actMoney)}</td><td class="mono">${money(t.dueMoney)}</td><td>${atdPill(t.actMoney-t.budget,'money')}</td>`:`<td class="mono">—</td><td class="mono">${money(t.actMoney)}</td><td class="mono">${money(t.dueMoney)}</td><td><span class="pdr-pill">لا توجد ميزانية</span></td>`):'')+`</tr>`; }).join('');
     const sum=k=>ds.reduce((a,d)=>a+d.tot[k],0), hb=ds.some(d=>d.tot.hasBudget);
     const foot=`<tr class="pj-bd-total"><td>الإجمالي (${ds.length} مشروع)</td><td class="mono">${fmt(sum('guardsCap'))}</td><td class="mono">${fmt(sum('supCap'))}</td><td class="mono">${fmt(sum('expDays'))}</td><td class="mono">${fmt(sum('actDays'))}</td><td>${atdPill(sum('actDays')-sum('expDays'),'days')}</td>`
-      +(fin?`<td class="mono">${hb?money(sum('budget')):'—'}</td><td class="mono">${money(sum('actMoney'))}</td><td>${hb?atdPill(sum('actMoney')-sum('budget'),'money'):'—'}</td>`:'')+`</tr>`;
+      +(fin?`<td class="mono">${hb?money(sum('budget')):'—'}</td><td class="mono">${money(sum('actMoney'))}</td><td class="mono">${money(sum('dueMoney'))}</td><td>${hb?atdPill(sum('actMoney')-sum('budget'),'money'):'—'}</td>`:'')+`</tr>`;
     const head=th(['المشروع','عدد الحراس (العقد)','عدد المشرفين (العقد)','أيام الدوام المطلوبة','أيام الدوام الفعلية','الدوام']
-      .concat(fin?['الميزانية المطلوبة للرواتب','الرواتب الفعلية','المالية']:[]));
-    return `<div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead>${head}</thead><tbody>${rows||`<tr><td colspan="${fin?9:6}" class="empty-note">لا توجد مشاريع بها حراس أو مشرفون لهذا الشهر.</td></tr>`}${rows?foot:''}</tbody></table></div>`;
+      .concat(fin?['الميزانية المطلوبة للرواتب','الرواتب المصروفة (تم صرفها)','رواتب مستحقة (لم تُصرف)','المالية']:[]));
+    return `<div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead>${head}</thead><tbody>${rows||`<tr><td colspan="${fin?10:6}" class="empty-note">لا توجد مشاريع بها حراس أو مشرفون لهذا الشهر.</td></tr>`}${rows?foot:''}</tbody></table></div>`;
   }
   function atdDetailHtml(d,fin){
-    const t=d.tot, p=d.p;
-    let h=`<div class="pdr-project"><div class="pdr-project-head"><h3>${escapeHtml(p.name||'—')}</h3><span class="pill pill-gray">${escapeHtml(p.region||'')}</span><span class="pill pill-gray">${escapeHtml(monthLabel(d.ym))}</span><span class="pill pill-gray">${fmt(d.periodDays)} يوم${d.periodOpen?' (الفترة الجارية)':''}</span></div>`;
+    const t=d.tot, p=d.p, note=atdPeriodNote(d);
+    let h=`<div class="pdr-project"><div class="pdr-project-head"><h3>${escapeHtml(p.name||'—')}</h3><span class="pill pill-gray">${escapeHtml(p.region||'')}</span><span class="pill pill-gray">${escapeHtml(monthLabel(d.ym))} — ${fmt(d.monthDays)} يوم</span><span class="pill pill-gray">${fmt(d.periodDays)} يوم تشغيل${d.periodOpen?' (الفترة الجارية)':''}</span>${note?`<span class="pill pill-amber">${escapeHtml(note)}</span>`:''}</div>`;
     h+=`<div class="pdr-cards"><div class="pdr-card"><span>أيام الدوام المطلوبة</span><b>${fmt(t.expDays)} يوم</b></div><div class="pdr-card"><span>أيام الدوام الفعلية</span><b>${fmt(t.actDays)} يوم</b></div><div class="pdr-card"><span>الدوام</span><b>${atdPill(t.actDays-t.expDays,'days')}</b></div>`
-      +(fin?`<div class="pdr-card"><span>الميزانية المطلوبة للرواتب</span><b>${t.hasBudget?money(t.budget):'—'}</b></div><div class="pdr-card"><span>الرواتب الفعلية</span><b>${money(t.actMoney)}</b></div><div class="pdr-card"><span>المالية</span><b>${t.hasBudget?atdPill(t.actMoney-t.budget,'money'):'—'}</b></div>`:'')+`</div>`;
+      +(fin?`<div class="pdr-card"><span>الميزانية المطلوبة للرواتب</span><b>${t.hasBudget?money(t.budget):'—'}</b></div><div class="pdr-card"><span>الرواتب المصروفة</span><b>${money(t.actMoney)}</b></div><div class="pdr-card"><span>رواتب مستحقة (لم تُصرف)</span><b>${money(t.dueMoney)}</b></div><div class="pdr-card"><span>المالية</span><b>${t.hasBudget?atdPill(t.actMoney-t.budget,'money'):'—'}</b></div>`:'')+`</div>`;
     const roleRows=d.list.filter(r=>r.cap>0||r.emps.length||r.covDays||r.budget>0);
     h+=`<div class="pj-bd-title">١) الدوام: المطلوب حسب العقد مقابل الفعلي</div><div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead><tr><th>الفئة</th><th>العدد حسب العقد</th><th>عدد من داموا فعليًا</th><th>أيام الدوام المطلوبة</th><th>أيام الموظفين</th><th>أيام التغطيات</th><th>إجمالي الأيام الفعلية</th><th>الفرق</th></tr></thead><tbody>${
       roleRows.map(r=>`<tr><td>${escapeHtml(r.label)}</td><td class="mono">${fmt(r.cap)}</td><td class="mono">${fmt(r.activeN)}</td><td class="mono">${fmt(r.expDays)}</td><td class="mono">${fmt(r.actDays-r.covDays)}</td><td class="mono">${fmt(r.covDays)}</td><td class="mono">${fmt(r.actDays)}</td><td>${r.k==='other'?'—':atdPill(r.actDays-r.expDays,'days')}</td></tr>`).join('')||'<tr><td colspan="8" class="empty-note">لا توجد بيانات.</td></tr>'
     }<tr class="pj-bd-total"><td>الإجمالي</td><td class="mono">${fmt(t.guardsCap+t.supCap+d.list.find(r=>r.k==='managers').cap)}</td><td class="mono">${fmt(d.list.filter(r=>r.k!=='other').reduce((a,r)=>a+r.activeN,0))}</td><td class="mono">${fmt(t.expDays)}</td><td class="mono">${fmt(t.actDays-t.covDays)}</td><td class="mono">${fmt(t.covDays)}</td><td class="mono">${fmt(t.actDays)}</td><td>${atdPill(t.actDays-t.expDays,'days')}</td></tr></tbody></table></div>`;
     if(fin){
-      h+=`<div class="pj-bd-title">٢) المالية: الميزانية المطلوبة للرواتب مقابل الفعلي</div><div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead><tr><th>الفئة</th><th>الميزانية المطلوبة</th><th>رواتب الموظفين</th><th>تكلفة التغطيات</th><th>إجمالي الفعلي</th><th>الفرق</th></tr></thead><tbody>${
-        roleRows.map(r=>`<tr><td>${escapeHtml(r.label)}</td><td class="mono">${r.hasCost?money(r.budget):'—'}</td><td class="mono">${money(r.actMoney-r.covAmt)}</td><td class="mono">${money(r.covAmt)}</td><td class="mono">${money(r.actMoney)}</td><td>${(r.k==='other'||!r.hasCost)?'—':atdPill(r.actMoney-r.budget,'money')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty-note">لا توجد بيانات.</td></tr>'
-      }<tr class="pj-bd-total"><td>الإجمالي</td><td class="mono">${t.hasBudget?money(t.budget):'—'}</td><td class="mono">${money(t.actMoney-d.list.filter(r=>r.k!=='other').reduce((a,r)=>a+r.covAmt,0))}</td><td class="mono">${money(d.list.filter(r=>r.k!=='other').reduce((a,r)=>a+r.covAmt,0))}</td><td class="mono">${money(t.actMoney)}</td><td>${t.hasBudget?atdPill(t.actMoney-t.budget,'money'):'—'}</td></tr></tbody></table></div>`;
-      h+=`<div class="empty-note" style="text-align:right;margin-top:6px">الراتب الموقوف (إيقاف الإدارة / تغيب) لا يدخل في الفعلي المالي. أيام التغطيات وتكلفتها تُحسب على المشروع الذي تمت فيه التغطية.</div>`;
+      const mainRows=d.list.filter(r=>r.k!=='other'), sumF=k=>r2(mainRows.reduce((a,r)=>a+(Number(r[k])||0),0));
+      h+=`<div class="pj-bd-title">٢) المالية: الميزانية المطلوبة للرواتب مقابل المصروف فعليًا</div><div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead><tr><th>الفئة</th><th>الميزانية المطلوبة</th><th>رواتب الموظفين المصروفة</th><th>تغطيات مصروفة</th><th>إجمالي المصروف</th><th>رواتب مستحقة (لم تُصرف)</th><th>الفرق (المصروف مقابل الميزانية)</th></tr></thead><tbody>${
+        roleRows.map(r=>`<tr><td>${escapeHtml(r.label)}</td><td class="mono">${r.hasCost?money(r.budget):'—'}</td><td class="mono">${money(r.paidEmp)}</td><td class="mono">${money(r.covPaid)}</td><td class="mono">${money(r.actMoney)}</td><td class="mono">${money(r.dueMoney)}</td><td>${(r.k==='other'||!r.hasCost)?'—':atdPill(r.actMoney-r.budget,'money')}</td></tr>`).join('')||'<tr><td colspan="7" class="empty-note">لا توجد بيانات.</td></tr>'
+      }<tr class="pj-bd-total"><td>الإجمالي</td><td class="mono">${t.hasBudget?money(t.budget):'—'}</td><td class="mono">${money(sumF('paidEmp'))}</td><td class="mono">${money(t.covPaid)}</td><td class="mono">${money(t.actMoney)}</td><td class="mono">${money(t.dueMoney)}</td><td>${t.hasBudget?atdPill(t.actMoney-t.budget,'money'):'—'}</td></tr></tbody></table></div>`;
+      h+=`<div class="empty-note" style="text-align:right;margin-top:6px">«المصروف» = رواتب من تم صرفها فعلًا من كشف البنك (بدون التغطيات داخل راتبه). «المستحق» = راتب من لم يُصرف بعد. الراتب الموقوف (إيقاف الإدارة / تغيب) لا يدخل في أي منهما. تغطيات «كاش» تُعد مصروفة، وتغطيات «في الرواتب» تُعد مصروفة عند صرف راتب الحارس المغطّي. التغطيات تُحسب على المشروع الذي تمت فيه.</div>`;
     } else h+=`<div class="empty-note">ليست لديك صلاحية عرض البيانات المالية.</div>`;
     // تفصيل الموظفين
     const er=[]; d.list.forEach(r=>r.emps.forEach(x=>er.push({r,x})));
-    h+=`<div class="pj-bd-title">${fin?'٣':'٢'}) تفصيل الموظفين</div><div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead><tr><th>الاسم</th><th>الوظيفة</th><th>أيام الدوام الفعلية</th><th>أيام الغياب</th>${fin?'<th>إجمالي الراتب المستحق</th>':''}<th>ملاحظة</th></tr></thead><tbody>${
-      er.map(({r,x})=>`<tr><td>${escapeHtml(x.e.fullname||'—')}</td><td>${escapeHtml(x.e.jobtitle||r.label)}</td><td class="mono">${fmt(x.real)}</td><td class="mono">${fmt(x.absent)}</td>${fin?`<td class="mono">${x.held?'—':money(x.earned)}</td>`:''}<td>${x.held?'راتب موقوف':(x.real<d.periodDays?'دوام جزئي (مباشرة/إيقاف/مخالصة/إجازة/غياب)':'')}</td></tr>`).join('')||'<tr><td colspan="6" class="empty-note">لا يوجد موظفون على هذا المشروع في هذا الشهر.</td></tr>'
+    h+=`<div class="pj-bd-title">${fin?'٣':'٢'}) تفصيل الموظفين</div><div class="table-wrap"><table class="payroll-table pdr-table atd-table"><thead><tr><th>الاسم</th><th>الوظيفة</th><th>أيام الدوام الفعلية</th><th>أيام الغياب</th>${fin?'<th>إجمالي الراتب المستحق</th><th>حالة الصرف</th>':''}<th>ملاحظة</th></tr></thead><tbody>${
+      er.map(({r,x})=>`<tr><td>${escapeHtml(x.e.fullname||'—')}</td><td>${escapeHtml(x.e.jobtitle||r.label)}</td><td class="mono">${fmt(x.real)}</td><td class="mono">${fmt(x.absent)}</td>${fin?`<td class="mono">${x.held?'—':money(x.earned)}</td><td>${x.held?'—':(x.paid?'<span class="pdr-pill pdr-ok">تم الصرف</span>':'<span class="pdr-pill pdr-up">مستحق — لم يُصرف</span>')}</td>`:''}<td>${x.held?'راتب موقوف':(x.real<d.periodDays?'دوام جزئي (مباشرة/إيقاف/مخالصة/إجازة/غياب)':'')}</td></tr>`).join('')||`<tr><td colspan="${fin?7:5}" class="empty-note">لا يوجد موظفون على هذا المشروع في هذا الشهر.</td></tr>`
     }</tbody></table></div></div>`;
     return h;
   }
@@ -3373,7 +3405,7 @@
       out.innerHTML=p?atdDetailHtml(atdCompute(p,ym),fin):'<div class="empty-note">المشروع غير موجود.</div>'; return;
     }
     const ds=projects.map(p=>atdCompute(p,ym)).filter(d=>d.hasData);
-    out.innerHTML=atdSummaryHtml(ds,fin)+'<div class="empty-note" style="text-align:right;margin-top:6px">اضغط على أي مشروع لعرض تفاصيله (الفئات + الموظفين). الدوام المطلوب = عدد الحراس/المشرفين في العقد × أيام الشهر، والفعلي = أيام الموظفين + أيام التغطيات.</div>';
+    out.innerHTML=atdSummaryHtml(ds,fin)+'<div class="empty-note" style="text-align:right;margin-top:6px">اضغط على أي مشروع لعرض تفاصيله (الفئات + الموظفين). الدوام المطلوب = عدد الحراس/المشرفين في العقد × أيام تشغيل المشروع في الشهر (الحد الأقصى = أيام الشهر الفعلية 28/29/30/31، أو من «بداية المشروع» إلى «توقف المشروع» إن وُجدا)، والفعلي = أيام الموظفين + أيام التغطيات. الرواتب الفعلية = المصروف فقط، والمستحق غير المصروف في عمود مستقل.</div>';
   }
   document.getElementById('pdrProject')?.addEventListener('change',e=>{pdrState.project=e.target.value;renderDutyReport();});
   document.getElementById('pdrMonth')?.addEventListener('change',e=>{pdrState.month=e.target.value;renderDutyReport();});

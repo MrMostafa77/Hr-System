@@ -3062,3 +3062,15 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .bank-summary>div.bk-sum-ok{border-color:#15803d;background:rgba(34,160,90,.08)}
 .atd-table .atd-sub{display:block;font-size:11px;opacity:.7;font-weight:400}
 .atd-table tr.atd-row{cursor:pointer}.atd-table tr.atd-row:hover td{background:rgba(10,63,204,.06)}
+
+
+/* ===== تقارير المشاريع (الدوام): محاذاة البيانات تحت عناوين أعمدتها ===== */
+.pdr-table{min-width:0 !important;width:100%;table-layout:auto}
+.pdr-table thead th,.pdr-table tbody td,.pdr-table tfoot td{text-align:center !important;vertical-align:middle;white-space:nowrap}
+.pdr-table thead th:first-child,.pdr-table tbody td:first-child{text-align:right !important}
+.pdr-table td.mono{text-align:center !important;direction:ltr;unicode-bidi:isolate}
+.pdr-table td .atd-sub{display:block;text-align:inherit;white-space:normal}
+.pdr-table td:last-child{white-space:normal}
+/* بداية / توقف المشروع */
+.pj-date-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pj-date-row input[type=date]{flex:1;min-width:140px}
+.pj-date-hint{display:block;margin-top:4px;color:var(--ink-soft);font-size:11px}

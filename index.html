@@ -255,6 +255,8 @@
           <div class="field"><label>إيميلات التواصل</label><div id="projectEmails" class="multi-list"></div><button type="button" class="small-btn add-type" id="addProjectEmail">+ إضافة إيميل</button></div>
           <div class="field"><label>هوية ممثل الشركة</label><input id="projectRepId" inputmode="numeric"></div>
           <div class="field"><label>اسم ممثل الشركة</label><input id="projectRepName"></div>
+          <div class="field"><label>بداية المشروع (مباشرة الموقع)</label><div class="pj-date-row"><input type="date" id="projectStartDate"><button type="button" class="small-btn" id="projectStartTodayBtn">بداية المشروع — اليوم</button></div><small class="pj-date-hint">اتركه فارغًا إن بدأ المشروع من أول الشهر</small></div>
+          <div class="field"><label>توقف المشروع</label><div class="pj-date-row"><input type="date" id="projectStopDate"><button type="button" class="small-btn" id="projectStopTodayBtn">توقف المشروع — اليوم</button><button type="button" class="small-btn" id="projectStopClearBtn">إلغاء التوقف</button></div><small class="pj-date-hint">آخر يوم خدمة (يُحسب ضمن الدوام)</small></div>
           <div class="pj-flags-wrap"><div class="pj-flags">
             <div class="field pj-vat"><label>ضريبة القيمة المضافة %</label><input type="number" id="projectVat" value="15" min="0" step="0.01"></div>
             <label class="project-check project-check-si"><input type="checkbox" id="projectSiToggle" data-project-si-toggle><span>التأمينات الاجتماعية</span></label>
