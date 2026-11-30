@@ -3074,3 +3074,5 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 /* بداية / توقف المشروع */
 .pj-date-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.pj-date-row input[type=date]{flex:1;min-width:140px}
 .pj-date-hint{display:block;margin-top:4px;color:var(--ink-soft);font-size:11px}
+
+.project-edit-banner{background:var(--teal-soft);color:var(--ink);border:1px solid var(--teal);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:800}

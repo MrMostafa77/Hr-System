@@ -244,6 +244,7 @@
       <div class="topbar"><div class="pagetitle"><h1>المشاريع</h1><p>البيانات الأساسية والإيرادات والتكاليف الخاصة بكل مشروع</p></div><div class="topbar-actions"><button class="btn" type="button" id="allProjectsBtn">كل المشاريع</button><button class="btn btn-primary" id="addProjectBtn">+ إضافة مشروع</button></div></div>
       <form id="projectForm">
         <input type="hidden" id="projectId">
+        <div id="projectEditBanner" class="project-edit-banner" hidden></div>
         <input type="hidden" id="projectBasic"><input type="hidden" id="projectHousing"><input type="hidden" id="projectTransport"><input type="hidden" id="projectOther">
         <div class="card section-card project-panel-card"><div class="project-section-head"><h3>1 — البيانات الأساسية للمشروع</h3><button class="btn btn-sm project-section-reset" type="button" data-project-section-reset="basic">↻ إعادة ضبط القسم</button></div><div class="field-grid project-basic-grid">
           <div class="field"><label>اسم المشروع <span class="req">*</span></label><input id="projectName" required></div>

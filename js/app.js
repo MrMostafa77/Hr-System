@@ -622,7 +622,7 @@
         ${employeeAlerts}
       </div></div>`;
     document.body.appendChild(el);
-    el.addEventListener('click',e=>{ if(e.target===el||e.target.closest('[data-pv-close]')) closeProjectView(); if(e.target.closest('[data-pv-edit]')){closeProjectView();document.querySelector(`[data-project-edit="${p.id}"]`)?.click();} });
+    el.addEventListener('click',e=>{ if(e.target===el||e.target.closest('[data-pv-close]')) closeProjectView(); if(e.target.closest('[data-pv-edit]')){closeProjectView();switchView('projects');loadProjectForEdit(p);} });
   }
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeProjectView();});
   function projectOverList(name,caps){   // caps: {key:capacity}
@@ -645,7 +645,7 @@
   function projectRevenueTotal(p){return Number(p.revenueTotal)||0;}
   function toggleProjectConfig(){ updateProjectTotals(); }
   function resetProjectForm(){
-    document.getElementById('projectForm').reset(); document.getElementById('projectId').value=''; syncProjectStopBtn(null);
+    document.getElementById('projectForm').reset(); document.getElementById('projectId').value=''; syncProjectStopBtn(null); { const bn=document.getElementById('projectEditBanner'); if(bn) bn.hidden=true; }
     document.querySelectorAll('[data-project-revenue-toggle],[data-project-cost-toggle]').forEach(c=>c.checked=(c.dataset.projectRevenueToggle==='guards'||c.dataset.projectCostToggle==='guards'));
     renderDynamicDetails('revenue',{});renderDynamicDetails('cost',{});
     refreshRegionSelects();
@@ -683,14 +683,8 @@
     showToast(p.salesStopped?'تم إيقاف المشروع':'تم تفعيل المشروع');
     try{ dagUpdateBadge(); }catch(e){}
   }
-  function renderProjects(){
-    const q=(document.getElementById('projectSearch')?.value||'').trim().toLowerCase();
-    const list=projects.filter(p=>!q||[p.name,p.region].some(v=>String(v||'').toLowerCase().includes(q)));
-    { const pc=document.getElementById('projectCount'); if(pc) pc.textContent=`${list.length} مشروع`; }
-    const body=document.getElementById('projectsTableBody'); if(!body) return;
-    body.innerHTML=list.map(p=>`<tr><td><b>${escapeHtml(p.name||'—')}</b>${p.salesStopped?' <span class="pill pill-gray">موقوف</span>':''}${projectOverList(p.name,Object.fromEntries(Object.keys(roleCapacityLabels).map(k=>[k,projectRoleCapacity(p,k)]))).map(o=>`<div class="pj-over">⚠ عدد ${o.label} زيادة بمقدار ${fmt(o.over)}</div>`).join('')}${socialInsuranceComplianceHtml(p.costItems||{},!!p.siEnabled)}</td><td>${escapeHtml(p.region||'—')}</td><td class="mono">${Number(p.guards)||0}</td><td class="mono">${money(Number(p.revenueGuard)||0)}</td><td class="mono">${money(Number(p.costGuard)||0)}</td><td class="mono"><b>${money(p.revenueTotal)}</b></td><td class="mono"><b>${money(p.costTotal)}</b></td><td><div class="row-actions"><button class="btn btn-sm" data-project-view="${p.id}">عرض</button><button class="btn btn-sm" data-project-edit="${p.id}">تعديل</button><button class="btn btn-sm" data-project-stop="${p.id}">${p.salesStopped?'تفعيل':'إيقاف'}</button><button class="btn btn-sm btn-danger" data-project-del="${p.id}">حذف</button></div></td></tr>`).join('')||'<tr><td colspan="8" class="empty-note">لا توجد مشاريع مطابقة.</td></tr>';
-    body.querySelectorAll('[data-project-edit]').forEach(b=>b.onclick=()=>{
-      const p=projects.find(x=>x.id===b.dataset.projectEdit);if(!p)return;
+  function loadProjectForEdit(p){
+    if(!p) return;
       document.getElementById('projectId').value=p.id;syncProjectStopBtn(p);document.getElementById('projectName').value=p.name||'';document.getElementById('projectRegion').value=p.region||'';
       const sv=(id,v)=>document.getElementById(id).value=v??''; sv('projectCR',p.cr);sv('projectVatNo',p.vatNo);sv('projectStartDate',p.startDate);sv('projectStopDate',p.stopDate);sv('projectAddress',p.address);sv('projectRepId',p.repId);sv('projectRepName',p.repName);sv('projectVat',p.vatRate??15);setMulti('phone',p.phones);setMulti('email',p.emails);
       const rev=p.revenueItems||{}, cost=p.costItems||{};
@@ -699,7 +693,15 @@
       const siEdit=document.getElementById('projectSiToggle'); if(siEdit) siEdit.checked=!!p.siEnabled; const medEdit=document.getElementById('projectMedToggle'); if(medEdit) medEdit.checked=!!p.medEnabled; const penEdit=document.getElementById('projectDefaultPenaltiesToggle'); if(penEdit) penEdit.checked=!!p.defaultPenaltiesEnabled;
       renderProjectPenalties(p.penaltiesPolicy);
       renderDynamicDetails('revenue',rev);renderDynamicDetails('cost',cost);updateProjectTotals();window.scrollTo({top:0,behavior:'smooth'});
-    });
+    try{ const bn=document.getElementById('projectEditBanner'); if(bn){ bn.textContent='تعديل المشروع: '+(p.name||''); bn.hidden=false; } }catch(_){}
+  }
+  function renderProjects(){
+    const q=(document.getElementById('projectSearch')?.value||'').trim().toLowerCase();
+    const list=projects.filter(p=>!q||[p.name,p.region].some(v=>String(v||'').toLowerCase().includes(q)));
+    { const pc=document.getElementById('projectCount'); if(pc) pc.textContent=`${list.length} مشروع`; }
+    const body=document.getElementById('projectsTableBody'); if(!body) return;
+    body.innerHTML=list.map(p=>`<tr><td><b>${escapeHtml(p.name||'—')}</b>${p.salesStopped?' <span class="pill pill-gray">موقوف</span>':''}${projectOverList(p.name,Object.fromEntries(Object.keys(roleCapacityLabels).map(k=>[k,projectRoleCapacity(p,k)]))).map(o=>`<div class="pj-over">⚠ عدد ${o.label} زيادة بمقدار ${fmt(o.over)}</div>`).join('')}${socialInsuranceComplianceHtml(p.costItems||{},!!p.siEnabled)}</td><td>${escapeHtml(p.region||'—')}</td><td class="mono">${Number(p.guards)||0}</td><td class="mono">${money(Number(p.revenueGuard)||0)}</td><td class="mono">${money(Number(p.costGuard)||0)}</td><td class="mono"><b>${money(p.revenueTotal)}</b></td><td class="mono"><b>${money(p.costTotal)}</b></td><td><div class="row-actions"><button class="btn btn-sm" data-project-view="${p.id}">عرض</button><button class="btn btn-sm" data-project-edit="${p.id}">تعديل</button><button class="btn btn-sm" data-project-stop="${p.id}">${p.salesStopped?'تفعيل':'إيقاف'}</button><button class="btn btn-sm btn-danger" data-project-del="${p.id}">حذف</button></div></td></tr>`).join('')||'<tr><td colspan="8" class="empty-note">لا توجد مشاريع مطابقة.</td></tr>';
+    body.querySelectorAll('[data-project-edit]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>x.id===b.dataset.projectEdit); if(p) loadProjectForEdit(p); });
     body.querySelectorAll('[data-project-stop]').forEach(b=>b.onclick=()=>toggleProjectStop(b.dataset.projectStop));
     body.querySelectorAll('[data-project-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>x.id===b.dataset.projectView); if(p)showProjectView(p);});
     body.querySelectorAll('[data-project-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف المشروع؟')){projects=projects.filter(x=>x.id!==b.dataset.projectDel);saveProjects();renderProjects();refreshEmployeeProjectSelect();}});
@@ -802,7 +804,7 @@
     }).join('')||'<tr><td colspan="8" class="empty-note">لا توجد مشاريع مضافة.</td></tr>';
     body.querySelectorAll('[data-all-project-view]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>x.id===b.dataset.allProjectView);if(p)showProjectView(p);});
     body.querySelectorAll('[data-all-project-row]').forEach(row=>row.ondblclick=()=>{const p=projects.find(x=>x.id===row.dataset.allProjectRow);if(p)showProjectView(p);});
-    body.querySelectorAll('[data-all-project-edit]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>x.id===b.dataset.allProjectEdit);if(p){switchView('projects');setTimeout(()=>{document.querySelector(`[data-project-edit="${p.id}"]`)?.click();},0);}});
+    body.querySelectorAll('[data-all-project-edit]').forEach(b=>b.onclick=()=>{const p=projects.find(x=>x.id===b.dataset.allProjectEdit);if(p){switchView('projects');loadProjectForEdit(p);}});
     body.querySelectorAll('[data-all-project-del]').forEach(b=>b.onclick=()=>{if(confirm('حذف المشروع؟')){projects=projects.filter(x=>x.id!==b.dataset.allProjectDel);saveProjects();renderProjects();refreshEmployeeProjectSelect();renderAllProjectsPage();}});
   }
   document.getElementById('allProjectsBtn')?.addEventListener('click',()=>{switchView('allprojects');});
