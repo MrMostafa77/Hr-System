@@ -3690,11 +3690,11 @@
     months.forEach(m=>{
       const rec=(payrollRecords&&payrollRecords[m])||{}, cols=monthCols(m);
       Object.keys(rec).forEach(id=>{
-        const b=rec[id]&&rec[id].bank; if(!b||!b.paidAt) return;
+        const b=rec[id]&&rec[id].bank; if(!b||!b.paidAt||b.returned) return;
         const e=employees.find(x=>String(x.id)===String(id)); row(e&&e.project).paid+=Number(b.total)||0;
       });
       payrollEmployees().filter(e=>employeeInPayrollMonth(e,m)).forEach(e=>{
-        const r=rec[e.id]; if(r&&r.bank&&r.bank.paidAt) return;
+        const r=rec[e.id]; if(r&&r.bank&&r.bank.paidAt&&!r.bank.returned) return;
         const p=payrollStatementForCols(e,cols); if(!p||p.held||p.notStarted) return;
         const net=Number(p.net)||0; if(net<=0) return;
         row(e.project).due+=(r&&r.bank&&Number(r.bank.total))?Number(r.bank.total):net;
@@ -4238,7 +4238,7 @@
       <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="advance" data-emp="${escapeAttr(e.id)}" value="${Number(a.advance)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td>
       <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="other" data-emp="${escapeAttr(e.id)}" value="${Number(a.other)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td>
       <td class="mono g3 tot" ${red(p.deduction)}>${fmt(p.deduction)}</td><td class="mono g4 tot" style="font-weight:700;color:var(--teal)">${fmt(p.net)}</td>
-      <td class="g5">${payrollRecords[p.ym]?.[e.id]?.bank?(payIsPaid(p.ym,e.id)?'<small class="pay-status-note posted">🔒 تم الصرف</small>':'<small class="pay-status-note posted">✓ مرحّل للبنك</small>'):'<small class="pay-status-note unposted">○ غير مرحّل</small>'}${p.statusText?`<small class="pay-status-note${p.held?' held':''}">${escapeHtml(p.statusText)}</small>`:''}<select class="pay-action-select" data-pay-field="internalAction" data-emp="${escapeAttr(e.id)}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}><option value="">—</option><option ${action==='إيقاف راتب الموظف'?'selected':''}>إيقاف راتب الموظف</option><option ${action==='إيقاف المدير العام'?'selected':''}>إيقاف المدير العام</option><option ${action==='ملاحظات'?'selected':''}>ملاحظات</option></select>${action==='ملاحظات'?`<input class="pay-note-input" data-pay-field="note" data-emp="${escapeAttr(e.id)}" value="${escapeAttr(a.note||'')}" placeholder="الملاحظة">`:''}</td>
+      <td class="g5">${payrollRecords[p.ym]?.[e.id]?.bank?(payrollRecords[p.ym]?.[e.id]?.bank?.returned?'<small class="pay-status-note unposted">⚠ مرتد (مقفول)</small>':payIsPaid(p.ym,e.id)?'<small class="pay-status-note posted">🔒 تم الصرف</small>':'<small class="pay-status-note posted">✓ مرحّل للبنك</small>'):'<small class="pay-status-note unposted">○ غير مرحّل</small>'}${p.statusText?`<small class="pay-status-note${p.held?' held':''}">${escapeHtml(p.statusText)}</small>`:''}<select class="pay-action-select" data-pay-field="internalAction" data-emp="${escapeAttr(e.id)}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}><option value="">—</option><option ${action==='إيقاف راتب الموظف'?'selected':''}>إيقاف راتب الموظف</option><option ${action==='إيقاف المدير العام'?'selected':''}>إيقاف المدير العام</option><option ${action==='ملاحظات'?'selected':''}>ملاحظات</option></select>${action==='ملاحظات'?`<input class="pay-note-input" data-pay-field="note" data-emp="${escapeAttr(e.id)}" value="${escapeAttr(a.note||'')}" placeholder="الملاحظة">`:''}</td>
       </tr>`;
     }).join('')||'<tr><td colspan="27" class="empty-note">لا يوجد موظفون مطابقون.</td></tr>';
     { const ymL=document.getElementById('payrollMonth')?.value; body.querySelectorAll('tr[data-pay-row]').forEach(tr=>{ if(payPaidLock(ymL,tr.dataset.payRow)){ tr.classList.add('pay-paid'); tr.querySelectorAll('[data-pay-field]').forEach(el=>{ el.disabled=true; el.title='تم الصرف — ألغِ الصرف من كشف البنك للتعديل'; }); } }); }
@@ -4415,19 +4415,32 @@
       const b=m[id]&&m[id].bank; if(!b) return;
       const e=employees.find(x=>String(x.id)===String(id))||{};
       const guardName=e.fullname||b.name||'', dlg=!!(e.bankAccountType==='تفويض بنكي'||String(e.delegate_name||'').trim()), dName=String(e.delegate_name||'').trim(), dId=String(e.delegate_id||'').trim();
-      out.push({id,guard:guardName,delegated:dlg,name:(dlg&&dName)?dName:guardName,iban:String(e.iban||'').replace(/\s+/g,'').toUpperCase(),empno:e.empcode||'',idnum:(dlg&&dId)?dId:(e.idnum||''),dept:e.dept||'',job:e.jobtitle||'',project:e.project||'',region:e.region||'',total:b.total,basic:b.basic,housing:b.housing,other:b.other,ded:b.ded,at:b.at||'',paid:!!b.paidAt,paidAt:b.paidAt||'',remarks:'إيداع راتب'});
+      out.push({id,guard:guardName,delegated:dlg,name:(dlg&&dName)?dName:guardName,iban:String(e.iban||'').replace(/\s+/g,'').toUpperCase(),empno:e.empcode||'',idnum:(dlg&&dId)?dId:(e.idnum||''),dept:e.dept||'',job:e.jobtitle||'',project:e.project||'',region:e.region||'',total:b.total,basic:b.basic,housing:b.housing,other:b.other,ded:b.ded,at:b.at||'',paid:!!b.paidAt,paidAt:b.paidAt||'',returned:!!b.returned,retAt:(b.returned&&b.returned.at)||'',retReason:(b.returned&&b.returned.reason)||'',batch:b.batch||(b.paidAt?1:0),retCount:(b.log||[]).filter(l=>l&&l.t==='return').length,remarks:'إيداع راتب'});
     });
     return out.sort((a,b)=>String(a.empno).localeCompare(String(b.empno),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar'));
   }
+  function bankPaidMatch(x){ const f=bankState.paid; return !f||(f==='paid'?(x.paid&&!x.returned):f==='unpaid'?!x.paid:f==='returned'?x.returned:f==='pending'?(!x.paid||x.returned):true); }
+  function bankStatusHtml(x){
+    const rc=x.retCount?`<br><small class="bk-ret-count">ارتد ${x.retCount} مرة</small>`:'';
+    if(x.returned) return `<b class="bk-ret-tag">⚠ مرتد</b><br>${escapeHtml(fmtDMY(String(x.retAt).slice(0,10)))}${x.retReason?`<br><small>${escapeHtml(x.retReason)}</small>`:''}${rc}`;
+    if(x.paid) return `<b class="bk-paid-tag">✓ تم الصرف</b> <small>(دفعة ${x.batch||1})</small><br>${escapeHtml(fmtDMY(String(x.paidAt).slice(0,10)))}${rc}`;
+    return '—'+rc;
+  }
+  function bankActionsHtml(x){
+    const id=escapeAttr(x.id), unpay=`<button type="button" class="btn btn-sm" data-bank-unpay="${id}" title="يفتح التعديل على مسير الموظف من جديد">إلغاء الصرف</button>`;
+    if(x.returned) return `<button type="button" class="btn btn-sm btn-primary" data-bank-repay="${id}" title="تسجيل إعادة صرف الراتب في دفعة جديدة">تم إعادة الصرف</button> ${unpay}`;
+    if(x.paid) return `<button type="button" class="btn btn-sm" data-bank-return="${id}" title="البنك رفض/أرجع هذا الراتب">مرتد</button> ${unpay}`;
+    return `<button type="button" class="btn btn-sm" data-bank-unpost="${id}" title="يرجع الموظف لقائمة غير المرحّلين">إلغاء الترحيل</button>`;
+  }
   function bankFilteredRows(){
     const q=bankState.q.trim().toLowerCase();
-    return bankPostedRows(bankState.month).filter(x=>(!bankState.project||x.project===bankState.project)&&(!bankState.region||x.region===bankState.region)&&(!bankState.paid||(bankState.paid==='paid'?x.paid:!x.paid))&&(!q||[x.name,x.guard,x.iban,x.idnum,x.empno].some(v=>String(v||'').toLowerCase().includes(q))));
+    return bankPostedRows(bankState.month).filter(x=>(!bankState.project||x.project===bankState.project)&&(!bankState.region||x.region===bankState.region)&&bankPaidMatch(x)&&(!q||[x.name,x.guard,x.iban,x.idnum,x.empno].some(v=>String(v||'').toLowerCase().includes(q))));
   }
   function bankTotals(rows){ const t={total:0,basic:0,housing:0,other:0,ded:0}; rows.forEach(x=>{ Object.keys(t).forEach(k=>{ t[k]+=Number(x[k])||0; }); }); Object.keys(t).forEach(k=>{ t[k]=r2(t[k]); }); return t; }
   function bankSheetHtml(rows,forPrint){
     const t=bankTotals(rows), act=!forPrint&&pdrCanFinance(), selOn=act&&!!bankSel.mode;
     const heads=[['Employee IBAN','أيبان الموظف'],['Employee Name','إسم الموظف'],['Employee Number','الرقم الوظيفي'],['ID Number','رقم الهوية'],['Total Salary','الراتب الإجمالي'],['Basic Salary','الراتب الأساسي'],['Housing Allowance','بدل السكن'],['Other Earnings','بدلات أخرى'],['Deductions','الخصومات'],['Employee Remarks','ملاحظات الموظف'],['Employee Job Title','الوظيفة']];
-    const body=rows.map((x,i)=>{ const paid=!!x.paid, elig=bankSel.mode==='pay'?!paid:paid; return `<tr${paid?' class="bk-paid"':''}>${selOn?(elig?`<td class="no-print"><input type="checkbox" data-bank-sel="${escapeAttr(x.id)}" ${bankSel.ids.has(String(x.id))?'checked':''}></td>`:'<td class="no-print"></td>'):''}<td class="bk-ltr">${x.iban?escapeHtml(x.iban):'<span class="bk-warn">بدون آيبان</span>'}</td><td class="bk-name">${escapeHtml(x.name||'—')}${x.delegated&&x.guard&&x.guard!==x.name?`<br><small class="bk-small">تفويض عن: ${escapeHtml(x.guard)}</small>`:''}</td><td class="bk-num">${escapeHtml(x.empno||String(i+1))}</td><td class="bk-num">${escapeHtml(x.idnum||'')}</td><td class="bk-num bk-total">${bankNum(x.total)}</td><td class="bk-num">${bankNum(x.basic)}</td><td class="bk-num">${bankNum(x.housing)}</td><td class="bk-num">${bankNum(x.other)}</td><td class="bk-num">${bankNum(x.ded)}</td><td>${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.job||'')}</td><td class="bk-small">${x.at?escapeHtml(fmtDMY(String(x.at).slice(0,10))):''}</td><td class="bk-small">${paid?`<b class="bk-paid-tag">✓ تم الصرف</b><br>${escapeHtml(fmtDMY(String(x.paidAt).slice(0,10)))}`:'—'}</td><td>${escapeHtml(x.project||'—')}</td>${act?`<td class="no-print">${paid?`<button type="button" class="btn btn-sm" data-bank-unpay="${escapeAttr(x.id)}" title="يفتح التعديل على مسير الموظف من جديد">إلغاء الصرف</button>`:`<button type="button" class="btn btn-sm" data-bank-unpost="${escapeAttr(x.id)}" title="يرجع الموظف لقائمة غير المرحّلين">إلغاء الترحيل</button>`}</td>`:''}</tr>`}).join('');
+    const body=rows.map((x,i)=>{ const paid=!!x.paid, elig=bankEligible(x); return `<tr${x.returned?' class="bk-returned"':paid?' class="bk-paid"':''}>${selOn?(elig?`<td class="no-print"><input type="checkbox" data-bank-sel="${escapeAttr(x.id)}" ${bankSel.ids.has(String(x.id))?'checked':''}></td>`:'<td class="no-print"></td>'):''}<td class="bk-ltr">${x.iban?escapeHtml(x.iban):'<span class="bk-warn">بدون آيبان</span>'}</td><td class="bk-name">${escapeHtml(x.name||'—')}${x.delegated&&x.guard&&x.guard!==x.name?`<br><small class="bk-small">تفويض عن: ${escapeHtml(x.guard)}</small>`:''}</td><td class="bk-num">${escapeHtml(x.empno||String(i+1))}</td><td class="bk-num">${escapeHtml(x.idnum||'')}</td><td class="bk-num bk-total">${bankNum(x.total)}</td><td class="bk-num">${bankNum(x.basic)}</td><td class="bk-num">${bankNum(x.housing)}</td><td class="bk-num">${bankNum(x.other)}</td><td class="bk-num">${bankNum(x.ded)}</td><td>${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.job||'')}</td><td class="bk-small">${x.at?escapeHtml(fmtDMY(String(x.at).slice(0,10))):''}</td><td class="bk-small">${bankStatusHtml(x)}</td><td>${escapeHtml(x.project||'—')}</td>${act?`<td class="no-print">${bankActionsHtml(x)}</td>`:''}</tr>`}).join('');
     return `<div class="bank-sheet"><div class="bank-banner"><b>ARB WPS Payroll Payments File</b><span>ملف دفع الرواتب لمصرف الراجحي</span></div>
       <div class="table-wrap"><table class="bank-table"><thead><tr>${selOn?'<th class="no-print"></th>':''}${heads.map(h=>`<th><b>${h[0]}</b><span>${h[1]}</span></th>`).join('')}<th><b>Posted</b><span>تاريخ الترحيل</span></th><th><b>Payment</b><span>حالة الصرف</span></th><th><b>Project</b><span>المشروع</span></th>${act?'<th class="no-print"></th>':''}</tr></thead>
       <tbody>${body||`<tr><td colspan="${(act?15:14)+(selOn?1:0)}" class="empty-note">لا يوجد موظفون مرحّلون مطابقون للفلاتر.</td></tr>`}</tbody>
@@ -4449,61 +4462,104 @@
     { const ps=document.getElementById('bankPaidFilter'); if(ps&&ps.value!==bankState.paid) ps.value=bankState.paid; }
     const rows=bankFilteredRows(), t=bankTotals(rows);
     { const vis=new Set(rows.map(x=>String(x.id))); [...bankSel.ids].forEach(id=>{ if(!vis.has(id)) bankSel.ids.delete(id); }); }
+    const bSum=a=>r2(a.reduce((q,x)=>q+(Number(x.total)||0),0)), bOk=rows.filter(x=>x.paid&&!x.returned), bRt=rows.filter(x=>x.returned), bUn=rows.filter(x=>!x.paid);
     const cnt=document.getElementById('bankCount'); if(cnt) cnt.textContent=`${rows.length} من ${all.length} موظف`;
     if(!months.length){ out.innerHTML='<div class="empty-note">لا توجد رواتب مرحّلة بعد. من «تقارير الرواتب» اضغط «ترحيل الرواتب كلها» أو «ترحيل موظفين معينين» وستظهر هنا.</div>'; return; }
-    out.innerHTML=`<div class="bank-summary"><div><small>عدد الموظفين</small><b>${rows.length}</b></div><div class="main"><small>إجمالي الرواتب (Total Salary)</small><b>${bankNum(t.total)}</b></div><div><small>الأساسي</small><b>${bankNum(t.basic)}</b></div><div><small>بدل السكن</small><b>${bankNum(t.housing)}</b></div><div><small>بدلات أخرى</small><b>${bankNum(t.other)}</b></div><div><small>الخصومات</small><b>${bankNum(t.ded)}</b></div><div><small>تم صرفهم</small><b>${rows.filter(x=>x.paid).length} / ${rows.length}</b></div></div>`+bankSheetHtml(rows,false);
+    out.innerHTML=`<div class="bank-summary"><div><small>عدد الموظفين</small><b>${rows.length}</b></div><div class="main"><small>إجمالي الرواتب (Total Salary)</small><b>${bankNum(t.total)}</b></div><div><small>الأساسي</small><b>${bankNum(t.basic)}</b></div><div><small>بدل السكن</small><b>${bankNum(t.housing)}</b></div><div><small>بدلات أخرى</small><b>${bankNum(t.other)}</b></div><div><small>الخصومات</small><b>${bankNum(t.ded)}</b></div><div class="bk-sum-ok"><small>مصروف فعلًا (${bOk.length})</small><b>${bankNum(bSum(bOk))}</b></div><div class="${bRt.length?'bk-sum-ret':''}"><small>مرتد — يحتاج إعادة صرف (${bRt.length})</small><b>${bankNum(bSum(bRt))}</b></div><div><small>لم يُصرف بعد (${bUn.length})</small><b>${bankNum(bSum(bUn))}</b></div></div>`+bankSheetHtml(rows,false);
     bankSelRefresh();
   }
-  /* ===== الصرف: تم الصرف الكل / موظفين معينين + إلغاء الصرف (القفل على المسير) ===== */
+  /* ===== الصرف على دفعات + الارتداد (المرتد يبقى مسيره مقفولًا حتى إعادة الصرف أو إلغاء الصرف) ===== */
+  function bankEligible(x){ const m=bankSel.mode; return m==='pay'?(!x.paid||x.returned):m==='unpay'?!!x.paid:m==='return'?(!!x.paid&&!x.returned):m==='export'; }
+  const BANK_SEL_TEXT={pay:'اختر الموظفين لتسجيل «تم الصرف» (يشمل إعادة صرف المرتدين)',unpay:'اختر الموظفين لإلغاء الصرف',return:'اختر الموظفين الذين ارتد راتبهم من البنك',export:'اختر الموظفين لتنزيل ملف Excel لهم فقط'};
   function bankSelRefresh(){
     const bar=document.getElementById('bankSelBar'); if(!bar) return;
     bar.style.display=bankSel.mode?'':'none';
-    const tx=document.getElementById('bankSelText'); if(tx) tx.textContent=bankSel.mode==='pay'?'اختر الموظفين لتسجيل «تم الصرف»':'اختر الموظفين لإلغاء الصرف';
+    const tx=document.getElementById('bankSelText'); if(tx) tx.textContent=BANK_SEL_TEXT[bankSel.mode]||'';
     const n=document.getElementById('bankSelCount'); if(n) n.textContent=String(bankSel.ids.size);
+  }
+  function bankLog(b,t,extra){ (b.log=b.log||[]).push({t,at:new Date().toISOString(),...(extra||{})}); }
+  function bankNextBatch(ym){
+    let mx=0; Object.values((payrollRecords&&payrollRecords[ym])||{}).forEach(r=>{ const b=r&&r.bank; if(!b) return; if(b.paidAt) mx=Math.max(mx,Number(b.batch)||1); (b.log||[]).forEach(l=>{ mx=Math.max(mx,Number(l&&l.batch)||0); }); });
+    return mx+1;
   }
   function bankSetPaid(ids,paid){
     if(!pdrCanFinance()){ showToast('الصرف يحتاج صلاحية المالية'); return 0; }
-    const ym=bankState.month, m=(payrollRecords&&payrollRecords[ym])||{}; let n=0; const at=new Date().toISOString();
+    const ym=bankState.month, m=(payrollRecords&&payrollRecords[ym])||{}; let n=0; const at=new Date().toISOString(), batch=paid?bankNextBatch(ym):0;
     ids.forEach(id=>{
       const rec=m[id]; if(!rec||!rec.bank) return;
       if(paid){
-        if(rec.bank.paidAt) return;
-        // نثبّت أرقام المسير قبل الصرف حتى لا تتغير بعده
-        try{ const e=employees.find(x=>String(x.id)===String(id)), cols=monthCols(ym);
-          if(e&&!rec.snap){ const a=payrollAdjustmentFor(ym,id), st=payrollComputeStatement(e,cols); payStoreSnap(ym,id,st,payInputsFingerprint(e,cols,a)); }
-        }catch(err){ console.error(err); }
-        rec.bank.paidAt=at; n++;
-      } else { if(rec.bank.paidAt){ delete rec.bank.paidAt; n++; } }
+        if(rec.bank.paidAt&&!rec.bank.returned) return;
+        if(!rec.bank.paidAt){
+          // نثبّت أرقام المسير قبل أول صرف حتى لا تتغير بعده
+          try{ const e=employees.find(x=>String(x.id)===String(id)), cols=monthCols(ym);
+            if(e&&!rec.snap){ const a=payrollAdjustmentFor(ym,id), st=payrollComputeStatement(e,cols); payStoreSnap(ym,id,st,payInputsFingerprint(e,cols,a)); }
+          }catch(err){ console.error(err); }
+        }
+        delete rec.bank.returned; rec.bank.paidAt=at; rec.bank.batch=batch; bankLog(rec.bank,'pay',{batch}); n++;
+      } else { if(rec.bank.paidAt){ delete rec.bank.paidAt; delete rec.bank.returned; delete rec.bank.batch; bankLog(rec.bank,'unpay'); n++; } }
     });
-    if(n) persistCloud(paid?`تم تسجيل صرف ${n} موظف`:`تم إلغاء صرف ${n} موظف`);
+    if(n) persistCloud(paid?`تم تسجيل صرف ${n} موظف (دفعة ${batch})`:`تم إلغاء صرف ${n} موظف`);
     return n;
   }
+  function bankSetReturned(ids,reason){
+    if(!pdrCanFinance()){ showToast('تسجيل الارتداد يحتاج صلاحية المالية'); return 0; }
+    const ym=bankState.month, m=(payrollRecords&&payrollRecords[ym])||{}; let n=0; const at=new Date().toISOString();
+    ids.forEach(id=>{
+      const rec=m[id]; if(!rec||!rec.bank||!rec.bank.paidAt||rec.bank.returned) return;
+      rec.bank.returned={at,reason:String(reason||'').trim()}; bankLog(rec.bank,'return',{reason:String(reason||'').trim(),batch:rec.bank.batch||1}); n++;
+    });
+    if(n) persistCloud(`تم تسجيل ارتداد ${n} موظف`);
+    return n;
+  }
+  function bankAskReason(){ const r=prompt('سبب الارتداد (مثال: ايبان غير صحيح / حساب مقفول / الاسم لا يطابق الحساب):',''); return r===null?null:r; }
   function bankPayAll(paid){
     const rows=bankFilteredRows().filter(x=>paid?!x.paid:x.paid);
-    if(!rows.length){ showToast(paid?'لا يوجد موظفون غير مصروفين ضمن المعروض':'لا يوجد موظفون مصروفون ضمن المعروض'); return; }
-    const msg=paid?`تأكيد «تم الصرف» لـ ${rows.length} موظف عن ${monthLabel(bankState.month)}؟\nبعد الصرف لا يمكن تعديل مسير هؤلاء (حضور/جزاءات/مكافآت/خصومات/إعادة احتساب) إلا بعد «إلغاء الصرف» من هنا.`:`إلغاء صرف ${rows.length} موظف عن ${monthLabel(bankState.month)}؟\nسيصبح مسيرهم قابلًا للتعديل من جديد.`;
+    if(!rows.length){ showToast(paid?'لا يوجد موظفون غير مصروفين ضمن المعروض (المرتدون من «تم صرف موظفين معينين»)':'لا يوجد موظفون مصروفون ضمن المعروض'); return; }
+    const msg=paid?`تأكيد «تم الصرف» لـ ${rows.length} موظف عن ${monthLabel(bankState.month)} (دفعة رقم ${bankNextBatch(bankState.month)})؟\nبعد الصرف لا يمكن تعديل مسير هؤلاء (حضور/جزاءات/مكافآت/خصومات/إعادة احتساب) إلا بعد «إلغاء الصرف» من هنا.`:`إلغاء صرف ${rows.length} موظف عن ${monthLabel(bankState.month)}؟\nسيصبح مسيرهم قابلًا للتعديل من جديد.`;
     if(!confirm(msg)) return;
     const n=bankSetPaid(rows.map(x=>x.id),paid); showToast(paid?`تم تسجيل صرف ${n} موظف`:`تم إلغاء صرف ${n} موظف`); renderBankReport();
   }
   function bankStartSel(mode){
-    if(!pdrCanFinance()){ showToast('الصرف يحتاج صلاحية المالية'); return; }
+    if(!pdrCanFinance()){ showToast('هذه العملية تحتاج صلاحية المالية'); return; }
     bankSel.mode=(bankSel.mode===mode)?'':mode; bankSel.ids.clear(); renderBankReport();
   }
   document.getElementById('bankPayAllBtn')?.addEventListener('click',()=>bankPayAll(true));
   document.getElementById('bankUnpayAllBtn')?.addEventListener('click',()=>bankPayAll(false));
   document.getElementById('bankPaySelBtn')?.addEventListener('click',()=>bankStartSel('pay'));
   document.getElementById('bankUnpaySelBtn')?.addEventListener('click',()=>bankStartSel('unpay'));
+  document.getElementById('bankReturnSelBtn')?.addEventListener('click',()=>bankStartSel('return'));
+  document.getElementById('bankExportSelBtn')?.addEventListener('click',()=>bankStartSel('export'));
   document.getElementById('bankSelCancelBtn')?.addEventListener('click',()=>{ bankSel.mode=''; bankSel.ids.clear(); renderBankReport(); });
   document.getElementById('bankSelAllBtn')?.addEventListener('click',()=>{
-    const want=bankSel.mode==='pay'?x=>!x.paid:x=>x.paid; const rows=bankFilteredRows().filter(want);
+    const rows=bankFilteredRows().filter(bankEligible);
     const all=rows.length&&rows.every(x=>bankSel.ids.has(String(x.id))); bankSel.ids.clear(); if(!all) rows.forEach(x=>bankSel.ids.add(String(x.id))); renderBankReport();
   });
-  document.getElementById('bankSelConfirmBtn')?.addEventListener('click',()=>{
+  document.getElementById('bankSelConfirmBtn')?.addEventListener('click',async()=>{
     if(!bankSel.ids.size){ showToast('حدّد موظفًا واحدًا على الأقل'); return; }
-    const paid=bankSel.mode==='pay', ids=[...bankSel.ids];
-    const msg=paid?`تأكيد «تم الصرف» لـ ${ids.length} موظف؟ بعد الصرف لا يمكن تعديل مسيرهم إلا بعد «إلغاء الصرف».`:`إلغاء صرف ${ids.length} موظف؟ سيصبح مسيرهم قابلًا للتعديل من جديد.`;
+    const mode=bankSel.mode, ids=[...bankSel.ids];
+    if(mode==='export'){
+      const rows=bankFilteredRows().filter(x=>bankSel.ids.has(String(x.id)));
+      if(!rows.length){ showToast('لا توجد بيانات لتنزيلها'); return; }
+      await bankDownloadRows(rows,`ملف_دفع_الرواتب_الراجحي_${monthLabel(bankState.month).replace(/\s+/g,'_')}_محدد.xlsx`);
+      showToast(`تم تنزيل ${rows.length} موظف`); bankSel.mode=''; bankSel.ids.clear(); renderBankReport(); return;
+    }
+    if(mode==='return'){
+      const reason=bankAskReason(); if(reason===null) return;
+      const n=bankSetReturned(ids,reason); bankSel.mode=''; bankSel.ids.clear(); showToast(`تم تسجيل ارتداد ${n} موظف — مسيرهم يبقى مقفولًا حتى إعادة الصرف`); renderBankReport(); return;
+    }
+    const paid=mode==='pay';
+    const msg=paid?`تأكيد «تم الصرف» لـ ${ids.length} موظف (دفعة رقم ${bankNextBatch(bankState.month)})؟ بعد الصرف لا يمكن تعديل مسيرهم إلا بعد «إلغاء الصرف».`:`إلغاء صرف ${ids.length} موظف؟ سيصبح مسيرهم قابلًا للتعديل من جديد.`;
     if(!confirm(msg)) return;
     const n=bankSetPaid(ids,paid); bankSel.mode=''; bankSel.ids.clear(); showToast(paid?`تم تسجيل صرف ${n} موظف`:`تم إلغاء صرف ${n} موظف`); renderBankReport();
+  });
+  document.getElementById('bankOutput')?.addEventListener('click',e=>{
+    const rt=e.target.closest('[data-bank-return]'), rp=e.target.closest('[data-bank-repay]'); if(!rt&&!rp) return;
+    if(!pdrCanFinance()){ showToast('هذه العملية تحتاج صلاحية المالية'); return; }
+    const id=rt?rt.dataset.bankReturn:rp.dataset.bankRepay, rec=payrollRecords[bankState.month]&&payrollRecords[bankState.month][id]; if(!rec||!rec.bank) return;
+    const nm=rec.bank.name||'الموظف';
+    if(rt){ const reason=bankAskReason(); if(reason===null) return; bankSetReturned([id],reason); showToast(`تم تسجيل ارتداد راتب ${nm}`); }
+    else { if(!confirm(`تأكيد إعادة صرف راتب ${nm} عن ${monthLabel(bankState.month)} في دفعة رقم ${bankNextBatch(bankState.month)}؟`)) return; bankSetPaid([id],true); showToast(`تم تسجيل إعادة صرف ${nm}`); }
+    renderBankReport();
   });
   document.getElementById('bankOutput')?.addEventListener('change',e=>{
     const c=e.target.closest('[data-bank-sel]'); if(!c) return;

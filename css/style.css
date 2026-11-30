@@ -3054,3 +3054,9 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 #view-debtaging .dag-name-link{cursor:pointer;user-select:none;-webkit-user-select:none}
 #view-debtaging .dag-name-link:hover{text-decoration:underline;color:#0a3fcc}
 #dagDetailOverlay{z-index:60}
+
+.bank-table tr.bk-returned td{background:rgba(220,38,38,.10)}
+.bank-table .bk-ret-tag{color:#b91c1c}
+.bank-table .bk-ret-count{color:#b45309;font-weight:700}
+.bank-summary>div.bk-sum-ret{border-color:#dc2626;background:rgba(220,38,38,.08)}
+.bank-summary>div.bk-sum-ok{border-color:#15803d;background:rgba(34,160,90,.08)}

@@ -1400,7 +1400,7 @@
           <div class="payroll-filter-group payroll-search-wide"><label>بحث بالاسم أو الآيبان أو الهوية أو الرقم الوظيفي</label><input type="search" id="bankSearch" placeholder="بحث"></div>
           <div class="payroll-filter-group"><label>المشروع</label><select id="bankProject"><option value="">كل المشاريع</option></select></div>
           <div class="payroll-filter-group"><label>المنطقة</label><select id="bankRegion"><option value="">كل المناطق</option></select></div>
-          <div class="payroll-filter-group"><label>حالة الصرف</label><select id="bankPaidFilter"><option value="">الكل</option><option value="paid">تم الصرف فقط</option><option value="unpaid">مرحّل ولم يُصرف فقط</option></select></div>
+          <div class="payroll-filter-group"><label>حالة الصرف</label><select id="bankPaidFilter"><option value="">الكل</option><option value="paid">تم الصرف فقط</option><option value="unpaid">مرحّل ولم يُصرف فقط</option><option value="returned">مرتد فقط</option><option value="pending">يحتاج صرف (مرتد + لم يُصرف)</option></select></div>
           <span class="pill pill-gray" id="bankCount">0 موظف</span>
           <button class="btn btn-primary" id="bankDownloadBtn" title="تنزيل الكشف المعروض بصيغة ملف دفع الرواتب لمصرف الراجحي">تنزيل Excel (الراجحي)</button>
           <button class="btn" id="bankPrintBtn">طباعة</button>
@@ -1410,6 +1410,8 @@
           <button class="btn" id="bankPaySelBtn" title="اختيار موظفين بعينهم وتسجيل صرفهم">تم صرف موظفين معينين</button>
           <button class="btn" id="bankUnpayAllBtn" title="إلغاء صرف كل المصروفين المعروضين">إلغاء الصرف الكل</button>
           <button class="btn" id="bankUnpaySelBtn" title="اختيار موظفين بعينهم وإلغاء صرفهم">إلغاء صرف موظفين معينين</button>
+          <button class="btn" id="bankReturnSelBtn" title="تسجيل موظفين ارتد راتبهم من البنك مع السبب">تسجيل مرتدين</button>
+          <button class="btn" id="bankExportSelBtn" title="تنزيل ملف Excel لموظفين محددين فقط (مثلًا للدفعة الثانية)">تنزيل Excel لمحددين</button>
         </div>
         <div class="pay-sel-bar" id="bankSelBar" style="display:none"><span id="bankSelText"></span> — <b id="bankSelCount">0</b> محدد <button class="btn btn-sm" id="bankSelAllBtn">تحديد الكل</button><button class="btn btn-sm btn-primary" id="bankSelConfirmBtn">تأكيد</button><button class="btn btn-sm" id="bankSelCancelBtn">إلغاء</button></div>
         <div id="bankOutput"></div>
