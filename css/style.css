@@ -3094,3 +3094,22 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .cov-page.sup-page .fj-doc-content{padding-top:38mm}
 .cov-page.sup-page .doc-mini-table th,.cov-page.sup-page .doc-mini-table td{padding:2px 7px}
 .sup-namerow{display:flex;gap:6px;align-items:stretch}.sup-namerow select{flex:1;min-width:0}.sup-namerow .btn{white-space:nowrap}
+/* ===== الملف الشامل للموظف: بيانات في صفوف منظمة + حالات مضغوطة ===== */
+.employee-profile-fields{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:1000px){.employee-profile-fields{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.employee-profile-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.emp-status-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
+.emp-status-chip{display:inline-flex;align-items:center;gap:8px;margin:0;padding:6px 14px;border:1px solid var(--line,#d9e2e6);border-radius:999px;background:var(--surface,#fff);font-weight:700;font-size:13px;cursor:pointer;user-select:none;transition:background .15s,border-color .15s}
+.emp-status-chip:hover{border-color:var(--accent,#0b6b5c)}
+.emp-status-chip input[type=checkbox]{width:16px;height:16px;margin:0;cursor:pointer;accent-color:var(--accent,#0b6b5c)}
+.emp-status-chip.is-on{border-color:var(--accent,#0b6b5c);background:rgba(11,107,92,.10);color:var(--accent,#0b6b5c)}
+.emp-status-dot{width:8px;height:8px;border-radius:50%;background:#146B54;display:inline-block}
+.emp-status-details{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.emp-status-details:empty{display:none}
+.emp-status-row{display:grid;grid-template-columns:minmax(150px,220px) minmax(0,1fr) auto;gap:10px 16px;align-items:center;padding:9px 12px;border:1px solid var(--line,#d9e2e6);border-radius:10px;background:var(--surface,#fff)}
+.emp-status-row.is-on{border-color:var(--accent,#0b6b5c)}
+.emp-status-rowhead{display:flex;flex-direction:column;gap:2px;min-width:0}
+.emp-status-details .emp-status-periods{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0;padding:0}
+.emp-status-details .emp-status-actions{margin:0;flex-wrap:nowrap;white-space:nowrap}
+@media(max-width:800px){.emp-status-row{grid-template-columns:1fr}.emp-status-details .emp-status-actions{white-space:normal;flex-wrap:wrap}}
+
