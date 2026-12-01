@@ -645,7 +645,7 @@
 
     <!-- ===== COVERAGE (تغطيات) -->
     <section id="view-coverage" style="display:none">
-      <div class="topbar"><div class="pagetitle"><h1>التغطيات</h1><p>سجل تغطية المواقع والمستحقات المترتبة عليها</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button><button class="btn btn-primary" id="covMinuteBtn" title="محضر مجمّع جاهز للطباعة بالتغطيات المعروضة">محضر التغطيات</button><button class="btn" id="covExportBtn">تصدير CSV</button></div></div>
+      <div class="topbar"><div class="pagetitle"><h1>التغطيات</h1><p>سجل تغطية المواقع والمستحقات المترتبة عليها</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button><button class="btn btn-primary" id="supMinuteBtn" title="تسجيل حارس دعم إضافي لمدة مؤقتة مع محضر رسمي">+ تسجيل حارس دعم</button><button class="btn btn-primary" id="covMinuteBtn" title="محضر مجمّع جاهز للطباعة بالتغطيات المعروضة">محضر التغطيات</button><button class="btn" id="covExportBtn">تصدير CSV</button></div></div>
       <div class="card section-card" style="margin-bottom:18px;">
         <div class="section-head-row"><h3>إضافة / تعديل تغطية</h3><button type="button" class="btn btn-sm" id="covNewBtn">+ إضافة جديدة</button></div>
         <form id="coverageForm" class="field-grid">
@@ -658,7 +658,7 @@
           <div class="field"><label>الحالة</label><select id="c_status" required></select></div>
           <div class="field"><label>المخالفة / نوع الغياب (من لائحة المشروع)</label><select id="c_penalty"></select><small id="covPenaltyHint" class="field-note">اختر المشروع لعرض لائحة الجزاءات والخصومات الخاصة به.</small></div>
           <div class="field"><label>المستحق (ريال)</label><div class="inline-control"><input type="number" id="c_amount" min="0" step="0.01"><button type="button" class="btn btn-sm" id="covOtherAmountBtn">+ مبلغ آخر</button></div><small id="covAmountHint" class="field-note">يُحسب تلقائيًا من راتب الحارس في المشروع ÷ 30.</small></div>
-          <div class="field"><label>السداد</label><select id="c_pay"><option value="payroll">في الرواتب — تنزل مع رواتب آخر الشهر</option><option value="cash">كاش — تم تسليمها ولا تنزل في الرواتب</option></select><small id="covPayHint" class="field-note"></small></div>
+          <div class="field"><label>السداد</label><select id="c_pay"><option value="payroll">في الرواتب — تنزل مع رواتب آخر الشهر</option><option value="cash">كاش — تم تسليمها ولا تنزل في الرواتب</option><option value="transfer">حوالة بنكية — لا تنزل في الرواتب</option></select><small id="covPayHint" class="field-note"></small></div>
           <div class="field"><label>اسم صاحب الحساب</label><div class="inline-control"><input type="text" id="c_holder" readonly><label class="check-inline"><input type="checkbox" id="c_delegate"> تفويض</label></div><input type="text" id="c_delegate_holder" placeholder="اكتب اسم صاحب الحساب الجديد" style="display:none;margin-top:8px"></div>
           <div class="field"><label>رقم الآيبان البنكي</label><input type="text" id="c_iban" class="mono" maxlength="24" placeholder="SAxxxxxxxxxxxxxxxxxxxxxx" inputmode="text"></div>
           <div class="field"><label>البنك</label><input type="text" id="c_bank" readonly></div>
@@ -669,6 +669,16 @@
       </div>
       <div class="filters"><select id="covFilterStatus"><option value="">كل الحالات</option></select><div style="margin-inline-start:auto;font-size:13px;color:var(--ink-soft);">إجمالي المستحقات: <b class="mono" id="covTotal">0</b> ﷼</div></div>
       <div class="table-wrap"><table class="cov-table"><thead><tr><th>الحارس المغطّي</th><th>الوردية</th><th>الموقع</th><th>التاريخ</th><th>الحارس الغائب</th><th>الحالة</th><th>المخالفة والخصم على الغائب</th><th>المستحق</th><th>السداد</th><th>صاحب الحساب</th><th>البنك</th><th>رقم الحساب</th><th class="no-print"></th></tr></thead><tbody id="covTableBody"></tbody></table></div>
+      <div class="card section-card" id="supSection" style="margin-top:22px">
+        <div class="section-head-row"><div><h3>حراس الدعم المؤقتون</h3><p class="sup-hint" style="margin:2px 0 0">حارس إضافي بدون حارس غائب وبدون عقد أو مباشرة. كل يوم دعم يُرحَّل تلقائياً إلى الحضور والانصراف، والرواتب (عند السداد مع الرواتب)، وحسابات المشروع والتقارير.</p></div>
+          <div class="sup-tools"><button type="button" class="btn btn-primary btn-sm" id="supNewBtn">+ تسجيل حارس دعم</button><button type="button" class="btn btn-sm" id="supAllMinuteBtn" title="محضر مجمّع بحراس الدعم المعروضين">محضر مجمّع</button><button type="button" class="btn btn-sm" id="supExportBtn">تصدير CSV</button></div></div>
+        <div class="filters" style="margin-top:10px"><select id="supFProject"><option value="">كل المشاريع</option></select><label class="sup-fl">من <input type="date" id="supFFrom"></label><label class="sup-fl">إلى <input type="date" id="supFTo"></label><input type="text" id="supFSearch" placeholder="بحث باسم الحارس / المشروع"></div>
+        <div id="supStats" class="sup-stats"></div>
+        <h4 class="sup-h4">عدد حراس الدعم حسب التاريخ والمشروع</h4>
+        <div class="table-wrap"><table class="cov-table"><thead id="supSumHead"></thead><tbody id="supSumBody"></tbody></table></div>
+        <h4 class="sup-h4">تفاصيل التسجيلات</h4>
+        <div class="table-wrap"><table class="cov-table"><thead id="supDetHead"></thead><tbody id="supDetBody"></tbody></table></div>
+      </div>
     </section>
 
     <!-- ===== EMPLOYEE CONTRACTS ===== -->

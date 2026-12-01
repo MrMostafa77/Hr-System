@@ -3232,7 +3232,7 @@
       ].map(x=>`<div><small>${escapeHtml(x[0])}</small><b class="mono">${escapeHtml(x[1])}</b></div>`).join('')}</div><div class="employee-payroll-note">${escapeHtml([p.statusText,a.internalAction||a.note].filter(Boolean).join(' — ')||'لا توجد ملاحظات على المسير')}</div></div>`;
       return `<tr class="employee-history-month" data-history-kind="payroll" data-history-month="${escapeAttr(ym)}"><td><span class="employee-row-chevron">▸</span><b>${escapeHtml(monthLabel(ym))}</b></td><td class="mono">${fmt(p.monthlyGross)}</td><td class="mono">${fmt(p.deduction)}</td><td class="mono"><b>${fmt(p.net)}</b></td></tr><tr class="employee-history-detail employee-payroll-history-detail" style="display:none"><td colspan="4">${detail}</td></tr>`;
     }).join('');
-    const covRows=empCov.map(x=>`<tr><td class="mono">${escapeHtml(x.date||'—')}</td><td>${escapeHtml(x.guardName||'—')}</td><td>${escapeHtml(x.absentName||x.absent||'—')}</td><td>${escapeHtml(x.location||x.project||'—')}</td><td>${escapeHtml(covStatusText(x.status)||'—')}</td><td class="mono">${fmt(x.amount)}</td><td>${escapeHtml(x.notes||'—')}</td></tr>`).join('');
+    const covRows=empCov.map(x=>`<tr><td class="mono">${escapeHtml(x.date||'—')}</td><td>${escapeHtml(x.guardName||'—')}</td><td>${escapeHtml(covAbsentText(x)||'—')}</td><td>${escapeHtml(x.location||x.project||'—')}</td><td>${escapeHtml(covStatusText(x.status)||'—')}</td><td class="mono">${fmt(x.amount)}</td><td>${escapeHtml(x.notes||'—')}</td></tr>`).join('');
     const actRows=empActs.map(x=>`<tr><td class="mono">${escapeHtml(x.date||'—')}</td><td>${escapeHtml(penCodeText(x)||'—')}</td><td>${escapeHtml(x.type||'—')}</td><td>${escapeHtml(String(x.days??'—'))}</td><td>${escapeHtml(x.notes||'—')}</td></tr>`).join('');
     const alertHtml=alerts.length?alerts.map(a=>`<span class="employee-alert-chip">⚠ ${escapeHtml(a)}</span>`).join(''):'<span class="employee-ok-chip">لا توجد تنبيهات مسجلة حاليًا</span>';
     document.getElementById('employeeProfileModal')?.remove();
@@ -6091,7 +6091,7 @@
   }
   /* ===== المخالفة (من لائحة المشروع) والسداد في التغطيات ===== */
   const COV_DED_CODES=['غ','س','ج'];
-  function covPayLabel(c){ return c&&c.paystatus==='payroll'?'في الرواتب':(c&&c.paystatus==='cash'?'كاش':'—'); }
+  function covPayLabel(c){ return c&&c.paystatus==='payroll'?'في الرواتب':(c&&c.paystatus==='cash'?'كاش':(c&&c.paystatus==='transfer'?'حوالة':'—')); }
   // بند اللائحة المطبّق على الغائب + قيمة الخصم (القيمة تظهر لمن لديه صلاحية المالية فقط)
   function covPenaltyInfo(c){
     const code=covStatusCode(c.status);
@@ -6127,6 +6127,7 @@
   function updateCoveragePayHint(){
     const h=document.getElementById('covPayHint'); if(!h)return;
     const pay=document.getElementById('c_pay')?.value, gid=document.getElementById('c_guard')?.value, emp=employees.find(x=>String(x.id)===String(gid)), d=document.getElementById('c_date')?.value||'';
+    if(pay==='transfer'){ h.textContent='حوالة بنكية: لا تنزل في رواتب الحارس المغطّي، وتُسجَّل في الحضور والانصراف («ط») فقط، ويُخصم يوم الغائب من راتبه.'; return; }
     if(pay==='cash'){ h.textContent='كاش: لا تنزل في رواتب الحارس المغطّي، وتُسجَّل في الحضور والانصراف («ط») فقط، ويُخصم يوم الغائب من راتبه.'; return; }
     if(gid && (!emp || !employeeEligibleForHR(emp))){ h.textContent='⚠ الحارس المغطّي غير مضاف على مسير الرواتب (غير موظف أو بلا عقد/مباشرة) — اختر «كاش».'; return; }
     h.textContent='في الرواتب: تُضاف للحارس المغطّي مع رواتب '+(d?monthLabel(d.slice(0,7)):'آخر الشهر')+'، ويُخصم يوم الغائب من راتبه.';
@@ -6165,14 +6166,15 @@
     renderCoverageShiftOptions(document.getElementById('c_shift')?.value||'');
     renderCoverageLocationOptions(document.getElementById('c_location')?.value||'');
     const fs=document.getElementById('covFilterStatus').value;
-    let list=[...coverage].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    let list=[...coverage].filter(c=>!covIsSupport(c)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     if(fs)list=list.filter(c=>covStatusCode(c.status)===fs);
     const body=document.getElementById('covTableBody');
-    body.innerHTML=list.map(c=>`<tr><td>${escapeHtml(c.guardName||'')}</td><td>${escapeHtml(c.shift||'')}</td><td>${escapeHtml(c.location||'')}</td><td class="mono">${escapeHtml(c.date||'')}</td><td>${escapeHtml(c.absentName||c.absent||'')}</td><td>${escapeHtml(covStatusText(c.status))}</td>${(()=>{const pi=covPenaltyInfo(c);return `<td>${escapeHtml(pi.text)}${pi.sub?`<small class="cov-sub">${escapeHtml(pi.sub)}</small>`:''}</td>`;})()}<td class="mono">${fmt(c.amount)}</td><td><span class="pill ${c.paystatus==='payroll'?'pill-gray':'pill-amber'}">${covPayLabel(c)}</span></td><td>${escapeHtml(c.holder||'')}</td><td>${escapeHtml(c.bank||'')}</td><td class="mono">${escapeHtml(c.accountno||'')}</td><td class="no-print"><div class="cov-actions"><button class="btn btn-sm" data-cov-minute="${c.id}" title="محضر تغطية جاهز للطباعة">محضر</button> <button class="btn btn-sm" data-cov-edit="${c.id}">تعديل</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${c.id}" title="حذف">✕</button></div></td></tr>`).join('')||'<tr><td colspan="13" class="empty-note">لا توجد تغطيات مسجلة.</td></tr>';
+    body.innerHTML=list.map(c=>`<tr><td>${escapeHtml(c.guardName||'')}</td><td>${escapeHtml(c.shift||'')}</td><td>${escapeHtml(c.location||'')}</td><td class="mono">${escapeHtml(c.date||'')}</td><td>${escapeHtml(covAbsentText(c))}</td><td>${escapeHtml(covStatusText(c.status))}</td>${(()=>{const pi=covPenaltyInfo(c);return `<td>${escapeHtml(pi.text)}${pi.sub?`<small class="cov-sub">${escapeHtml(pi.sub)}</small>`:''}</td>`;})()}<td class="mono">${fmt(c.amount)}</td><td><span class="pill ${c.paystatus==='payroll'?'pill-gray':'pill-amber'}">${covPayLabel(c)}</span></td><td>${escapeHtml(c.holder||'')}</td><td>${escapeHtml(c.bank||'')}</td><td class="mono">${escapeHtml(c.accountno||'')}</td><td class="no-print"><div class="cov-actions"><button class="btn btn-sm" data-cov-minute="${c.id}" title="محضر تغطية جاهز للطباعة">محضر</button> <button class="btn btn-sm" data-cov-edit="${c.id}">تعديل</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${c.id}" title="حذف">✕</button></div></td></tr>`).join('')||'<tr><td colspan="13" class="empty-note">لا توجد تغطيات مسجلة.</td></tr>';
     document.getElementById('covTotal').textContent=fmt(list.reduce((sum,c)=>sum+(Number(c.amount)||0),0));
     body.querySelectorAll('[data-del]').forEach(btn=>btn.onclick=()=>{if(confirm('هل تريد حذف سجل التغطية هذا؟')){const old=coverage.find(c=>c.id===btn.dataset.del); if(old) covClearAttendance(old); coverage=coverage.filter(c=>c.id!==btn.dataset.del);saveCoverage();renderCoverage();}});
     body.querySelectorAll('[data-cov-edit]').forEach(btn=>btn.onclick=()=>loadCoverageForEdit(btn.dataset.covEdit));
     body.querySelectorAll('[data-cov-minute]').forEach(btn=>btn.onclick=()=>covOpenMinutes([coverage.find(x=>x.id===btn.dataset.covMinute)].filter(Boolean),'single'));
+    renderSupport();
   }
   function loadCoverageForEdit(id){
     const c=coverage.find(x=>x.id===id); if(!c)return;
@@ -6302,22 +6304,22 @@
   }
   // محضر مجمّع: جدول بكل التغطيات المعروضة، ثم التوقيعات في آخر صفحة
   function covMinuteTablePages(list){
-    const fin=pdrCanFinance(), per=10, pages=Math.max(1,Math.ceil(list.length/per));
+    const fin=pdrCanFinance(), per=10, pages=Math.max(1,Math.ceil(list.length/per)), allSup=list.length>0&&list.every(covIsSupport);
     const out=[];
     for(let p=0;p<pages;p++){
       const chunk=list.slice(p*per,(p+1)*per), last=p===pages-1;
       const rows=chunk.map((c,i)=>{
         const d=String(c.date||'').slice(0,10);
-        return `<tr><td>${p*per+i+1}</td><td class="mono">${escapeHtml(d?fmtDMY(d):'')}</td><td>${escapeHtml(c.guardName||'')}</td><td>${escapeHtml(c.absentName||c.absent||'')}</td><td>${escapeHtml(covStatusName(c.status))}${c.penaltyType&&COV_DED_CODES.includes(covStatusCode(c.status))?`<br><small>${escapeHtml(c.penaltyType)}</small>`:''}</td><td>${escapeHtml(c.location||'')}</td><td>${escapeHtml(c.shift||'')}</td>${fin?`<td class="mono">${c.amount?docNum(c.amount):''}${c.paystatus?`<br><small>${covPayLabel(c)}</small>`:''}</td>`:''}<td>${escapeHtml(c.notes||'')}</td></tr>`;
+        return `<tr><td>${p*per+i+1}</td><td class="mono">${escapeHtml(d?fmtDMY(d):'')}</td><td>${escapeHtml(c.guardName||'')}</td><td>${escapeHtml(covAbsentText(c))}</td><td>${escapeHtml(covStatusName(c.status))}${c.penaltyType&&COV_DED_CODES.includes(covStatusCode(c.status))?`<br><small>${escapeHtml(c.penaltyType)}</small>`:''}</td><td>${escapeHtml(c.location||'')}</td><td>${escapeHtml(c.shift||'')}</td>${fin?`<td class="mono">${c.amount?docNum(c.amount):''}${c.paystatus?`<br><small>${covPayLabel(c)}</small>`:''}</td>`:''}<td>${escapeHtml(c.notes||'')}</td></tr>`;
       }).join('');
       const total=fin?`<tr><th colspan="7">إجمالي المستحقات</th><td class="mono"><b>${docNum(list.reduce((t,c)=>t+(Number(c.amount)||0),0))}</b></td><td></td></tr>`:'';
       const dates=list.map(c=>String(c.date||'').slice(0,10)).filter(Boolean).sort();
       const period=dates.length?(dates[0]===dates[dates.length-1]?`بتاريخ ${fmtDMY(dates[0])}`:`عن الفترة من ${fmtDMY(dates[0])} إلى ${fmtDMY(dates[dates.length-1])}`):'';
-      const body=`<p>تمت التغطيات الموضحة أدناه ${escapeHtml(period)} (عددها ${list.length}) لسد غياب الحراس، وفق التفاصيل التالية:</p>
+      const body=`<p>${allSup?`تم تكليف حراس الدعم المؤقتين الموضحة بياناتهم أدناه ${escapeHtml(period)} (عدد أيام الدعم ${list.length})، وفق التفاصيل التالية:`:`تمت التغطيات الموضحة أدناه ${escapeHtml(period)} (عددها ${list.length}) لسد غياب الحراس، وفق التفاصيل التالية:`}</p>
         <table class="doc-mini-table doc-grid-table cov-list"><thead><tr><th style="width:5%">م</th><th style="width:${fin?12:13}%">التاريخ</th><th style="width:${fin?16:18}%">اسم المغطّي</th><th style="width:${fin?16:18}%">اسم الحارس الغائب</th><th style="width:${fin?10:11}%">حالة الغياب</th><th style="width:${fin?12:13}%">اسم المشروع</th><th style="width:${fin?7:8}%">الوردية</th>${fin?'<th style="width:9%">المستحق</th>':''}<th>ملاحظات</th></tr></thead><tbody>${rows}${last?total:''}</tbody></table>
         ${last?`<p>يقر الموقعون أدناه بصحة التغطيات المذكورة أعلاه.</p>${covSignBlock('')}`:''}
         <div class="cov-pageno">صفحة ${p+1} من ${pages}</div>`;
-      out.push(covPageShell('محضر تغطيات',body));
+      out.push(covPageShell(allSup?'محضر حراس الدعم المؤقتين':'محضر تغطيات',body));
     }
     return out.join('');
   }
@@ -6484,9 +6486,360 @@
     if(!list||!list.length){ showToast('لا توجد تغطيات لإعداد المحضر'); return; }
     covMinDirty=false; list.forEach(covMinuteNo); if(covMinDirty){ covMinDirty=false; saveCoverage(); }   // ترقيم المحاضر وحفظ الأرقام
     covMinFile = mode==='table' ? 'محضر_تغطيات_'+todayISO() : (list.length===1 ? 'محضر_تغطية_'+covMinuteNo(list[0]) : 'محاضر_تغطية_'+todayISO());
-    const html=mode==='table'?covMinuteTablePages(list):list.map(covMinutePage).join('');
-    covMinOpen(html,(html.match(/fj-doc-page/g)||[]).length);
+    const seenSup=new Set();
+    const html=mode==='table'?covMinuteTablePages(list):list.map(c=>{
+      if(!covIsSupport(c)) return covMinutePage(c);
+      if(seenSup.has(c.supportId)) return ''; seenSup.add(c.supportId);
+      const d=supData(supRecs(c.supportId)); return d?supPage(d):'';
+    }).join('');
+    if(mode!=='table'&&list.length===1&&covIsSupport(list[0])) covMinFile='محضر_حارس_دعم_'+(list[0].minuteNo||todayISO());
+    const pagesN=(html.match(/fj-doc-page/g)||[]).length;
+    covMinOpen(html,pagesN);
+    if(mode!=='table'&&pagesN===1&&list.length&&list.every(covIsSupport)) supMakeEditable();
   }
+  /* ===== حراس الدعم المؤقتون (إضافي بدون حارس غائب، بدون عقد ولا مباشرة) =====
+     كل يوم دعم = سجل في مصفوفة coverage بـ kind:'support' (وسِجلات الفترة الواحدة تجمعها supportId)، فيترحّل تلقائياً إلى:
+       • الحضور والانصراف: «ط» للحارس في كل يوم دعم (ويُحتسب يوم دوام)
+       • الرواتب: عند السداد «مع الرواتب» يُضاف مستحق كل يوم لراتب شهره (الموظف المباشر فقط)
+       • حسابات المشروع: يدخل في أيام دوام المشروع (covDays) والتقارير وملف الموظف
+     طرق السداد: كاش / حوالة بنكية / مع الرواتب. المحضر يوقّعه الحارس والإدارة (طباعة · Word · PDF). */
+  const SUP_PAY_LABELS={cash:'كاش (نقداً)',transfer:'حوالة بنكية',payroll:'مع الرواتب'};
+  function covIsSupport(c){ return !!c && c.kind==='support'; }
+  function covAbsentText(c){ return covIsSupport(c)?'دعم إضافي (بدون غائب)':String((c&&(c.absentName||c.absent))||''); }
+  function supRegionOf(proj){ const pr=projects.find(x=>String(x.name||'')===String(proj||'')); return (pr&&pr.region)||''; }
+  function supNextNo(proj,date){
+    const prefix='SUP_'+regionCode(supRegionOf(proj))+'_'+(String(date||'').slice(0,7)||todayISO().slice(0,7))+'_';
+    let max=Number(settings&&settings.supSeq&&settings.supSeq[prefix])||0;
+    (coverage||[]).forEach(c=>{ const t=String(c.minuteNo||''); if(t.startsWith(prefix)){ const m=t.slice(prefix.length).match(/^(\d{5})$/); if(m) max=Math.max(max,Number(m[1])); } });
+    return {prefix,n:max+1,no:prefix+String(max+1).padStart(5,'0')};
+  }
+  function supReserveNo(info){
+    if(!settings||typeof settings!=='object') settings={};
+    if(!settings.supSeq||typeof settings.supSeq!=='object') settings.supSeq={};
+    settings.supSeq[info.prefix]=Math.max(Number(settings.supSeq[info.prefix])||0,info.n);
+  }
+  function supDatesBetween(from,to){
+    const out=[]; if(!from||!to) return out;
+    const a=new Date(from+'T00:00:00'), b=new Date(to+'T00:00:00');
+    if(isNaN(a)||isNaN(b)||b<a) return out;
+    for(let i=0;a<=b&&i<93;i++){ out.push(`${a.getFullYear()}-${pad2(a.getMonth()+1)}-${pad2(a.getDate())}`); a.setDate(a.getDate()+1); }
+    return out;
+  }
+  function supRecs(id){ return (coverage||[]).filter(c=>covIsSupport(c)&&c.supportId===id).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))); }
+  function supData(recs){
+    const f=recs&&recs[0]; if(!f) return null;
+    const e=employees.find(x=>String(x.id)===String(f.guardId));
+    const total=r2(recs.reduce((t,c)=>t+(Number(c.amount)||0),0));
+    const dates=recs.map(c=>String(c.date||'').slice(0,10));
+    return {supportId:f.supportId,name:f.guardName||'',idnum:f.supIdnum||(e&&e.idnum)||'',nat:f.supNat||(e&&e.nationality)||'',phone:f.supPhone||(e&&e.phone)||'',
+      empcode:(e&&e.empcode)||'',fromProject:f.supFromProject||'',project:f.location||'',shift:f.shift||'',from:dates[0],to:dates[dates.length-1],days:recs.length,
+      date:f.supDate||dates[0],reason:f.supReason||'',pay:f.paystatus||'cash',rate:recs.length?r2(total/recs.length):0,total,
+      months:[...new Set(dates.map(x=>x.slice(0,7)))],iban:f.iban||'',holder:f.delegated?(f.delegateHolder||''):(f.holder||''),bank:f.bank||'',account:f.accountno||'',notes:f.notes||'',no:f.minuteNo||''};
+  }
+  /* حفظ تسجيل دعم: سجل لكل يوم + ترحيل للحضور. editId = تعديل تسجيل سابق. يرجع {err} أو {supportId,no} */
+  function supSave(f,editId){
+    const dates=supDatesBetween(f.from,f.to);
+    if(!dates.length) return {err:'تحقق من تاريخ بداية ونهاية الدعم'};
+    const total=Number(f.total)||0;
+    if(!total) return {err:'أدخل المستحق (أجر اليوم أو الإجمالي)'};
+    const name=String(f.name||'').trim();
+    const emp=employees.find(e=>String(e.fullname||'').trim()===name)||null;
+    let guardId, guardType, guardName=name;
+    if(emp){ guardId=emp.id; guardType='employee'; guardName=emp.fullname; }
+    else{
+      if(name.split(/\s+/).filter(Boolean).length<4) return {err:'الحارس غير المسجّل في الموظفين يجب كتابة اسمه رباعياً'};
+      const prev=(coverage||[]).find(c=>c.guardType==='manual'&&String(c.guardName||'').trim()===name&&c.guardId);
+      guardId=prev?prev.guardId:('manual:'+Date.now()); guardType='manual';
+    }
+    const others=(coverage||[]).filter(c=>!(editId&&covIsSupport(c)&&c.supportId===editId));
+    const dup=dates.find(d=>others.some(c=>String(c.date||'').slice(0,10)===d&&(guardType==='employee'?String(c.guardId||'')===String(guardId):String(c.guardName||'').trim()===guardName)));
+    if(dup) return {err:'الحارس مسجّل بالفعل في تغطية أو دعم بتاريخ '+fmtDMY(dup)};
+    if(f.pay==='payroll'){
+      if(!emp||!employeeEligibleForHR(emp)) return {err:'«مع الرواتب» يحتاج حارساً موظفاً لديه عقد ومباشرة — اختر كاش أو حوالة'};
+      const lk=dates.find(d=>payPaidLock(d.slice(0,7),emp.id));
+      if(lk) return {err:'تم صرف راتب هذا الحارس عن شهر '+monthLabel(lk.slice(0,7))+' — اختر كاش/حوالة أو ألغِ الصرف أولاً'};
+    }
+    const info=supNextNo(f.project,f.date);
+    let minuteNo=f.no||info.no, reserve=!editId&&minuteNo===info.no, supportId=editId||('s'+Date.now());
+    if(editId){
+      const old=supRecs(editId);
+      if(old[0]&&old[0].minuteNo) minuteNo=old[0].minuteNo;
+      old.forEach(covClearAttendance);
+      coverage=coverage.filter(c=>!(covIsSupport(c)&&c.supportId===editId));
+    }
+    const base=Math.floor(total/dates.length*100)/100, holder=(f.pay==='transfer'&&f.holder)?f.holder:guardName;
+    dates.forEach((d,i)=>{
+      const amt=i===dates.length-1?r2(total-base*(dates.length-1)):base;
+      const rec={id:'c'+Date.now()+'_'+i+Math.random().toString(36).slice(2,5),kind:'support',supportId,
+        guardId,guardName,guardType,shift:f.shift||'',location:f.project,date:d,absentId:'',absentName:'',status:'دعم',penaltyType:'',
+        paystatus:f.pay,amount:amt,amountManual:true,projectGuardSalary:projectGuardSalary(f.project),holder,delegated:false,delegateHolder:'',
+        iban:f.pay==='transfer'?String(f.iban||'').toUpperCase():'',bank:f.pay==='transfer'?(f.bank||''):'',accountno:f.pay==='transfer'?(f.account||''):'',
+        notes:f.notes||'',minuteNo,supFrom:f.from,supTo:f.to,supDate:f.date,supReason:f.reason||'',supIdnum:f.idnum||'',supNat:f.nat||'',supPhone:f.phone||'',supFromProject:f.fromProject||''};
+      coverage.push(rec); covApplyAttendance(rec);
+    });
+    if(reserve) supReserveNo(info);
+    saveCoverage();
+    return {supportId,no:minuteNo,days:dates.length};
+  }
+  function supDelete(id){
+    const recs=supRecs(id); if(!recs.length) return;
+    if(!confirm(`حذف تسجيل الدعم للحارس «${recs[0].guardName}» (${recs.length} يوم)؟ سيُزال من الحضور والرواتب أيضاً.`)) return;
+    recs.forEach(covClearAttendance);
+    coverage=coverage.filter(c=>!(covIsSupport(c)&&c.supportId===id));
+    saveCoverage(); renderCoverage(); showToast('تم حذف تسجيل الدعم');
+  }
+  function supCloseForm(){ document.getElementById('supFormModal')?.remove(); document.removeEventListener('keydown',supFormKey); }
+  function supFormKey(ev){ if(ev.key==='Escape') supCloseForm(); }
+  function supOpenForm(editId,preset){
+    supCloseForm();
+    const edit=editId?supData(supRecs(editId)):null;
+    if(editId&&!edit){ showToast('تعذر العثور على التسجيل'); return; }
+    const P=edit||preset||{};
+    const projNames=[...new Set(projects.map(p=>String(p?.name||'').trim()).filter(Boolean))];
+    const emps=employees.filter(e=>e&&e.fullname), shifts=coverageShifts(), today=todayISO();
+    const m=document.createElement('div'); m.id='supFormModal'; m.className='sup-overlay';
+    m.innerHTML=`<div class="sup-box" role="dialog" aria-modal="true">
+      <div class="sup-head"><h3>${edit?'تعديل تسجيل حارس دعم':'تسجيل حارس دعم مؤقت'}</h3><button type="button" class="btn btn-sm" id="sup_x" title="إغلاق">✕</button></div>
+      <p class="sup-hint">حارس إضافي لمدة مؤقتة (بدون عقد أو مباشرة). يُسجَّل لكل يوم دعم ويُرحَّل تلقائياً إلى الحضور والانصراف والرواتب وحسابات المشروع، ويُصدر له محضر رسمي يوقّعه الحارس والإدارة.</p>
+      <div class="field-grid">
+        <div class="field"><label>اسم الحارس (رباعي)</label><input type="text" id="sup_name" list="sup_names" autocomplete="off"><datalist id="sup_names">${emps.map(e=>`<option value="${escapeAttr(e.fullname)}"></option>`).join('')}</datalist></div>
+        <div class="field"><label>رقم الهوية / الإقامة</label><input type="text" id="sup_idnum" class="mono" inputmode="numeric"></div>
+        <div class="field"><label>الجنسية</label><input type="text" id="sup_nat"></div>
+        <div class="field"><label>رقم الجوال</label><input type="tel" id="sup_phone" class="mono" inputmode="tel"></div>
+        <div class="field"><label>مشروع الدعم (موقع العمل)</label><select id="sup_project"><option value="">اختر المشروع</option>${projNames.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('')}</select></div>
+        <div class="field"><label>مشروع الحارس الأصلي (اختياري)</label><input type="text" id="sup_fromproj" list="sup_projlist" autocomplete="off"><datalist id="sup_projlist">${projNames.map(x=>`<option value="${escapeAttr(x)}"></option>`).join('')}</datalist></div>
+        <div class="field"><label>الوردية</label><select id="sup_shift"><option value="">—</option>${shifts.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('')}</select></div>
+        <div class="field"><label>بداية الدعم</label><input type="date" id="sup_from" value="${today}"></div>
+        <div class="field"><label>نهاية الدعم</label><input type="date" id="sup_to" value="${today}"></div>
+        <div class="field"><label>عدد الأيام</label><input type="number" id="sup_days" readonly></div>
+        <div class="field"><label>تاريخ المحضر</label><input type="date" id="sup_date" value="${today}"></div>
+        <div class="field full"><label>سبب الدعم</label><input type="text" id="sup_reason" value="بناءً على طلب العميل لتعزيز الحراسة بشكل مؤقت"></div>
+        <div class="field"><label>طريقة صرف المستحق</label><select id="sup_pay"><option value="cash">كاش</option><option value="transfer">حوالة بنكية</option><option value="payroll">مع الرواتب</option></select></div>
+        <div class="field"><label>أجر اليوم (ريال)</label><input type="number" id="sup_rate" min="0" step="0.01"></div>
+        <div class="field"><label>إجمالي المستحق (ريال)</label><input type="number" id="sup_total" min="0" step="0.01"></div>
+        <div class="field full"><small class="field-note" id="sup_payhint"></small></div>
+        <div class="field" data-sup-pay="transfer"><label>رقم الآيبان البنكي</label><input type="text" id="sup_iban" class="mono" maxlength="24" placeholder="SAxxxxxxxxxxxxxxxxxxxxxx"></div>
+        <div class="field" data-sup-pay="transfer"><label>اسم صاحب الحساب</label><input type="text" id="sup_holder"></div>
+        <div class="field" data-sup-pay="transfer"><label>البنك</label><input type="text" id="sup_bank" readonly></div>
+        <div class="field" data-sup-pay="transfer"><label>رقم الحساب</label><input type="text" id="sup_account" class="mono" readonly></div>
+        <div class="field full"><label>ملاحظات</label><input type="text" id="sup_notes"></div>
+        <div class="field"><label>رقم المحضر</label><input type="text" id="sup_no" class="mono"></div>
+      </div>
+      <div class="sup-actions"><button type="button" class="btn btn-primary" id="sup_save">${edit?'حفظ التعديل':'حفظ التسجيل'}</button><button type="button" class="btn" id="sup_savemin">حفظ + عرض المحضر</button>${edit?'':'<button type="button" class="btn" id="sup_saveadd">حفظ وإضافة حارس آخر</button>'}<button type="button" class="btn" id="sup_cancel">إلغاء</button></div>
+    </div>`;
+    document.body.appendChild(m);
+    const g=id=>m.querySelector('#'+id);
+    const set=(id,v)=>{ if(v!=null&&v!=='') g(id).value=v; };
+    let noInfo=null;
+    function recalc(){
+      const n=supDatesBetween(g('sup_from').value,g('sup_to').value).length;
+      g('sup_days').value=n||'';
+      const rate=Number(g('sup_rate').value)||0;
+      if(g('sup_total').dataset.manual!=='1') g('sup_total').value=(rate&&n)?(rate*n).toFixed(2):'';
+    }
+    function refreshNo(){
+      noInfo=supNextNo(g('sup_project').value,g('sup_date').value);
+      if(g('sup_no').dataset.manual!=='1') g('sup_no').value=noInfo.no;
+    }
+    function payHint(){
+      const p=g('sup_pay').value, nm=g('sup_name').value.trim(), e=emps.find(x=>String(x.fullname||'').trim()===nm), h=g('sup_payhint');
+      m.querySelectorAll('[data-sup-pay]').forEach(el=>{ el.style.display=el.dataset.supPay===p?'':'none'; });
+      if(p==='payroll') h.textContent=(!e||!employeeEligibleForHR(e))?'⚠ «مع الرواتب» يحتاج حارساً موظفاً لديه عقد ومباشرة (غير مضاف على مسير الرواتب حالياً) — اختر كاش أو حوالة.':'يُضاف مستحق كل يوم دعم إلى راتب الشهر الذي يقع فيه اليوم.';
+      else if(p==='transfer') h.textContent='حوالة بنكية: لا تنزل في الرواتب، ويُسجَّل يوم الدعم في الحضور والانصراف («ط»).';
+      else h.textContent='كاش: لا تنزل في الرواتب، ويُسجَّل يوم الدعم في الحضور والانصراف («ط») ويوقّع الحارس إقرار استلام في المحضر.';
+    }
+    function refreshBank(){
+      const el=g('sup_iban'); let v=String(el.value||'').toUpperCase().replace(/\s+/g,'');
+      if(v && !v.startsWith('SA')) v='SA'+v.replace(/[^0-9]/g,'');
+      v=v.slice(0,24); el.value=v;
+      g('sup_bank').value=v.length>=6?(SA_BANKS[v.slice(4,6)]||''):'';
+      g('sup_account').value=v.length===24?v.slice(-18):'';
+    }
+    g('sup_rate').addEventListener('input',()=>{ g('sup_total').dataset.manual=''; recalc(); });
+    g('sup_total').addEventListener('input',()=>{ g('sup_total').dataset.manual='1'; });
+    g('sup_no').addEventListener('input',()=>{ g('sup_no').dataset.manual='1'; });
+    g('sup_from').addEventListener('change',()=>{ if(g('sup_to').value<g('sup_from').value) g('sup_to').value=g('sup_from').value; g('sup_total').dataset.manual=''; recalc(); });
+    g('sup_to').addEventListener('change',()=>{ g('sup_total').dataset.manual=''; recalc(); });
+    g('sup_date').addEventListener('change',refreshNo);
+    g('sup_pay').addEventListener('change',payHint);
+    g('sup_iban').addEventListener('input',refreshBank);
+    g('sup_project').addEventListener('change',()=>{
+      const s=projectGuardSalary(g('sup_project').value);
+      if(g('sup_rate').dataset.manual!=='1' && !edit) g('sup_rate').value=s?(s/30).toFixed(2):'';
+      g('sup_total').dataset.manual=''; recalc(); refreshNo();
+    });
+    g('sup_rate').addEventListener('input',()=>{ g('sup_rate').dataset.manual='1'; });
+    g('sup_name').addEventListener('input',()=>{
+      const nm=g('sup_name').value.trim(), e=emps.find(x=>String(x.fullname||'').trim()===nm);
+      payHint(); if(!e) return;
+      if(e.idnum) g('sup_idnum').value=e.idnum;
+      if(e.nationality) g('sup_nat').value=e.nationality;
+      if(e.phone) g('sup_phone').value=e.phone;
+      if(e.project && !g('sup_fromproj').value) g('sup_fromproj').value=e.project;
+      if(e.iban && !g('sup_iban').value){ g('sup_iban').value=e.iban; refreshBank(); if(!g('sup_holder').value) g('sup_holder').value=e.fullname; }
+    });
+    // تعبئة أولية (تعديل أو إضافة حارس آخر بنفس البيانات)
+    set('sup_name',P.name); set('sup_idnum',P.idnum); set('sup_nat',P.nat); set('sup_phone',P.phone);
+    if(P.project) g('sup_project').value=P.project; set('sup_fromproj',P.fromProject); if(P.shift) g('sup_shift').value=P.shift;
+    set('sup_from',P.from); set('sup_to',P.to); set('sup_date',P.date); if(P.reason!=null&&P.reason!=='') g('sup_reason').value=P.reason;
+    if(P.pay) g('sup_pay').value=P.pay;
+    if(P.rate) { g('sup_rate').value=P.rate; g('sup_rate').dataset.manual='1'; }
+    if(edit){ g('sup_total').value=P.total; g('sup_total').dataset.manual='1'; g('sup_no').value=P.no; g('sup_no').dataset.manual='1'; }
+    set('sup_iban',P.iban); set('sup_holder',P.holder); set('sup_notes',P.notes);
+    refreshBank(); if(!edit) recalc(); else { g('sup_days').value=supDatesBetween(g('sup_from').value,g('sup_to').value).length||''; }
+    refreshNo(); payHint();
+    const close=supCloseForm;
+    g('sup_x').onclick=close; g('sup_cancel').onclick=close;
+    m.addEventListener('mousedown',ev=>{ if(ev.target===m) close(); });
+    document.addEventListener('keydown',supFormKey);
+    function collect(){
+      const v=id=>String(g(id).value||'').trim();
+      return {name:v('sup_name'),idnum:v('sup_idnum'),nat:v('sup_nat'),phone:v('sup_phone'),project:v('sup_project'),fromProject:v('sup_fromproj'),shift:v('sup_shift'),
+        from:v('sup_from'),to:v('sup_to'),date:v('sup_date')||today,reason:v('sup_reason'),pay:v('sup_pay')||'cash',rate:Number(g('sup_rate').value)||0,total:Number(g('sup_total').value)||0,
+        iban:v('sup_iban'),holder:v('sup_holder'),bank:v('sup_bank'),account:v('sup_account'),notes:v('sup_notes'),no:v('sup_no')};
+    }
+    function doSave(after){
+      const f=collect();
+      if(!f.name){ showToast('اكتب اسم الحارس'); g('sup_name').focus(); return; }
+      if(!f.project){ showToast('اختر مشروع الدعم'); g('sup_project').focus(); return; }
+      const r=supSave(f,editId||null);
+      if(r.err){ showToast(r.err); return; }
+      close(); renderCoverage();
+      showToast((edit?'تم تحديث تسجيل الدعم':'تم تسجيل الدعم')+` (${r.days} يوم) — ورُحِّل إلى الحضور والانصراف`+(f.pay==='payroll'?' والرواتب':''));
+      if(after==='minute') supShowMinute(r.supportId);
+      else if(after==='add') supOpenForm(null,{project:f.project,fromProject:'',shift:f.shift,from:f.from,to:f.to,date:f.date,reason:f.reason,pay:f.pay,rate:f.rate});
+    }
+    g('sup_save').onclick=()=>doSave('');
+    g('sup_savemin').onclick=()=>doSave('minute');
+    if(g('sup_saveadd')) g('sup_saveadd').onclick=()=>doSave('add');
+    g('sup_name').focus();
+  }
+  function supPage(d){
+    const v=t=>escapeHtml(String(t==null?'':t));
+    const region=supRegionOf(d.project), mgr=(settings&&settings.manager)||'';
+    const dt=iso=>iso?`${covWeekday(iso)} ${fmtDMY(iso)}`:'';
+    const days=Number(d.days)||supDatesBetween(d.from,d.to).length;
+    const payTxt=SUP_PAY_LABELS[d.pay]||SUP_PAY_LABELS.cash;
+    const amt=d.total?docNum(d.total):'';
+    const monthTxt=(d.months||[]).map(monthLabel).join('، ');
+    const td=(t,extra)=>`<td${extra||''}>${blank(t)}</td>`;
+    const t1=`<table class="doc-mini-table"><tbody>
+      <tr><th style="width:18%">اسم الحارس</th><td style="width:32%"><b>${blank(d.name)}</b></td><th style="width:18%">رقم الهوية / الإقامة</th>${td(d.idnum,' style="width:32%" dir="ltr"')}</tr>
+      <tr><th>الجنسية</th>${td(d.nat)}<th>رقم الجوال</th>${td(d.phone,' dir="ltr"')}</tr>
+      <tr><th>الصفة</th><td>حارس أمن دعم (تكليف مؤقت)</td><th>الرقم الوظيفي</th><td>${d.empcode?v(d.empcode):'لا يوجد'}</td></tr></tbody></table>`;
+    const t2=`<table class="doc-mini-table"><tbody>
+      <tr><th style="width:18%">رقم المحضر</th>${td(d.no,' style="width:32%" dir="ltr"')}<th style="width:18%">تاريخ المحضر</th>${td(dt(d.date),' style="width:32%"')}</tr>
+      <tr><th>مشروع الدعم / الموقع</th>${td(d.project)}<th>المنطقة</th>${td(region)}</tr>
+      <tr><th>بداية الدعم</th>${td(dt(d.from))}<th>نهاية الدعم</th>${td(dt(d.to))}</tr>
+      <tr><th>عدد أيام الدعم</th>${td(days?days+' '+(days<=10?'أيام':'يوماً'):'')}<th>الوردية</th>${td(d.shift)}</tr>
+      ${d.fromProject?`<tr><th>مشروع الحارس الأصلي</th><td colspan="3">${v(d.fromProject)}</td></tr>`:''}
+      <tr><th>سبب الدعم</th><td colspan="3">${blank(d.reason)}</td></tr></tbody></table>`;
+    let payRows=`<tr><th style="width:18%">أجر اليوم (ريال)</th>${td(d.rate?docNum(d.rate):'',' style="width:32%"')}<th style="width:18%">إجمالي المستحق (ريال)</th><td style="width:32%"><b>${blank(amt)}</b></td></tr>
+      <tr><th>طريقة الصرف</th><td><b>${v(payTxt)}</b></td>`;
+    if(d.pay==='transfer') payRows+=`<th>اسم صاحب الحساب</th>${td(d.holder||d.name)}</tr>
+      <tr><th>البنك</th>${td(d.bank)}<th>رقم الحساب</th>${td(d.account,' dir="ltr"')}</tr>
+      <tr><th>رقم الآيبان</th><td colspan="3" dir="ltr" style="text-align:center;font-weight:700;letter-spacing:1px">${d.iban?v(d.iban):'<span class="blank">SA......................</span>'}</td></tr>`;
+    else if(d.pay==='payroll') payRows+=`<th>يُصرف مع رواتب</th>${td(monthTxt)}</tr>`;
+    else payRows+=`<th>الاستلام</th><td>نقداً بتوقيع المستلم</td></tr>`;
+    if(d.notes) payRows+=`<tr><th>ملاحظات</th><td colspan="3">${v(d.notes)}</td></tr>`;
+    const t3=`<table class="doc-mini-table"><tbody>${payRows}</tbody></table>`;
+    const payClause = d.pay==='transfer'
+      ? 'يُحوَّل المستحق إلى الحساب البنكي الموضح أعلاه، ويُعد إشعار الحوالة إثباتاً للسداد، ويتحمل الحارس صحة بيانات الحساب التي قدّمها.'
+      : (d.pay==='payroll'
+        ? `يُضاف المستحق إلى مسير الرواتب ويُصرف مع رواتب ${v(monthTxt||'..........')} بالطريقة المعتمدة لدى الشركة.`
+        : 'يُسلَّم المستحق للحارس نقداً، ويُعد توقيعه على إقرار الاستلام أدناه إبراءً للذمة عن المبلغ المستلم.');
+    const terms=[
+      'التكليف مؤقت ومحدد بالمدة المذكورة أعلاه، وينتهي بانتهائها أو بانتهاء حاجة العميل إلى الدعم أيهما أقرب.',
+      'لا يُعد هذا المحضر عقد عمل دائماً ولا مباشرة عمل، ولا يترتب عليه أي التزام بالتجديد أو الاستمرار بعد انتهاء مدة الدعم.',
+      'يقتصر استحقاق الحارس على الأجر المحدد أعلاه عن الأيام التي عمل فيها فعلياً خلال فترة الدعم.',
+      'يلتزم الحارس بتعليمات المشرف المسؤول وأنظمة الموقع والشركة، والحضور في المواعيد المحددة، وارتداء الزي الرسمي، وعدم ترك موقع العمل إلا بإذن.',
+      payClause,
+      'يقر الحارس بصحة بياناته الواردة في هذا المحضر، وبأنه اطلع عليه ووافق على ما ورد فيه.'
+    ];
+    const arNum=n=>String(n).replace(/\d/g,x=>'٠١٢٣٤٥٦٧٨٩'[x]);
+    const termsHtml=terms.map((t,i)=>`<p class="sup-term">${arNum(i+1)}- ${t}</p>`).join('');
+    const receipt=d.pay==='cash'?`<h3 class="cov-h">إقرار استلام المستحقات</h3>
+      <p class="sup-term">أقر أنا الموقع أدناه باستلام مبلغ <b>${blank(amt)}</b> ريال نقداً مقابل فترة الدعم المذكورة، ولا أطالب الشركة بأي مبالغ أخرى عنها.<br>تاريخ الاستلام: ...................... &nbsp;&nbsp;&nbsp; التوقيع: ......................</p>`:'';
+    const box=(title,name,l3)=>`<div class="cov-sign"><b>${title}</b><span>الاسم: ${name?`<u>${v(name)}</u>`:'..............................'}</span><span>التوقيع: ..............................</span><span>${l3||'التاريخ'}: ..............................</span></div>`;
+    const body=`<p>إنه في يوم <b>${v(covWeekday(d.date))}</b> الموافق <b>${v(fmtDMY(d.date))}</b> تم تكليف الحارس الموضحة بياناته أدناه بالعمل <b>حارس دعم مؤقت (إضافي)</b> في مشروع / موقع <b>${v(d.project)}</b>${d.reason?'، '+v(d.reason):''}، وذلك للمدة المحددة أدناه، وفق البيانات والشروط التالية:</p>
+      <h3 class="cov-h">أولاً: بيانات الحارس</h3>${t1}
+      <h3 class="cov-h">ثانياً: بيانات التكليف</h3>${t2}
+      <h3 class="cov-h">ثالثاً: المستحقات وطريقة الصرف</h3>${t3}
+      <h3 class="cov-h">رابعاً: الشروط والإقرارات</h3>${termsHtml}
+      ${receipt}
+      <p class="sup-term">يقر الموقعون أدناه بصحة البيانات الواردة في هذا المحضر، وعليه جرى التوقيع.</p>
+      <div class="cov-sign-row sup-sign">${box('الحارس (المكلَّف)',d.name)}${box('الإدارة',mgr,'الختم')}</div>`;
+    return covPageShell('محضر تكليف حارس دعم مؤقت',body).replace('fj-doc-page cov-page','fj-doc-page cov-page sup-page');
+  }
+  // فتح محضر تسجيل دعم محفوظ (قابل للتعديل قبل الطباعة، Word حقيقي بورق الشركة)
+  function supShowMinute(supportId){
+    const d=supData(supRecs(supportId)); if(!d){ showToast('لا يوجد تسجيل دعم'); return; }
+    covMinFile='محضر_حارس_دعم_'+(d.no||todayISO());
+    covMinOpen(supPage(d),1,'محضر حارس دعم مؤقت — اضغط على أي نص لتعديله');
+    supMakeEditable();
+  }
+  function supMakeEditable(){
+    const m=document.getElementById('covMinutesModal'); if(!m) return;
+    m.querySelectorAll('.fj-doc-content').forEach(c=>{ c.contentEditable='true'; c.spellcheck=false; });
+    const w=m.querySelector('#covMinWord'); if(w) w.onclick=invRcvWord;
+  }
+  /* ===== قسم «حراس الدعم المؤقتين»: من المشروع الذي تم فيه الدعم، بأي تاريخ، وكم العدد ===== */
+  function supFilterRecs(){
+    const g=id=>document.getElementById(id)?.value||'';
+    const pr=g('supFProject'), from=g('supFFrom'), to=g('supFTo'), q=g('supFSearch').trim().toLowerCase();
+    return (coverage||[]).filter(c=>{
+      if(!covIsSupport(c)) return false;
+      const d=String(c.date||'').slice(0,10);
+      if(pr && String(c.location||'').trim()!==pr) return false;
+      if(from && d<from) return false;
+      if(to && d>to) return false;
+      if(q && ![c.guardName,c.location,c.supFromProject].some(x=>String(x||'').toLowerCase().includes(q))) return false;
+      return true;
+    });
+  }
+  function supGroupRows(recs){
+    const map=new Map();
+    recs.forEach(c=>{ const k=c.supportId||c.id; if(!map.has(k)) map.set(k,[]); map.get(k).push(c); });
+    return [...map.entries()].map(([id,list])=>{
+      list.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+      const f=list[0];
+      return {id,f,list,from:String(f.date||'').slice(0,10),to:String(list[list.length-1].date||'').slice(0,10),days:list.length,amount:r2(list.reduce((t,c)=>t+(Number(c.amount)||0),0))};
+    }).sort((a,b)=>b.from.localeCompare(a.from));
+  }
+  function renderSupport(){
+    const sec=document.getElementById('supSection'); if(!sec) return;
+    const ps=document.getElementById('supFProject');
+    if(ps){ const old=ps.value, names=[...new Set((coverage||[]).filter(covIsSupport).map(c=>String(c.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+      ps.innerHTML='<option value="">كل المشاريع</option>'+names.map(n=>`<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join(''); ps.value=names.includes(old)?old:''; }
+    const fin=pdrCanFinance(), recs=supFilterRecs();
+    // ملخص حسب (التاريخ + المشروع): عدد حراس الدعم
+    const byDay=new Map();
+    recs.forEach(c=>{ const d=String(c.date||'').slice(0,10), k=d+'|'+(c.location||''); const o=byDay.get(k)||{d,loc:c.location||'',names:[],amt:0}; o.names.push(c.guardName||''); o.amt+=Number(c.amount)||0; byDay.set(k,o); });
+    const sumRows=[...byDay.values()].sort((a,b)=>b.d.localeCompare(a.d)||a.loc.localeCompare(b.loc,'ar'));
+    const st=document.getElementById('supStats');
+    if(st){ const guards=new Set(recs.map(c=>String(c.guardId||c.guardName))).size, tot=recs.reduce((t,c)=>t+(Number(c.amount)||0),0);
+      st.innerHTML=`<span class="pill pill-gray">عدد الحراس: <b>${guards}</b></span><span class="pill pill-gray">أيام الدعم (حارس/يوم): <b>${recs.length}</b></span><span class="pill pill-gray">المشاريع: <b>${new Set(recs.map(c=>c.location)).size}</b></span>${fin?`<span class="pill pill-amber">إجمالي المستحقات: <b class="mono">${fmt(tot)}</b> ﷼</span>`:''}`; }
+    const sh=document.getElementById('supSumHead'), sb=document.getElementById('supSumBody');
+    if(sh) sh.innerHTML=`<tr><th>التاريخ</th><th>المشروع</th><th>عدد حراس الدعم</th><th>أسماء الحراس</th>${fin?'<th>المستحق</th>':''}</tr>`;
+    if(sb) sb.innerHTML=sumRows.map(o=>`<tr><td class="mono">${escapeHtml(fmtDMY(o.d))} <small>${escapeHtml(covWeekday(o.d))}</small></td><td>${escapeHtml(o.loc)}</td><td><b>${o.names.length}</b></td><td>${escapeHtml(o.names.join('، '))}</td>${fin?`<td class="mono">${fmt(o.amt)}</td>`:''}</tr>`).join('')||`<tr><td colspan="${fin?5:4}" class="empty-note">لا توجد تسجيلات دعم مطابقة.</td></tr>`;
+    const groups=supGroupRows(recs), dh=document.getElementById('supDetHead'), db=document.getElementById('supDetBody');
+    if(dh) dh.innerHTML=`<tr><th>الحارس</th><th>مشروع الدعم</th><th>مشروع الحارس الأصلي</th><th>الوردية</th><th>من</th><th>إلى</th><th>الأيام</th><th>السداد</th>${fin?'<th>المستحق</th>':''}<th>رقم المحضر</th><th class="no-print"></th></tr>`;
+    if(db) db.innerHTML=groups.map(r=>`<tr><td>${escapeHtml(r.f.guardName||'')}</td><td>${escapeHtml(r.f.location||'')}</td><td>${escapeHtml(r.f.supFromProject||'—')}</td><td>${escapeHtml(r.f.shift||'')}</td><td class="mono">${escapeHtml(fmtDMY(r.from))}</td><td class="mono">${escapeHtml(fmtDMY(r.to))}</td><td>${r.days}</td><td><span class="pill ${r.f.paystatus==='payroll'?'pill-gray':'pill-amber'}">${escapeHtml(covPayLabel(r.f))}</span></td>${fin?`<td class="mono">${fmt(r.amount)}</td>`:''}<td class="mono">${escapeHtml(r.f.minuteNo||'')}</td><td class="no-print"><div class="cov-actions"><button class="btn btn-sm" data-sup-minute="${escapeAttr(r.id)}">محضر</button> <button class="btn btn-sm" data-sup-edit="${escapeAttr(r.id)}">تعديل</button> <button class="btn icon-btn btn-ghost btn-danger" data-sup-del="${escapeAttr(r.id)}" title="حذف">✕</button></div></td></tr>`).join('')||`<tr><td colspan="${fin?11:10}" class="empty-note">لا توجد تسجيلات دعم.</td></tr>`;
+    sec.querySelectorAll('[data-sup-minute]').forEach(b=>b.onclick=()=>supShowMinute(b.dataset.supMinute));
+    sec.querySelectorAll('[data-sup-edit]').forEach(b=>b.onclick=()=>supOpenForm(b.dataset.supEdit));
+    sec.querySelectorAll('[data-sup-del]').forEach(b=>b.onclick=()=>supDelete(b.dataset.supDel));
+  }
+  ['supFProject','supFFrom','supFTo','supFSearch'].forEach(id=>{ const el=document.getElementById(id); if(el){ el.addEventListener('input',renderSupport); el.addEventListener('change',renderSupport); } });
+  document.getElementById('supMinuteBtn')?.addEventListener('click',()=>supOpenForm());
+  document.getElementById('supNewBtn')?.addEventListener('click',()=>supOpenForm());
+  document.getElementById('supExportBtn')?.addEventListener('click',()=>{
+    const fin=pdrCanFinance(), rows=supGroupRows(supFilterRecs()).map(r=>[r.f.guardName,r.f.location,r.f.supFromProject||'',r.f.shift||'',r.from,r.to,r.days,covPayLabel(r.f),fin?r.amount:'',r.f.minuteNo||'',r.f.notes||'']);
+    downloadCsv('support_guards.csv',['الحارس','مشروع الدعم','مشروع الحارس الأصلي','الوردية','من','إلى','الأيام','السداد','المستحق','رقم المحضر','ملاحظات'],rows);
+  });
+  document.getElementById('supAllMinuteBtn')?.addEventListener('click',()=>{
+    const list=supFilterRecs().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    covOpenMinutes(list,'table');
+  });
   /* ===== تقارير التغطيات ===== */
   function covReportList(){
     const g=id=>document.getElementById(id)?.value||'';
@@ -6496,7 +6849,7 @@
       if(from && d<from) return false;
       if(to && d>to) return false;
       if(pr && String(c.location||'').trim()!==pr) return false;
-      if(st && covStatusCode(c.status)!==st) return false;
+      if(st==='__support'){ if(!covIsSupport(c)) return false; } else if(st && covStatusCode(c.status)!==st) return false;
       if(q && ![c.guardName,c.absentName,c.absent,c.location].some(v=>String(v||'').toLowerCase().includes(q))) return false;
       return true;
     }).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
@@ -6506,12 +6859,12 @@
     const ps=document.getElementById('covRepProject'), ss=document.getElementById('covRepStatus');
     if(ps){ const old=ps.value, names=[...new Set((coverage||[]).map(c=>String(c.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
       ps.innerHTML='<option value="">كل المشاريع</option>'+names.map(n=>`<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join(''); ps.value=names.includes(old)?old:''; }
-    if(ss && !ss.dataset.ready){ ss.innerHTML='<option value="">كل الحالات</option>'+COV_STATUS_CODES.map(k=>`<option value="${escapeAttr(k)}">${escapeHtml(covStatusLabel(k))}</option>`).join(''); ss.dataset.ready='1'; }
+    if(ss && !ss.dataset.ready){ ss.innerHTML='<option value="">كل الحالات</option><option value="__support">دعم إضافي (حراس الدعم)</option>'+COV_STATUS_CODES.map(k=>`<option value="${escapeAttr(k)}">${escapeHtml(covStatusLabel(k))}</option>`).join(''); ss.dataset.ready='1'; }
     const fin=pdrCanFinance(), list=covReportList();
     document.getElementById('covRepCount').textContent=`${list.length} تغطية`;
     const th=document.getElementById('covRepAmountHead'); if(th) th.style.display=fin?'':'none';
     body.innerHTML=list.map((c,i)=>{ const d=String(c.date||'').slice(0,10);
-      return `<tr><td class="mono">${i+1}</td><td class="mono">${escapeHtml(d?fmtDMY(d):'')}</td><td>${escapeHtml(c.guardName||'')}</td><td>${escapeHtml(c.absentName||c.absent||'')}</td><td>${escapeHtml(covStatusText(c.status))}</td><td>${escapeHtml(c.location||'')}</td><td>${escapeHtml(c.shift||'')}</td>${fin?`<td class="mono">${fmt(c.amount)}</td>`:''}<td><button type="button" class="btn btn-sm" data-cov-minute="${escapeAttr(c.id)}">محضر</button></td></tr>`; }).join('')||`<tr><td colspan="${fin?9:8}" class="empty-note">لا توجد تغطيات مطابقة.</td></tr>`;
+      return `<tr><td class="mono">${i+1}</td><td class="mono">${escapeHtml(d?fmtDMY(d):'')}</td><td>${escapeHtml(c.guardName||'')}</td><td>${escapeHtml(covAbsentText(c))}</td><td>${escapeHtml(covStatusText(c.status))}</td><td>${escapeHtml(c.location||'')}</td><td>${escapeHtml(c.shift||'')}</td>${fin?`<td class="mono">${fmt(c.amount)}</td>`:''}<td><button type="button" class="btn btn-sm" data-cov-minute="${escapeAttr(c.id)}">محضر</button></td></tr>`; }).join('')||`<tr><td colspan="${fin?9:8}" class="empty-note">لا توجد تغطيات مطابقة.</td></tr>`;
     body.querySelectorAll('[data-cov-minute]').forEach(b=>b.onclick=()=>covOpenMinutes([coverage.find(x=>x.id===b.dataset.covMinute)].filter(Boolean),'single'));
   }
   ['covRepFrom','covRepTo','covRepProject','covRepStatus','covRepSearch'].forEach(id=>{ const el=document.getElementById(id); if(el){ el.addEventListener('input',renderCoverageReport); el.addEventListener('change',renderCoverageReport); } });
@@ -6519,7 +6872,7 @@
   document.getElementById('covRepSingleBtn')?.addEventListener('click',()=>covOpenMinutes(covReportList(),'single'));
   document.getElementById('covMinuteBtn')?.addEventListener('click',()=>{
     const fs=document.getElementById('covFilterStatus')?.value||'';
-    const list=[...coverage].filter(c=>!fs||covStatusCode(c.status)===fs).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    const list=[...coverage].filter(c=>!covIsSupport(c)&&(!fs||covStatusCode(c.status)===fs)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
     covOpenMinutes(list,'table');
   });
 
@@ -7677,7 +8030,7 @@
         ${docSign(['الموظف','المشرف المباشر','الموارد البشرية','المدير العام'])}`);
     }else if(T==='coverage'){
       const cov=(coverage||[]).filter(x=>e.id && (String(x.guardId||'')===String(e.id)||String(x.absentId||'')===String(e.id))).sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))).slice(0,6);
-      const pre=cov.map(x=>[x.date?fmtDMY(String(x.date).slice(0,10)):'',x.absentName||x.absent||'',x.guardName||'',x.location||x.project||'',x.notes||'']);
+      const pre=cov.map(x=>[x.date?fmtDMY(String(x.date).slice(0,10)):'',covAbsentText(x),x.guardName||'',x.location||x.project||'',x.notes||'']);
       html=docPage('محضر تغطية',`
         <p>الموقع / المشروع: ${blank(e.project||e.region)}</p>
         <p>تمت التغطيات الموضحة أدناه لسد غياب الحراس في الموقع المذكور وفق التفاصيل التالية:</p>
