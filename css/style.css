@@ -3093,3 +3093,4 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .sup-fl{display:inline-flex;align-items:center;gap:6px;font-size:13px}
 .cov-page.sup-page .fj-doc-content{padding-top:38mm}
 .cov-page.sup-page .doc-mini-table th,.cov-page.sup-page .doc-mini-table td{padding:2px 7px}
+.sup-namerow{display:flex;gap:6px;align-items:stretch}.sup-namerow select{flex:1;min-width:0}.sup-namerow .btn{white-space:nowrap}

@@ -831,10 +831,10 @@
 
 
   /* ===== Universal Excel / PDF / Word exports ===== */
-  const exportableViews=['dashboard','regions','projects','allprojects','employees','departments','add','projectpromotions','employeepromotions','attendance','actions','coverage','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports'];
+  const exportableViews=['dashboard','regions','projects','allprojects','employees','departments','add','projectpromotions','employeepromotions','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports'];
   function currentViewElement(){ return currentView ? document.getElementById('view-'+currentView) : null; }
   function exportFileBase(){
-    const titles={dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',inventory:'المخزون',reports:'التقارير'};
+    const titles={dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',inventory:'المخزون',reports:'التقارير'};
     return titles[currentView]||'تصدير';
   }
   function exportCurrentExcel(){
@@ -860,7 +860,7 @@
     st.textContent=`@media screen{${nowrapCss}}`;
     document.head.appendChild(st);
     let maxW=0; document.querySelectorAll(`#view-${currentView} table`).forEach(t=>{ maxW=Math.max(maxW,t.scrollWidth||0); });
-    const isLandscape=['projects','allprojects','allcontracts','coverage','attendance','reports','actions','employees','all-employees'].includes(currentView)||maxW>700;
+    const isLandscape=['projects','allprojects','allcontracts','coverage','support','attendance','reports','actions','employees','all-employees'].includes(currentView)||maxW>700;
     const target=Math.floor(((isLandscape?297-16:210-20))/25.4*96);
     const zoom=maxW>target?Math.max(.3,target/maxW):1;
     st.textContent=`@media print{ @page{size:A4 ${isLandscape?'landscape':'portrait'} !important;margin:${isLandscape?'8mm':'10mm'} !important;} body *{visibility:hidden!important} #view-${currentView},#view-${currentView} *{visibility:visible!important} #view-${currentView}{display:block!important;position:static!important;width:100%!important;max-width:none!important;zoom:${zoom.toFixed(4)}} .no-print,.export-toolbar,.sidebar,.topbar-actions{display:none!important} .table-wrap{overflow:visible!important} ${nowrapCss} #view-${currentView} table{width:auto!important;min-width:100%!important;table-layout:auto!important} }`;
@@ -929,17 +929,17 @@
     if(view==='projects') document.body.classList.add('print-landscape-projects');
     if(view==='allprojects') document.body.classList.add('print-landscape-allprojects');
     if(view==='allcontracts') document.body.classList.add('print-landscape-allcontracts');
-    if(view==='coverage') document.body.classList.add('print-landscape-coverage');
+    if(view==='coverage'||view==='support') document.body.classList.add('print-landscape-coverage');
     // @page cannot be scoped to a normal selector in all browsers, so inject the
     // orientation rule only while one of the requested wide tabs is active.
     const printOrientationId='dynamicPrintOrientation';
     document.getElementById(printOrientationId)?.remove();
     const st=document.createElement('style');
     st.id=printOrientationId;
-    const isLandscape=['projects','allprojects','allcontracts','coverage'].includes(view);
+    const isLandscape=['projects','allprojects','allcontracts','coverage','support'].includes(view);
     st.textContent=`@media print { @page { size: A4 ${isLandscape?'landscape':'portrait'} !important; margin: ${isLandscape?'8mm':'10mm'} !important; } }`;
     document.head.appendChild(st);
-    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory'].forEach(v=>{
+    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory'].forEach(v=>{
       document.getElementById('view-'+v).style.display = (v===view)?'':'none';
     });
     document.querySelectorAll('.navlink[data-view]').forEach(a=>{
@@ -965,6 +965,7 @@
     if(view==='attendance'){ renderAttendance(); }
     if(view==='actions'){ renderPenalties(); }
     if(view==='coverage') renderCoverage();
+    if(view==='support') renderSupport();
     if(view==='documents') renderDocuments();
     if(view==='contracts'){ renderContracts(); setTimeout(fitContractPages,60); }
     if(view==='allcontracts') renderAllContracts();
@@ -994,7 +995,7 @@
   window.switchView = switchView;
 
   /* ===== تابات التبويبات (تبويب منفصل لكل شاشة مع الحفاظ على بياناتها) ===== */
-  const PJ_TITLES={inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
+  const PJ_TITLES={inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
   const PJ_REPORTS={payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',pnl:'تقرير الأرباح والخسائر'};
   const PJ_SAVE={add:['form','empForm'],projects:['form','projectForm'],regions:['form','regionForm'],departments:['form','departmentForm'],actions:['form','penaltyForm'],coverage:['form','coverageForm'],contracts:['btn','saveContractBtn'],commencements:['btn','saveCommencementBtn'],projectaccounts:['btn','saveProjectAccountBtn'],sales:['btn','saveInvoiceBtn'],salesorder:['btn','saveOrderBtn']};
   const pjTabs={open:[],dirty:new Set()};
@@ -6549,7 +6550,7 @@
     else{
       if(name.split(/\s+/).filter(Boolean).length<4) return {err:'الحارس غير المسجّل في الموظفين يجب كتابة اسمه رباعياً'};
       const prev=(coverage||[]).find(c=>c.guardType==='manual'&&String(c.guardName||'').trim()===name&&c.guardId);
-      guardId=prev?prev.guardId:('manual:'+Date.now()); guardType='manual';
+      const sg=((settings&&settings.supGuards)||[]).find(x=>String(x.name||'').trim()===name); guardId=(sg&&sg.id)||(prev?prev.guardId:('manual:'+Date.now())); guardType='manual';
     }
     const others=(coverage||[]).filter(c=>!(editId&&covIsSupport(c)&&c.supportId===editId));
     const dup=dates.find(d=>others.some(c=>String(c.date||'').slice(0,10)===d&&(guardType==='employee'?String(c.guardId||'')===String(guardId):String(c.guardName||'').trim()===guardName)));
@@ -6589,20 +6590,61 @@
     saveCoverage(); renderCoverage(); showToast('تم حذف تسجيل الدعم');
   }
   function supCloseForm(){ document.getElementById('supFormModal')?.remove(); document.removeEventListener('keydown',supFormKey); }
-  function supFormKey(ev){ if(ev.key==='Escape') supCloseForm(); }
+  function supFormKey(ev){ if(ev.key!=='Escape') return; const gm=document.getElementById('supGuardModal'); if(gm){ gm.remove(); return; } supCloseForm(); }
+  /* حراس الدعم المضافون يدوياً (غير موظفين، بدون عقد أو مباشرة): يُحفظون في settings.supGuards ويظهرون في قائمة الاختيار */
+  function supSavedGuards(){
+    const out=[], seen=new Set(), push=x=>{ const n=String(x.name||'').trim(); if(!n||seen.has(n)) return; seen.add(n); out.push({id:x.id||'',name:n,idnum:x.idnum||'',nat:x.nat||'',phone:x.phone||''}); };
+    ((settings&&settings.supGuards)||[]).forEach(push);
+    (coverage||[]).filter(c=>c.guardType==='manual'&&c.guardName).forEach(c=>push({id:c.guardId,name:c.guardName,idnum:c.supIdnum,nat:c.supNat,phone:c.supPhone}));
+    return out;
+  }
+  function supAddGuardDialog(onDone){
+    document.getElementById('supGuardModal')?.remove();
+    const m=document.createElement('div'); m.id='supGuardModal'; m.className='sup-overlay'; m.style.zIndex=9995;
+    m.innerHTML=`<div class="sup-box" role="dialog" aria-modal="true" style="width:min(520px,100%)">
+      <div class="sup-head"><h3>إضافة حارس دعم جديد</h3><button type="button" class="btn btn-sm" id="sg_x" title="إغلاق">✕</button></div>
+      <p class="sup-hint">لحارس غير مسجّل في الموظفين — لا يحتاج عقداً ولا مباشرة. سيظهر في قائمة الاختيار في المرات القادمة.</p>
+      <div class="field-grid">
+        <div class="field full"><label>الاسم (رباعي)</label><input type="text" id="sg_name" autocomplete="off"></div>
+        <div class="field"><label>رقم الهوية / الإقامة</label><input type="text" id="sg_idnum" class="mono" inputmode="numeric"></div>
+        <div class="field"><label>الجنسية</label><input type="text" id="sg_nat"></div>
+        <div class="field"><label>رقم الجوال</label><input type="tel" id="sg_phone" class="mono" inputmode="tel"></div>
+      </div>
+      <div class="sup-actions"><button type="button" class="btn btn-primary" id="sg_save">حفظ وإضافة للقائمة</button><button type="button" class="btn" id="sg_cancel">إلغاء</button></div>
+    </div>`;
+    document.body.appendChild(m);
+    const g=id=>m.querySelector('#'+id), close=()=>m.remove();
+    g('sg_x').onclick=close; g('sg_cancel').onclick=close;
+    m.addEventListener('mousedown',ev=>{ if(ev.target===m) close(); });
+    g('sg_save').onclick=()=>{
+      const v=id=>String(g(id).value||'').trim().replace(/\s+/g,' ');
+      const name=v('sg_name');
+      if(name.split(' ').filter(Boolean).length<4){ showToast('اكتب اسم الحارس رباعياً'); g('sg_name').focus(); return; }
+      if(employees.some(e=>String(e.fullname||'').trim()===name)){ showToast('هذا الاسم موجود بالفعل ضمن الموظفين — اخترْه من القائمة'); return; }
+      if(supSavedGuards().some(x=>x.name===name)){ showToast('هذا الحارس مضاف بالفعل — اخترْه من القائمة'); return; }
+      const rec={id:'manual:'+Date.now(),name,idnum:normalizeDigits(g('sg_idnum').value),nat:v('sg_nat'),phone:v('sg_phone')};
+      if(!settings||typeof settings!=='object') settings={};
+      if(!Array.isArray(settings.supGuards)) settings.supGuards=[];
+      settings.supGuards.push(rec);
+      persistCloud('تمت إضافة الحارس');
+      close(); if(onDone) onDone(rec);
+    };
+    document.addEventListener('keydown',supFormKey);
+    g('sg_name').focus();
+  }
   function supOpenForm(editId,preset){
     supCloseForm();
     const edit=editId?supData(supRecs(editId)):null;
     if(editId&&!edit){ showToast('تعذر العثور على التسجيل'); return; }
     const P=edit||preset||{};
     const projNames=[...new Set(projects.map(p=>String(p?.name||'').trim()).filter(Boolean))];
-    const emps=employees.filter(e=>e&&e.fullname), shifts=coverageShifts(), today=todayISO();
+    const emps=employees.filter(e=>e&&e.fullname), shifts=coverageShifts(), today=todayISO(); let saved=supSavedGuards();
     const m=document.createElement('div'); m.id='supFormModal'; m.className='sup-overlay';
     m.innerHTML=`<div class="sup-box" role="dialog" aria-modal="true">
       <div class="sup-head"><h3>${edit?'تعديل تسجيل حارس دعم':'تسجيل حارس دعم مؤقت'}</h3><button type="button" class="btn btn-sm" id="sup_x" title="إغلاق">✕</button></div>
       <p class="sup-hint">حارس إضافي لمدة مؤقتة (بدون عقد أو مباشرة). يُسجَّل لكل يوم دعم ويُرحَّل تلقائياً إلى الحضور والانصراف والرواتب وحسابات المشروع، ويُصدر له محضر رسمي يوقّعه الحارس والإدارة.</p>
       <div class="field-grid">
-        <div class="field"><label>اسم الحارس (رباعي)</label><input type="text" id="sup_name" list="sup_names" autocomplete="off"><datalist id="sup_names">${emps.map(e=>`<option value="${escapeAttr(e.fullname)}"></option>`).join('')}</datalist></div>
+        <div class="field"><label>اسم الحارس</label><div class="sup-namerow"><select id="sup_name"></select><button type="button" class="btn btn-sm btn-primary" id="sup_addguard" title="إضافة حارس غير مسجّل (بدون عقد أو مباشرة)">+ إضافة حارس</button></div></div>
         <div class="field"><label>رقم الهوية / الإقامة</label><input type="text" id="sup_idnum" class="mono" inputmode="numeric"></div>
         <div class="field"><label>الجنسية</label><input type="text" id="sup_nat"></div>
         <div class="field"><label>رقم الجوال</label><input type="tel" id="sup_phone" class="mono" inputmode="tel"></div>
@@ -6631,6 +6673,16 @@
     const g=id=>m.querySelector('#'+id);
     const set=(id,v)=>{ if(v!=null&&v!=='') g(id).value=v; };
     let noInfo=null;
+    function fillNames(sel){
+      saved=supSavedGuards();
+      const el=g('sup_name'), cur=sel!=null?sel:el.value;
+      const names=new Set(emps.map(e=>String(e.fullname).trim()));
+      const extra=(cur&&!names.has(cur)&&!saved.some(x=>x.name===cur))?[{name:cur}]:[];
+      el.innerHTML='<option value="">اختر الحارس</option>'
+        +'<optgroup label="الموظفون">'+emps.map(e=>`<option value="${escapeAttr(e.fullname)}">${escapeHtml(e.fullname)}</option>`).join('')+'</optgroup>'
+        +((saved.length||extra.length)?'<optgroup label="حراس دعم مضافون (بدون عقد)">'+[...saved,...extra].map(x=>`<option value="${escapeAttr(x.name)}">${escapeHtml(x.name)}</option>`).join('')+'</optgroup>':'');
+      el.value=cur||'';
+    }
     function recalc(){
       const n=supDatesBetween(g('sup_from').value,g('sup_to').value).length;
       g('sup_days').value=n||'';
@@ -6669,9 +6721,9 @@
       g('sup_total').dataset.manual=''; recalc(); refreshNo();
     });
     g('sup_rate').addEventListener('input',()=>{ g('sup_rate').dataset.manual='1'; });
-    g('sup_name').addEventListener('input',()=>{
+    g('sup_name').addEventListener('change',()=>{
       const nm=g('sup_name').value.trim(), e=emps.find(x=>String(x.fullname||'').trim()===nm);
-      payHint(); if(!e) return;
+      payHint(); const sg=saved.find(x=>x.name===nm); if(sg&&!e){ if(sg.idnum) g('sup_idnum').value=sg.idnum; if(sg.nat) g('sup_nat').value=sg.nat; if(sg.phone) g('sup_phone').value=sg.phone; } if(!e) return;
       if(e.idnum) g('sup_idnum').value=e.idnum;
       if(e.nationality) g('sup_nat').value=e.nationality;
       if(e.phone) g('sup_phone').value=e.phone;
@@ -6679,7 +6731,7 @@
       if(e.iban && !g('sup_iban').value){ g('sup_iban').value=e.iban; refreshBank(); if(!g('sup_holder').value) g('sup_holder').value=e.fullname; }
     });
     // تعبئة أولية (تعديل أو إضافة حارس آخر بنفس البيانات)
-    set('sup_name',P.name); set('sup_idnum',P.idnum); set('sup_nat',P.nat); set('sup_phone',P.phone);
+    fillNames(P.name||''); set('sup_idnum',P.idnum); set('sup_nat',P.nat); set('sup_phone',P.phone);
     if(P.project) g('sup_project').value=P.project; set('sup_fromproj',P.fromProject); if(P.shift) g('sup_shift').value=P.shift;
     set('sup_from',P.from); set('sup_to',P.to); set('sup_date',P.date); if(P.reason!=null&&P.reason!=='') g('sup_reason').value=P.reason;
     if(P.pay) g('sup_pay').value=P.pay;
@@ -6700,7 +6752,7 @@
     }
     function doSave(after){
       const f=collect();
-      if(!f.name){ showToast('اكتب اسم الحارس'); g('sup_name').focus(); return; }
+      if(!f.name){ showToast('اختر الحارس من القائمة أو أضف حارساً جديداً'); g('sup_name').focus(); return; }
       if(!f.project){ showToast('اختر مشروع الدعم'); g('sup_project').focus(); return; }
       const r=supSave(f,editId||null);
       if(r.err){ showToast(r.err); return; }
@@ -6712,6 +6764,10 @@
     g('sup_save').onclick=()=>doSave('');
     g('sup_savemin').onclick=()=>doSave('minute');
     if(g('sup_saveadd')) g('sup_saveadd').onclick=()=>doSave('add');
+    g('sup_addguard').onclick=()=>supAddGuardDialog(rec=>{
+      fillNames(rec.name);
+      g('sup_name').dispatchEvent(new Event('change'));
+    });
     g('sup_name').focus();
   }
   function supPage(d){

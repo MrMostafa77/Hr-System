@@ -58,6 +58,7 @@
           <a class="navlink nav-child" data-view="attendance"><span>الحضور والانصراف</span></a>
           <a class="navlink nav-child" data-view="actions"><span>إجراءات الموظفين</span></a>
           <a class="navlink nav-child" data-view="coverage"><span>التغطيات</span></a>
+          <a class="navlink nav-child" data-view="support"><span>حراس الدعم</span></a>
         </div>
       </div>
 
@@ -645,7 +646,7 @@
 
     <!-- ===== COVERAGE (تغطيات) -->
     <section id="view-coverage" style="display:none">
-      <div class="topbar"><div class="pagetitle"><h1>التغطيات</h1><p>سجل تغطية المواقع والمستحقات المترتبة عليها</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button><button class="btn btn-primary" id="supMinuteBtn" title="تسجيل حارس دعم إضافي لمدة مؤقتة مع محضر رسمي">+ تسجيل حارس دعم</button><button class="btn btn-primary" id="covMinuteBtn" title="محضر مجمّع جاهز للطباعة بالتغطيات المعروضة">محضر التغطيات</button><button class="btn" id="covExportBtn">تصدير CSV</button></div></div>
+      <div class="topbar"><div class="pagetitle"><h1>التغطيات</h1><p>سجل تغطية المواقع والمستحقات المترتبة عليها</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button><button class="btn btn-primary" id="covMinuteBtn" title="محضر مجمّع جاهز للطباعة بالتغطيات المعروضة">محضر التغطيات</button><button class="btn" id="covExportBtn">تصدير CSV</button></div></div>
       <div class="card section-card" style="margin-bottom:18px;">
         <div class="section-head-row"><h3>إضافة / تعديل تغطية</h3><button type="button" class="btn btn-sm" id="covNewBtn">+ إضافة جديدة</button></div>
         <form id="coverageForm" class="field-grid">
@@ -669,9 +670,14 @@
       </div>
       <div class="filters"><select id="covFilterStatus"><option value="">كل الحالات</option></select><div style="margin-inline-start:auto;font-size:13px;color:var(--ink-soft);">إجمالي المستحقات: <b class="mono" id="covTotal">0</b> ﷼</div></div>
       <div class="table-wrap"><table class="cov-table"><thead><tr><th>الحارس المغطّي</th><th>الوردية</th><th>الموقع</th><th>التاريخ</th><th>الحارس الغائب</th><th>الحالة</th><th>المخالفة والخصم على الغائب</th><th>المستحق</th><th>السداد</th><th>صاحب الحساب</th><th>البنك</th><th>رقم الحساب</th><th class="no-print"></th></tr></thead><tbody id="covTableBody"></tbody></table></div>
-      <div class="card section-card" id="supSection" style="margin-top:22px">
+    </section>
+
+    <!-- ===== SUPPORT GUARDS (حراس الدعم) -->
+    <section id="view-support" style="display:none">
+      <div class="topbar"><div class="pagetitle"><h1>حراس الدعم</h1><p>تسجيل حراس الدعم المؤقتين (بدون عقد أو مباشرة) ومحاضرهم ومستحقاتهم</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button><button type="button" class="btn btn-primary" id="supNewBtn" title="تسجيل حارس دعم إضافي لمدة مؤقتة مع محضر رسمي">+ تسجيل حارس دعم</button><button type="button" class="btn" id="supAllMinuteBtn" title="محضر مجمّع بحراس الدعم المعروضين">محضر مجمّع</button><button type="button" class="btn" id="supExportBtn">تصدير CSV</button></div></div>
+      <div class="card section-card" id="supSection">
         <div class="section-head-row"><div><h3>حراس الدعم المؤقتون</h3><p class="sup-hint" style="margin:2px 0 0">حارس إضافي بدون حارس غائب وبدون عقد أو مباشرة. كل يوم دعم يُرحَّل تلقائياً إلى الحضور والانصراف، والرواتب (عند السداد مع الرواتب)، وحسابات المشروع والتقارير.</p></div>
-          <div class="sup-tools"><button type="button" class="btn btn-primary btn-sm" id="supNewBtn">+ تسجيل حارس دعم</button><button type="button" class="btn btn-sm" id="supAllMinuteBtn" title="محضر مجمّع بحراس الدعم المعروضين">محضر مجمّع</button><button type="button" class="btn btn-sm" id="supExportBtn">تصدير CSV</button></div></div>
+</div>
         <div class="filters" style="margin-top:10px"><select id="supFProject"><option value="">كل المشاريع</option></select><label class="sup-fl">من <input type="date" id="supFFrom"></label><label class="sup-fl">إلى <input type="date" id="supFTo"></label><input type="text" id="supFSearch" placeholder="بحث باسم الحارس / المشروع"></div>
         <div id="supStats" class="sup-stats"></div>
         <h4 class="sup-h4">عدد حراس الدعم حسب التاريخ والمشروع</h4>
