@@ -3460,9 +3460,16 @@
   function invBalance(item){ const s=invStock().find(x=>x.item===item); return s?s.bal:0; }
   function invNextNo(prefix,list){ let mx=0; list.forEach(x=>{ const n=parseInt(String(x.no||'').replace(/\D/g,''),10); if(n>mx) mx=n; }); return prefix+String(mx+1).padStart(4,'0'); }
   function invEmpLabel(e){ return `${e.fullname||''}${e.empcode?' — '+e.empcode:''}`; }
+  function invNormName(s){
+    return String(s||'').replace(/[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF\u0640\u064B-\u065F]/g,'').replace(/[\s\u00A0]+/g,' ').trim().replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+  }
   function invResolveEmp(txt){
-    const t=String(txt||'').trim(); if(!t) return null;
-    return employees.find(e=>invEmpLabel(e)===t)||employees.find(e=>String(e.fullname||'').trim()===t)||employees.find(e=>e.empcode&&String(e.empcode)===t)||null;
+    const t=invNormName(txt); if(!t) return null;
+    const hit=employees.find(e=>invNormName(invEmpLabel(e))===t)||employees.find(e=>invNormName(e.fullname)===t)||employees.find(e=>e.empcode&&invNormName(e.empcode)===t);
+    if(hit) return hit;
+    const parts=t.split('—'); if(parts.length>1){ const c=parts[parts.length-1].trim(); const byCode=employees.find(e=>e.empcode&&invNormName(e.empcode)===c); if(byCode) return byCode; }
+    const part=employees.filter(e=>invNormName(e.fullname).includes(t));
+    return part.length===1?part[0]:null;
   }
   function invSupplierByName(name,create){
     const d=invData(), n=String(name||'').trim(); if(!n) return null;
