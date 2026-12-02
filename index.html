@@ -571,10 +571,11 @@
     <section id="view-followup" style="display:none">
       <div class="topbar"><div class="pagetitle"><h1>متابعة موظفين</h1><p>متابعة استكمال المستندات المطلوبة لكل حارس ونسبة الإنجاز</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button></div></div>
       <div class="card section-card" id="fuSection">
-        <div class="filters"><select id="fuProject"><option value="">كل المشاريع</option></select><input type="text" id="fuSearch" placeholder="بحث باسم الحارس"><div id="fuStats" class="fu-stats"></div></div>
+        <div class="filters fu-filters"><select id="fuProject"><option value="">كل المشاريع</option></select><input type="text" id="fuSearch" placeholder="بحث باسم الحارس"><button type="button" class="btn btn-sm" id="fuSelectAll">تحديد الكل</button><button type="button" class="btn btn-sm" id="fuClearAll">إلغاء تحديد الكل</button><div id="fuStats" class="fu-stats"></div></div>
         <div class="table-wrap fu-wrap"><table class="fu-table"><thead id="fuHead"></thead><tbody id="fuBody"></tbody></table></div>
-        <p class="fu-hint">العلامة المسجّلة تلقائياً من النظام (عقد، مباشرة، ايبان، ملفات الموظف) تظهر بنقطة صغيرة، ويمكنك تغييرها يدوياً. مذكرة التفويض مطلوبة فقط لمن حسابه البنكي باسم شخص آخر.</p>
+        <p class="fu-hint">العلامة المسجّلة تلقائياً من النظام (عقد، مباشرة، ايبان، ملفات الموظف) تظهر بنقطة صغيرة، ويمكنك تغييرها يدوياً. مذكرة التفويض مطلوبة فقط لمن حسابه البنكي باسم شخص آخر. «تحديد الكل» و«إلغاء تحديد الكل» يطبّقان على الحراس المعروضين حسب الفلتر.</p>
       </div>
+      <div class="fu-modal" id="fuModal" hidden><div class="fu-dialog" id="fuDialog"></div></div>
     </section>
 
     <section id="view-employeepromotions" style="display:none">

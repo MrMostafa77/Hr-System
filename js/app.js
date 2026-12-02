@@ -6888,7 +6888,8 @@
     {k:'photo',label:'صورة شخصية'},
     {k:'cv',label:'السي في',auto:e=>!!fileEntryFor(e,'cv')}
   ];
-  let followupBound=false;
+  const FOLLOWUP_REQ={contract:'عقد العمل',commencement:'مباشرة العمل',tawakkalna:'هوية توكلنا',iban:'الايبان البنكي',delegation:'مذكرة التفويض',gosi:'اقرار التأمينات الاجتماعية',medical:'الكشف الطبي',criminal:'صحيفة السوابق',address:'العنوان الوطني',photo:'صورة شخصية',cv:'السيرة الذاتية (CV)'};
+  let followupBound=false, followupRepId='';
   function followupIsDelegated(e){ return !!(e && (e.bankAccountType==='تفويض بنكي' || String(e.delegate_name||'').trim())); }
   // قيمة الخانة: ما اختاره المستخدم يدوياً إن وُجد، وإلا ما سُجّل تلقائياً في النظام
   function followupCell(e,col){
@@ -6903,6 +6904,14 @@
     FOLLOWUP_COLS.forEach(c=>{ const s=followupCell(e,c); if(s.na) return; total++; if(s.on) done++; });
     return {done,total,pct:total?Math.round(done*100/total):0};
   }
+  function followupMissing(e){ return FOLLOWUP_COLS.filter(c=>{ const s=followupCell(e,c); return !s.na && !s.on; }).map(c=>FOLLOWUP_REQ[c.k]||c.label); }
+  function followupSetRow(e,val){
+    if(!e.followup || typeof e.followup!=='object') e.followup={};
+    FOLLOWUP_COLS.forEach(c=>{ if(!followupCell(e,c).na) e.followup[c.k]=val; });
+  }
+  function normalizeArabicSearch(s){
+    return String(s||'').toLowerCase().replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+  }
   function followupFiltered(){
     const proj=document.getElementById('fuProject')?.value||'';
     const q=normalizeArabicSearch(document.getElementById('fuSearch')?.value||'');
@@ -6912,12 +6921,38 @@
       return true;
     }).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
   }
-  function normalizeArabicSearch(s){
-    return String(s||'').toLowerCase().replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+  function followupReportText(e){
+    const miss=followupMissing(e);
+    const head=`طلب استكمال مستندات\nالاسم: ${e.fullname||''}\nرقم الهوية: ${e.idnum||''}\nالمشروع: ${e.project||''}\n`;
+    return head+(miss.length?'المطلوب تزويد الإدارة بالمستندات التالية:\n'+miss.map((m,i)=>`${i+1}- ${m}`).join('\n'):'كل المستندات المطلوبة مكتملة.');
+  }
+  function followupShowReport(id){
+    const e=employees.find(x=>x.id===id); if(!e) return;
+    followupRepId=id;
+    const miss=followupMissing(e), pr=followupProgress(e);
+    const box=document.getElementById('fuDialog'), modal=document.getElementById('fuModal'); if(!box||!modal) return;
+    box.innerHTML=`<h3>طلب استكمال مستندات</h3>
+      <div class="fu-rep-info"><div><span>الاسم</span><b>${escapeHtml(e.fullname||'—')}</b></div><div><span>رقم الهوية</span><b class="mono">${escapeHtml(e.idnum||'—')}</b></div><div><span>المشروع</span><b>${escapeHtml(e.project||'—')}</b></div><div><span>نسبة الاستكمال</span><b class="mono">${pr.pct}% (${pr.done}/${pr.total})</b></div></div>
+      ${miss.length?`<p class="fu-rep-lead">المطلوب تزويد الإدارة بالمستندات التالية (${miss.length}):</p><ol class="fu-rep-list">${miss.map(m=>`<li>${escapeHtml(m)}</li>`).join('')}</ol>`:'<p class="fu-ok">كل المستندات المطلوبة مكتملة ✓</p>'}
+      <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة</button><button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
+    modal.hidden=false;
+  }
+  function followupPrintReport(){
+    const e=employees.find(x=>x.id===followupRepId); if(!e) return;
+    const miss=followupMissing(e);
+    const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>طلب استكمال مستندات</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2{text-align:center;margin:0 0 18px}table.i{width:100%;border-collapse:collapse;margin-bottom:16px}table.i th,table.i td{border:1px solid #999;padding:7px 10px;text-align:start;font-size:14px}table.i th{background:#e6edf7;width:22%}ol{font-size:16px;line-height:2.1}.ok{font-size:16px;color:#1b7a4b}.d{text-align:end;font-size:12px;color:#555;margin-top:30px}@page{size:A4 portrait;margin:14mm}</style></head><body><h2>طلب استكمال مستندات</h2><table class="i"><tr><th>الاسم</th><td>${escapeHtml(e.fullname||'')}</td><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||'')}</td><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr></table>${miss.length?'<p><b>المطلوب تزويد الإدارة بالمستندات التالية:</b></p><ol>'+miss.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')+'</ol>':'<p class="ok">كل المستندات المطلوبة مكتملة ✓</p>'}<div class="d">التاريخ: ${escapeHtml(fmtDMY(todayISO()))}</div></body></html>`);
+    w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
+  }
+  function followupBulk(val){
+    const list=followupFiltered(); if(!list.length){ showToast('لا يوجد موظفون معروضون'); return; }
+    if(!confirm(`${val?'تحديد':'إلغاء تحديد'} كل المستندات لعدد ${list.length} موظف معروض؟`)) return;
+    list.forEach(e=>followupSetRow(e,val));
+    persistCloud('');
+    renderFollowup();
   }
   function renderFollowup(){
     const body=document.getElementById('fuBody'), head=document.getElementById('fuHead'); if(!body||!head) return;
-    // قائمة المشاريع (نحافظ على الاختيار الحالي)
     const ps=document.getElementById('fuProject');
     if(ps){
       const old=ps.value;
@@ -6929,7 +6964,14 @@
       followupBound=true;
       document.getElementById('fuProject')?.addEventListener('change',renderFollowup);
       document.getElementById('fuSearch')?.addEventListener('input',renderFollowup);
+      document.getElementById('fuSelectAll')?.addEventListener('click',()=>followupBulk(true));
+      document.getElementById('fuClearAll')?.addEventListener('click',()=>followupBulk(false));
       body.addEventListener('change',ev=>{
+        const rowCb=ev.target.closest('input[data-fu-row]');
+        if(rowCb){
+          const e=employees.find(x=>x.id===rowCb.dataset.fuRow); if(!e) return;
+          followupSetRow(e,rowCb.checked); persistCloud(''); renderFollowup(); return;
+        }
         const cb=ev.target.closest('input[data-fu-emp]'); if(!cb) return;
         const e=employees.find(x=>x.id===cb.dataset.fuEmp); if(!e) return;
         if(!e.followup || typeof e.followup!=='object') e.followup={};
@@ -6937,8 +6979,23 @@
         persistCloud('');
         renderFollowup();
       });
+      body.addEventListener('click',ev=>{
+        const b=ev.target.closest('button[data-fu-report]'); if(b) followupShowReport(b.dataset.fuReport);
+      });
+      const modal=document.getElementById('fuModal');
+      modal?.addEventListener('click',ev=>{
+        if(ev.target===modal){ modal.hidden=true; return; }
+        const act=ev.target.closest('[data-fu-act]')?.dataset.fuAct; if(!act) return;
+        if(act==='close') modal.hidden=true;
+        else if(act==='print') followupPrintReport();
+        else if(act==='copy'){
+          const e=employees.find(x=>x.id===followupRepId); if(!e) return;
+          const t=followupReportText(e);
+          (navigator.clipboard?.writeText(t)||Promise.reject()).then(()=>showToast('تم نسخ الطلب')).catch(()=>showToast('تعذر النسخ'));
+        }
+      });
     }
-    head.innerHTML='<tr><th class="fu-name">اسم الحارس</th>'+FOLLOWUP_COLS.map(c=>`<th>${escapeHtml(c.label)}</th>`).join('')+'<th class="fu-pct-th">نسبة الاستكمال</th></tr>';
+    head.innerHTML='<tr><th class="fu-ck" title="تحديد/إلغاء كل مستندات الحارس"></th><th class="fu-name">اسم الحارس</th>'+FOLLOWUP_COLS.map(c=>`<th>${escapeHtml(c.label)}</th>`).join('')+'<th class="fu-pct-th">نسبة الاستكمال</th><th class="fu-rep-th">التقرير</th></tr>';
     const list=followupFiltered();
     let sum=0, complete=0;
     body.innerHTML=list.map(e=>{
@@ -6950,10 +7007,12 @@
         return `<td><label class="fu-chk${s.auto?' is-auto':''}" title="${s.auto?'مسجّل تلقائياً من النظام':''}"><input type="checkbox" data-fu-emp="${escapeAttr(e.id)}" data-fu-key="${c.k}"${s.on?' checked':''}></label></td>`;
       }).join('');
       const cls=pr.pct>=100?'fu-done':(pr.pct>=50?'fu-mid':'fu-low');
-      return `<tr><td class="fu-name"><b>${escapeHtml(e.fullname||'—')}</b>${st.length?` <span class="pill pill-gray">${escapeHtml(st.join(' / '))}</span>`:''}<small>${escapeHtml(e.project||'بدون مشروع')}${e.empcode?' · <span class="mono">'+escapeHtml(e.empcode)+'</span>':''}</small></td>${cells}<td class="fu-pct ${cls}"><div class="fu-bar"><i style="width:${pr.pct}%"></i></div><b class="mono">${pr.pct}%</b><small class="mono">${pr.done}/${pr.total}</small></td></tr>`;
-    }).join('') || `<tr><td colspan="${FOLLOWUP_COLS.length+2}" class="fu-empty">لا يوجد موظفون مطابقون</td></tr>`;
-    const st=document.getElementById('fuStats');
-    if(st) st.innerHTML=`<span class="pill pill-gray">عدد الحراس: <b>${list.length}</b></span><span class="pill pill-gray">مكتمل 100%: <b>${complete}</b></span><span class="pill pill-gray">متوسط الاستكمال: <b>${list.length?Math.round(sum/list.length):0}%</b></span>`;
+      const rowOn=pr.total>0 && pr.done===pr.total, partial=pr.done>0 && pr.done<pr.total;
+      return `<tr><td class="fu-ck"><input type="checkbox" data-fu-row="${escapeAttr(e.id)}" ${partial?'data-partial="1"':''}${rowOn?' checked':''} title="تحديد/إلغاء كل مستندات الحارس"></td><td class="fu-name"><b>${escapeHtml(e.fullname||'—')}</b>${st.length?` <span class="pill pill-gray">${escapeHtml(st.join(' / '))}</span>`:''}<small>${escapeHtml(e.project||'بدون مشروع')}${e.empcode?' · <span class="mono">'+escapeHtml(e.empcode)+'</span>':''}</small></td>${cells}<td class="fu-pct ${cls}"><div class="fu-bar"><i style="width:${pr.pct}%"></i></div><b class="mono">${pr.pct}%</b><small class="mono">${pr.done}/${pr.total}</small></td><td><button type="button" class="btn btn-sm fu-rep-btn" data-fu-report="${escapeAttr(e.id)}">${pr.done<pr.total?'الناقص ('+(pr.total-pr.done)+')':'تقرير'}</button></td></tr>`;
+    }).join('') || `<tr><td colspan="${FOLLOWUP_COLS.length+4}" class="fu-empty">لا يوجد موظفون مطابقون</td></tr>`;
+    body.querySelectorAll('input[data-partial="1"]').forEach(x=>{ x.indeterminate=true; });
+    const stEl=document.getElementById('fuStats');
+    if(stEl) stEl.innerHTML=`<span class="pill pill-gray">عدد الحراس: <b>${list.length}</b></span><span class="pill pill-gray">مكتمل 100%: <b>${complete}</b></span><span class="pill pill-gray">متوسط الاستكمال: <b>${list.length?Math.round(sum/list.length):0}%</b></span>`;
   }
   function renderSupport(){
     const sec=document.getElementById('supSection'); if(!sec) return;

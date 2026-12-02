@@ -3114,25 +3114,42 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 @media(max-width:800px){.emp-status-row{grid-template-columns:1fr}.emp-status-details .emp-status-actions{white-space:normal;flex-wrap:wrap}}
 
 /* ===== متابعة موظفين ===== */
-.fu-stats{display:flex;gap:6px;flex-wrap:wrap;margin-inline-start:auto}
-.fu-wrap{overflow:auto;max-height:calc(100vh - 260px)}
-.fu-table{width:100%;border-collapse:separate;border-spacing:0;min-width:1000px}
-.fu-table th,.fu-table td{padding:8px 8px;font-size:12px;text-align:center;border-bottom:1px solid var(--line,rgba(128,140,160,.25));vertical-align:middle}
-.fu-table thead th{position:sticky;top:0;z-index:3;background:var(--surface,#17233A);white-space:normal;line-height:1.4}
-.fu-table .fu-name{position:sticky;inset-inline-start:0;z-index:2;text-align:start;min-width:180px;background:var(--surface,#17233A)}
-.fu-table thead .fu-name{z-index:4}
-.fu-name small{display:block;font-size:11px;color:var(--ink-soft);margin-top:2px}
+#fuSection .fu-filters{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+#fuSection .fu-filters select,#fuSection .fu-filters input[type=text]{width:auto;flex:0 1 210px;min-width:120px}
+#fuSection .fu-filters .btn{flex:0 0 auto;white-space:nowrap}
+.fu-stats{display:flex;gap:6px;flex-wrap:nowrap;margin-inline-start:auto}
+.fu-stats .pill{white-space:nowrap}
+#fuSection .table-wrap.fu-wrap{overflow:visible;max-height:none}
+.fu-table{width:100%;table-layout:fixed;border-collapse:collapse;min-width:0}
+.fu-table th,.fu-table td{padding:7px 3px;font-size:11.5px;text-align:center;border-bottom:1px solid rgba(128,140,160,.25);vertical-align:middle;white-space:normal;word-break:break-word;line-height:1.4}
+.fu-table th.fu-ck,.fu-table td.fu-ck{width:3.2%}
+.fu-table th.fu-name,.fu-table td.fu-name{width:16%;text-align:start;padding-inline:8px}
+.fu-table th.fu-pct-th,.fu-table td.fu-pct{width:9%}
+.fu-table th.fu-rep-th{width:8%}
+.fu-name small{display:block;font-size:10.5px;color:var(--ink-soft);margin-top:2px}
+.fu-name .pill{font-size:10px;padding:1px 6px}
 .fu-chk{display:inline-flex;position:relative;cursor:pointer}
-.fu-chk input{width:18px;height:18px;cursor:pointer;margin:0}
+.fu-chk input,.fu-ck input{width:17px;height:17px;cursor:pointer;margin:0}
 .fu-chk.is-auto::after{content:"";position:absolute;top:-3px;inset-inline-end:-4px;width:6px;height:6px;border-radius:50%;background:var(--teal)}
 .fu-na{color:var(--ink-soft);opacity:.6}
-.fu-pct{min-width:120px}
 .fu-bar{height:6px;border-radius:4px;background:rgba(128,140,160,.25);overflow:hidden;margin-bottom:3px}
 .fu-bar i{display:block;height:100%;border-radius:4px;background:var(--red)}
 .fu-mid .fu-bar i{background:#D9A441}
 .fu-done .fu-bar i{background:#2E9E6B}
-.fu-pct b{font-size:13px}
-.fu-pct small{display:block;font-size:10.5px;color:var(--ink-soft)}
+.fu-pct b{font-size:12.5px}
+.fu-pct small{display:block;font-size:10px;color:var(--ink-soft)}
+.fu-rep-btn{padding:4px 6px;font-size:11px;white-space:normal}
 .fu-empty{padding:24px!important;color:var(--ink-soft)}
 .fu-hint{margin:10px 2px 0;font-size:11.5px;color:var(--ink-soft)}
-@media print{.fu-wrap{max-height:none;overflow:visible}.fu-table{min-width:0}.fu-table .fu-name,.fu-table thead th{position:static}}
+.fu-modal{position:fixed;inset:0;z-index:80;background:rgba(10,18,30,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+.fu-modal[hidden]{display:none}
+.fu-dialog{background:var(--surface,#17233A);color:var(--ink);border-radius:12px;padding:20px 22px;width:min(560px,100%);max-height:90vh;overflow:auto;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+.fu-dialog h3{margin:0 0 12px;font-size:16px}
+.fu-rep-info{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.fu-rep-info div{background:rgba(128,140,160,.14);border-radius:8px;padding:7px 10px}
+.fu-rep-info span{display:block;font-size:11px;color:var(--ink-soft)}
+.fu-rep-lead{margin:6px 0;font-weight:700}
+.fu-rep-list{margin:0 0 14px;padding-inline-start:22px;line-height:2}
+.fu-ok{color:#2E9E6B;font-weight:700;margin:10px 0 14px}
+.fu-rep-actions{display:flex;gap:8px;flex-wrap:wrap}
+@media print{.fu-table th,.fu-table td{font-size:10px}.fu-modal{display:none!important}}
