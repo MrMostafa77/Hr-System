@@ -939,7 +939,7 @@
     const isLandscape=['projects','allprojects','allcontracts','coverage','support'].includes(view);
     st.textContent=`@media print { @page { size: A4 ${isLandscape?'landscape':'portrait'} !important; margin: ${isLandscape?'8mm':'10mm'} !important; } }`;
     document.head.appendChild(st);
-    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory'].forEach(v=>{
+    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory','followup'].forEach(v=>{
       document.getElementById('view-'+v).style.display = (v===view)?'':'none';
     });
     document.querySelectorAll('.navlink[data-view]').forEach(a=>{
@@ -966,6 +966,7 @@
     if(view==='actions'){ renderPenalties(); }
     if(view==='coverage') renderCoverage();
     if(view==='support') renderSupport();
+    if(view==='followup') renderFollowup();
     if(view==='documents') renderDocuments();
     if(view==='contracts'){ renderContracts(); setTimeout(fitContractPages,60); }
     if(view==='allcontracts') renderAllContracts();
@@ -995,7 +996,7 @@
   window.switchView = switchView;
 
   /* ===== تابات التبويبات (تبويب منفصل لكل شاشة مع الحفاظ على بياناتها) ===== */
-  const PJ_TITLES={inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
+  const PJ_TITLES={followup:'متابعة موظفين',inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
   const PJ_REPORTS={payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',pnl:'تقرير الأرباح والخسائر'};
   const PJ_SAVE={add:['form','empForm'],projects:['form','projectForm'],regions:['form','regionForm'],departments:['form','departmentForm'],actions:['form','penaltyForm'],coverage:['form','coverageForm'],contracts:['btn','saveContractBtn'],commencements:['btn','saveCommencementBtn'],projectaccounts:['btn','saveProjectAccountBtn'],sales:['btn','saveInvoiceBtn'],salesorder:['btn','saveOrderBtn']};
   const pjTabs={open:[],dirty:new Set()};
@@ -6871,6 +6872,88 @@
       const f=list[0];
       return {id,f,list,from:String(f.date||'').slice(0,10),to:String(list[list.length-1].date||'').slice(0,10),days:list.length,amount:r2(list.reduce((t,c)=>t+(Number(c.amount)||0),0))};
     }).sort((a,b)=>b.from.localeCompare(a.from));
+  }
+
+  /* ===== متابعة موظفين: مستندات كل حارس + نسبة الإنجاز ===== */
+  const FOLLOWUP_COLS=[
+    {k:'contract',label:'عقد',auto:e=>(contracts||[]).some(c=>c && c.empId===e.id) || !!fileEntryFor(e,'contractCopy')},
+    {k:'commencement',label:'مباشرة',auto:e=>(commencements||[]).some(c=>c && c.empId===e.id && c.startDate) || !!fileEntryFor(e,'commencement')},
+    {k:'tawakkalna',label:'هوية توكلنا'},
+    {k:'iban',label:'ايبان بنكي',auto:e=>!!String(e.iban||'').trim() || !!fileEntryFor(e,'bankIban')},
+    {k:'delegation',label:'مذكرة تفويض',onlyIf:e=>followupIsDelegated(e),auto:e=>!!fileEntryFor(e,'delegationMemo') || !!e.delegate_memo},
+    {k:'gosi',label:'اقرار التأمينات الاجتماعية'},
+    {k:'medical',label:'الكشف الطبي'},
+    {k:'criminal',label:'صحيفة السوابق',auto:e=>!!fileEntryFor(e,'criminalRecord')},
+    {k:'address',label:'العنوان الوطني',auto:e=>!!fileEntryFor(e,'nationalAddress')},
+    {k:'photo',label:'صورة شخصية'},
+    {k:'cv',label:'السي في',auto:e=>!!fileEntryFor(e,'cv')}
+  ];
+  let followupBound=false;
+  function followupIsDelegated(e){ return !!(e && (e.bankAccountType==='تفويض بنكي' || String(e.delegate_name||'').trim())); }
+  // قيمة الخانة: ما اختاره المستخدم يدوياً إن وُجد، وإلا ما سُجّل تلقائياً في النظام
+  function followupCell(e,col){
+    if(col.onlyIf && !col.onlyIf(e)) return {na:true,on:false,auto:false};
+    const fu=(e.followup && typeof e.followup==='object') ? e.followup : {};
+    if(typeof fu[col.k]==='boolean') return {na:false,on:fu[col.k],auto:false};
+    const a=col.auto ? !!col.auto(e) : false;
+    return {na:false,on:a,auto:a};
+  }
+  function followupProgress(e){
+    let done=0,total=0;
+    FOLLOWUP_COLS.forEach(c=>{ const s=followupCell(e,c); if(s.na) return; total++; if(s.on) done++; });
+    return {done,total,pct:total?Math.round(done*100/total):0};
+  }
+  function followupFiltered(){
+    const proj=document.getElementById('fuProject')?.value||'';
+    const q=normalizeArabicSearch(document.getElementById('fuSearch')?.value||'');
+    return (employees||[]).filter(e=>{
+      if(proj && !sameProjectName(e.project,proj)) return false;
+      if(q && !normalizeArabicSearch([e.fullname,e.empcode].join(' ')).includes(q)) return false;
+      return true;
+    }).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+  }
+  function normalizeArabicSearch(s){
+    return String(s||'').toLowerCase().replace(/[\u064B-\u065F\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/\s+/g,' ').trim();
+  }
+  function renderFollowup(){
+    const body=document.getElementById('fuBody'), head=document.getElementById('fuHead'); if(!body||!head) return;
+    // قائمة المشاريع (نحافظ على الاختيار الحالي)
+    const ps=document.getElementById('fuProject');
+    if(ps){
+      const old=ps.value;
+      const names=[...new Set([...(projects||[]).map(p=>String(p.name||'').trim()),...(employees||[]).map(e=>String(e.project||'').trim())].filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+      ps.innerHTML='<option value="">كل المشاريع</option>'+names.map(n=>`<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('');
+      ps.value=names.includes(old)?old:'';
+    }
+    if(!followupBound){
+      followupBound=true;
+      document.getElementById('fuProject')?.addEventListener('change',renderFollowup);
+      document.getElementById('fuSearch')?.addEventListener('input',renderFollowup);
+      body.addEventListener('change',ev=>{
+        const cb=ev.target.closest('input[data-fu-emp]'); if(!cb) return;
+        const e=employees.find(x=>x.id===cb.dataset.fuEmp); if(!e) return;
+        if(!e.followup || typeof e.followup!=='object') e.followup={};
+        e.followup[cb.dataset.fuKey]=cb.checked;
+        persistCloud('');
+        renderFollowup();
+      });
+    }
+    head.innerHTML='<tr><th class="fu-name">اسم الحارس</th>'+FOLLOWUP_COLS.map(c=>`<th>${escapeHtml(c.label)}</th>`).join('')+'<th class="fu-pct-th">نسبة الاستكمال</th></tr>';
+    const list=followupFiltered();
+    let sum=0, complete=0;
+    body.innerHTML=list.map(e=>{
+      const pr=followupProgress(e); sum+=pr.pct; if(pr.total && pr.done===pr.total) complete++;
+      const st=empStatusPeriods(e).map(p=>p.k).filter(k=>k==='settle'||k==='resign').map(k=>EMP_STATUS_LIST.find(s=>s.k===k).label);
+      const cells=FOLLOWUP_COLS.map(c=>{
+        const s=followupCell(e,c);
+        if(s.na) return '<td class="fu-na" title="غير مطلوبة: الحساب البنكي باسم الموظف نفسه">—</td>';
+        return `<td><label class="fu-chk${s.auto?' is-auto':''}" title="${s.auto?'مسجّل تلقائياً من النظام':''}"><input type="checkbox" data-fu-emp="${escapeAttr(e.id)}" data-fu-key="${c.k}"${s.on?' checked':''}></label></td>`;
+      }).join('');
+      const cls=pr.pct>=100?'fu-done':(pr.pct>=50?'fu-mid':'fu-low');
+      return `<tr><td class="fu-name"><b>${escapeHtml(e.fullname||'—')}</b>${st.length?` <span class="pill pill-gray">${escapeHtml(st.join(' / '))}</span>`:''}<small>${escapeHtml(e.project||'بدون مشروع')}${e.empcode?' · <span class="mono">'+escapeHtml(e.empcode)+'</span>':''}</small></td>${cells}<td class="fu-pct ${cls}"><div class="fu-bar"><i style="width:${pr.pct}%"></i></div><b class="mono">${pr.pct}%</b><small class="mono">${pr.done}/${pr.total}</small></td></tr>`;
+    }).join('') || `<tr><td colspan="${FOLLOWUP_COLS.length+2}" class="fu-empty">لا يوجد موظفون مطابقون</td></tr>`;
+    const st=document.getElementById('fuStats');
+    if(st) st.innerHTML=`<span class="pill pill-gray">عدد الحراس: <b>${list.length}</b></span><span class="pill pill-gray">مكتمل 100%: <b>${complete}</b></span><span class="pill pill-gray">متوسط الاستكمال: <b>${list.length?Math.round(sum/list.length):0}%</b></span>`;
   }
   function renderSupport(){
     const sec=document.getElementById('supSection'); if(!sec) return;

@@ -30,6 +30,7 @@
           <a class="navlink nav-child" data-view="regions"><span>المناطق</span></a>
           <a class="navlink nav-child" data-view="projects"><span>المشاريع</span></a>
           <a class="navlink nav-child" data-view="departments"><span>الأقسام والوظائف</span></a>
+          <a class="navlink nav-child" data-view="followup"><span>متابعة موظفين</span></a>
         </div>
       </div>
 
@@ -563,6 +564,16 @@
           <button type="button" class="btn btn-primary" id="promoProjAddBtn">تسجيل العدد الجديد</button>
         </div>
         <div class="table-wrap"><table class="payroll-table"><thead><tr><th>م</th><th>المشروع</th><th>الفئة</th><th>العدد السابق</th><th>العدد الجديد</th><th>الفرق</th><th>من تاريخ</th><th>ملاحظة</th><th></th></tr></thead><tbody id="promoProjBody"></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- ===== متابعة موظفين (مستندات الموظفين المطلوبة) ===== -->
+    <section id="view-followup" style="display:none">
+      <div class="topbar"><div class="pagetitle"><h1>متابعة موظفين</h1><p>متابعة استكمال المستندات المطلوبة لكل حارس ونسبة الإنجاز</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button></div></div>
+      <div class="card section-card" id="fuSection">
+        <div class="filters"><select id="fuProject"><option value="">كل المشاريع</option></select><input type="text" id="fuSearch" placeholder="بحث باسم الحارس"><div id="fuStats" class="fu-stats"></div></div>
+        <div class="table-wrap fu-wrap"><table class="fu-table"><thead id="fuHead"></thead><tbody id="fuBody"></tbody></table></div>
+        <p class="fu-hint">العلامة المسجّلة تلقائياً من النظام (عقد، مباشرة، ايبان، ملفات الموظف) تظهر بنقطة صغيرة، ويمكنك تغييرها يدوياً. مذكرة التفويض مطلوبة فقط لمن حسابه البنكي باسم شخص آخر.</p>
       </div>
     </section>
 
