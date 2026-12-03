@@ -3160,3 +3160,8 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .fu-all td.mono,.fu-all td:nth-child(4){text-align:center}
 .fu-all-m .pill{margin:1px 0;display:inline-block}
 @media print{.fu-table th,.fu-table td{font-size:10px}.fu-modal{display:none!important}}
+
+/* كفالة حضورية */
+.kf-table th{text-align:center;font-size:12.5px}
+.kf-table td{height:27px;text-align:center}
+.kf-table{margin:0 0 6px!important}

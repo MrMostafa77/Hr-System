@@ -1136,6 +1136,7 @@
           <div class="field"><label>الموظف</label><select id="doc_emp"></select></div>
           <div class="doc-type-btn active" data-doc="iban">مذكرة تفويض آيبان بنكي</div>
           <div class="doc-type-btn" data-doc="fileundertaking">تعهد بإكمال ملف موظف</div>
+          <div class="doc-type-btn" data-doc="kafala">كفالة حضورية وغرم</div>
           <div class="doc-type-btn" data-doc="salarytransfer">إقرار تحويل راتب</div>
           <div class="doc-type-btn" data-doc="offers">عروض فنية ومالية</div>
           <div class="doc-type-btn" data-doc="medical">كشف طبي</div>
@@ -1162,6 +1163,34 @@
             <div class="field"><label>عدد المشرفين</label><input type="number" id="offer_sups" min="0" value="0"></div>
             <div class="field"><label>سعر المشرف شهرياً (قبل الضريبة)</label><input type="number" id="offer_sup_price" min="0" step="0.01" value="0"></div>
             <div class="field"><label>مدة العقد (أشهر)</label><input type="number" id="offer_months" min="1" value="12"></div>
+          </div>
+          <div class="doc-offer-fields no-print" id="docKafalaFields" style="display:none">
+            <label class="check-line"><input type="checkbox" id="kf_manual"> موظف غير مسجل في البرنامج (إدخال يدوي)</label>
+            <div style="font-size:12px;font-weight:700;margin-top:6px">بيانات المكفول (تُعبّأ تلقائياً من الموظف المختار)</div>
+            <div class="field"><label>الاسم</label><input type="text" id="kf_name"></div>
+            <div class="field"><label>الجنسية</label><input type="text" id="kf_nat"></div>
+            <div class="field"><label>رقم بطاقة الأحوال / الهوية</label><input type="text" id="kf_idno" class="mono"></div>
+            <div class="field"><label>مصدرها</label><input type="text" id="kf_idplace"></div>
+            <div class="field"><label>تاريخ الإصدار</label><input type="date" id="kf_issue"></div>
+            <div class="field"><label>تاريخ الانتهاء</label><input type="date" id="kf_expiry"></div>
+            <div class="field"><label>العنوان (مدينة / الحي / شارع)</label><input type="text" id="kf_addr"></div>
+            <details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700;font-size:12px">بيانات الكفيل (اختيارية، يمكن تركها فارغة للتعبئة بخط اليد)</summary>
+              <div class="field"><label>الاسم</label><input type="text" id="kg_name"></div>
+              <div class="field"><label>الجنسية</label><input type="text" id="kg_nat"></div>
+              <div class="field"><label>هوية رقم</label><input type="text" id="kg_idno" class="mono"></div>
+              <div class="field"><label>صادرة من</label><input type="text" id="kg_idplace"></div>
+              <div class="field"><label>بتاريخ</label><input type="date" id="kg_issue"></div>
+              <div class="field"><label>تاريخ انتهائها</label><input type="date" id="kg_expiry"></div>
+              <div class="field"><label>المدينة</label><input type="text" id="kg_city"></div>
+              <div class="field"><label>الشارع</label><input type="text" id="kg_street"></div>
+              <div class="field"><label>الحي</label><input type="text" id="kg_district"></div>
+              <div class="field"><label>رقم الهاتف</label><input type="tel" id="kg_phone" class="mono"></div>
+              <div class="field"><label>رقم الجوال</label><input type="tel" id="kg_mobile" class="mono"></div>
+              <div class="field"><label>عنوان العمل</label><input type="text" id="kg_workaddr"></div>
+              <div class="field"><label>هاتف العمل</label><input type="tel" id="kg_workphone" class="mono"></div>
+              <div class="field"><label>رقم جوال العمل</label><input type="tel" id="kg_workmobile" class="mono"></div>
+              <div class="field"><label>أخرى</label><input type="text" id="kg_other"></div>
+            </details>
           </div>
         </div>
         <div class="doc-sheet-wrap">

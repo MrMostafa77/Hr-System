@@ -6886,9 +6886,10 @@
     {k:'criminal',label:'صحيفة السوابق',auto:e=>!!fileEntryFor(e,'criminalRecord')},
     {k:'address',label:'العنوان الوطني',auto:e=>!!fileEntryFor(e,'nationalAddress')},
     {k:'photo',label:'صورة شخصية'},
-    {k:'cv',label:'السي في',auto:e=>!!fileEntryFor(e,'cv')}
+    {k:'cv',label:'السي في',auto:e=>!!fileEntryFor(e,'cv')},
+    {k:'kafala',label:'كفالة حضورية'}
   ];
-  const FOLLOWUP_REQ={contract:'عقد العمل',commencement:'مباشرة العمل',tawakkalna:'هوية توكلنا',iban:'الايبان البنكي',delegation:'مذكرة التفويض',gosi:'اقرار التأمينات الاجتماعية',medical:'الكشف الطبي',criminal:'صحيفة السوابق',address:'العنوان الوطني',photo:'صورة شخصية',cv:'السيرة الذاتية (CV)'};
+  const FOLLOWUP_REQ={contract:'عقد العمل',commencement:'مباشرة العمل',tawakkalna:'هوية توكلنا',iban:'الايبان البنكي',delegation:'مذكرة التفويض',gosi:'اقرار التأمينات الاجتماعية',medical:'الكشف الطبي',criminal:'صحيفة السوابق',address:'العنوان الوطني',photo:'صورة شخصية',cv:'السيرة الذاتية (CV)',kafala:'كفالة حضورية وغرم (مع صورة بطاقة أحوال الكفيل)'};
   let followupBound=false, followupRepId='', followupRepMode='one';
   function followupIsDelegated(e){ return !!(e && (e.bankAccountType==='تفويض بنكي' || String(e.delegate_name||'').trim())); }
   // قيمة الخانة: ما اختاره المستخدم يدوياً إن وُجد، وإلا ما سُجّل تلقائياً في النظام
@@ -8015,7 +8016,7 @@
     btn.addEventListener('click', ()=>{
       document.querySelectorAll('.doc-type-btn').forEach(b=>b.classList.remove('active'));
       btn.classList.add('active');
-      currentDocType = btn.dataset.doc;
+      currentDocType = btn.dataset.doc; if(currentDocType==='kafala') kafalaFillFromEmp();
       renderDocSheet();
     });
   });
@@ -8154,7 +8155,7 @@
     const e = employees.find(x=>x.id===empId) || {};
     const co = docCompany();
     const sheet = document.getElementById('docSheet');
-    const offerBox=document.getElementById('docOfferFields'); if(offerBox) offerBox.style.display=currentDocType==='offers'?'':'none'; const setBox=document.getElementById('docSettleFields'); if(setBox) setBox.style.display=currentDocType==='settlement'?'':'none';
+    const offerBox=document.getElementById('docOfferFields'); if(offerBox) offerBox.style.display=currentDocType==='offers'?'':'none'; const setBox=document.getElementById('docSettleFields'); if(setBox) setBox.style.display=currentDocType==='settlement'?'':'none'; const kfBox=document.getElementById('docKafalaFields'); if(kfBox) kfBox.style.display=currentDocType==='kafala'?'':'none';
     const T=currentDocType;
     let html='';
     if(T==='iban'){
@@ -8186,6 +8187,34 @@
           <li>تعبئة الكفالة الحضورية من الكفيل مع صورة من هوية الكفيل.</li>
         </ol>
         ${docSign(['اسم الموظف: '+escapeHtml(e.fullname||'.................'),'التوقيع','البصمة'])}`);
+    }else if(T==='kafala'){
+      const g=id=>(document.getElementById(id)?.value||'').trim();
+      const dt=id=>{ const v=g(id); return v?fmtDMY(v):''; };
+      const c=v=>`<td>${v?escapeHtml(v):'&nbsp;'}</td>`;
+      const hd=(...t)=>`<tr>${t.map(x=>`<th>${x}</th>`).join('')}</tr>`;
+      const kfCo=settings.company||'شركة فخر الجزيرة الذهبية للحراسات الأمنية';
+      html=docPage('كفالة حضورية وغرم',`
+        <p style="font-weight:700;margin:2px 0 4px">أتعهـــد أنـــــا :</p>
+        <table class="doc-mini-table doc-grid-table kf-table"><tbody>
+          ${hd('الاســـــــم','الجنــسيـــة','هويــــة رقــــم')}<tr>${c(g('kg_name'))}${c(g('kg_nat'))}${c(g('kg_idno'))}</tr>
+          ${hd('صــــادرة مــــــن','بتــــاريــــــخ','تاريـــــخ انتـهــائــهـــــــا')}<tr>${c(g('kg_idplace'))}${c(dt('kg_issue'))}${c(dt('kg_expiry'))}</tr>
+          ${hd('المدينــــة','الشـــــــارع','الحــــــــي')}<tr>${c(g('kg_city'))}${c(g('kg_street'))}${c(g('kg_district'))}</tr>
+          ${hd('رقم الهاتف','رقم الجوال','عنوان العمل')}<tr>${c(g('kg_phone'))}${c(g('kg_mobile'))}${c(g('kg_workaddr'))}</tr>
+          ${hd('هاتف العمل','رقم جوال العمل','أخرى')}<tr>${c(g('kg_workphone'))}${c(g('kg_workmobile'))}${c(g('kg_other'))}</tr>
+        </tbody></table>
+        <table class="doc-mini-table doc-grid-table kf-table"><tbody>
+          <tr><th style="width:22%">بكفالة السيد :</th>${c(g('kf_name'))}<th style="width:16%">الجنسية :</th>${c(g('kf_nat'))}</tr>
+        </tbody></table>
+        <table class="doc-mini-table doc-grid-table kf-table"><tbody>
+          <tr><th style="width:30%">رقم بطاقة الأحوال</th>${c(g('kf_idno'))}</tr>
+          <tr><th>مصدرها</th>${c(g('kf_idplace'))}</tr>
+          <tr><th>تاريخ الإصدار</th>${c(dt('kf_issue'))}</tr>
+          <tr><th>تاريخ الانتهاء</th>${c(dt('kf_expiry'))}</tr>
+          <tr><th>وعنوانه هو (مدينة / الحي / شارع)</th>${c(g('kf_addr'))}</tr>
+        </tbody></table>
+        <p style="font-weight:700;line-height:1.9">والذي يرغب العمل ${escapeHtml(kfCo)} بأنه في حال تركه للعمل دون تسليم العهد المسلمة له أو تصفية الحقوق أو تسبب في أي التزامات أو أتلاف ممتلكات خاصة بالشركة أو بعملائها فسوف أحضره فورا في مدة أقصاها أسبوعين من تاريخ إبلاغي بذلك وفي حال عدم تمكني من إحضاره أقر بموافقتي علي تحمل جميع المبالغ المترتبة عليه وكذلك العهد والتزم وأتحمل أي اجراء قانوني يصدر بحقه من الجهات الرسمية .</p>
+        ${docSign(['اسم الكفيل'+(g('kg_name')?'<br><b>'+escapeHtml(g('kg_name'))+'</b>':''),'التوقيع والبصمة','التاريخ'])}
+        <p style="text-align:center;font-weight:800;text-decoration:underline;margin-top:14px">ملاحظة : يجب ارفاق صورة من بطاقة أحوال الكفيل</p>`,{noDate:true});
     }else if(T==='salarytransfer'){
       html=docPage('إقرار تحويل راتب',`
         <p>السادة: ${blank(co)} المحترمين</p>
@@ -8331,6 +8360,22 @@
       }
     });
   }
+  /* ===== كفالة حضورية: تعبئة بيانات المكفول تلقائياً من الموظف المختار (أو إدخال يدوي لغير المسجل) ===== */
+  const KF_EMP_IDS=['kf_name','kf_nat','kf_idno','kf_idplace','kf_issue','kf_expiry','kf_addr'];
+  let kfLastKey=null;
+  function kafalaFillFromEmp(force){
+    const man=!!document.getElementById('kf_manual')?.checked;
+    const id=document.getElementById('doc_emp')?.value||'';
+    const key=(man?'manual':'emp:'+id);
+    if(!force && key===kfLastKey) return;
+    kfLastKey=key;
+    const e=man?{}:(employees.find(x=>x.id===id)||{});
+    const v={kf_name:e.fullname,kf_nat:e.nationality,kf_idno:e.idnum,kf_idplace:e.idplace,kf_issue:e.iddate_issue,kf_expiry:e.iddate_expiry,kf_addr:e.address};
+    KF_EMP_IDS.forEach(k=>{ const el=document.getElementById(k); if(el) el.value=v[k]||''; });
+  }
+  document.getElementById('doc_emp')?.addEventListener('change',()=>{ if(currentDocType==='kafala'){ kafalaFillFromEmp(); renderDocSheet(); } });
+  document.getElementById('kf_manual')?.addEventListener('change',()=>{ kafalaFillFromEmp(true); renderDocSheet(); });
+  [...KF_EMP_IDS,'kg_name','kg_nat','kg_idno','kg_idplace','kg_issue','kg_expiry','kg_city','kg_street','kg_district','kg_phone','kg_mobile','kg_workaddr','kg_workphone','kg_workmobile','kg_other'].forEach(id=>document.getElementById(id)?.addEventListener('input',renderDocSheet));
   ['offer_client','offer_project','offer_guards','offer_guard_price','offer_sups','offer_sup_price','offer_months'].forEach(id=>document.getElementById(id)?.addEventListener('input',renderDocSheet));
 
   function refreshEmployeeDependencies(){
