@@ -6889,7 +6889,7 @@
     {k:'cv',label:'السي في',auto:e=>!!fileEntryFor(e,'cv')}
   ];
   const FOLLOWUP_REQ={contract:'عقد العمل',commencement:'مباشرة العمل',tawakkalna:'هوية توكلنا',iban:'الايبان البنكي',delegation:'مذكرة التفويض',gosi:'اقرار التأمينات الاجتماعية',medical:'الكشف الطبي',criminal:'صحيفة السوابق',address:'العنوان الوطني',photo:'صورة شخصية',cv:'السيرة الذاتية (CV)'};
-  let followupBound=false, followupRepId='';
+  let followupBound=false, followupRepId='', followupRepMode='one';
   function followupIsDelegated(e){ return !!(e && (e.bankAccountType==='تفويض بنكي' || String(e.delegate_name||'').trim())); }
   // قيمة الخانة: ما اختاره المستخدم يدوياً إن وُجد، وإلا ما سُجّل تلقائياً في النظام
   function followupCell(e,col){
@@ -6928,7 +6928,7 @@
   }
   function followupShowReport(id){
     const e=employees.find(x=>x.id===id); if(!e) return;
-    followupRepId=id;
+    followupRepId=id; followupRepMode='one'; document.getElementById('fuDialog')?.classList.remove('fu-wide');
     const miss=followupMissing(e), pr=followupProgress(e);
     const box=document.getElementById('fuDialog'), modal=document.getElementById('fuModal'); if(!box||!modal) return;
     box.innerHTML=`<h3>طلب استكمال مستندات</h3>
@@ -6942,6 +6942,31 @@
     const miss=followupMissing(e);
     const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
     w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>طلب استكمال مستندات</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2{text-align:center;margin:0 0 18px}table.i{width:100%;border-collapse:collapse;margin-bottom:16px}table.i th,table.i td{border:1px solid #999;padding:7px 10px;text-align:start;font-size:14px}table.i th{background:#e6edf7;width:22%}ol{font-size:16px;line-height:2.1}.ok{font-size:16px;color:#1b7a4b}.d{text-align:end;font-size:12px;color:#555;margin-top:30px}@page{size:A4 portrait;margin:14mm}</style></head><body><h2>طلب استكمال مستندات</h2><table class="i"><tr><th>الاسم</th><td>${escapeHtml(e.fullname||'')}</td><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||'')}</td><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr></table>${miss.length?'<p><b>المطلوب تزويد الإدارة بالمستندات التالية:</b></p><ol>'+miss.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')+'</ol>':'<p class="ok">كل المستندات المطلوبة مكتملة ✓</p>'}<div class="d">التاريخ: ${escapeHtml(fmtDMY(todayISO()))}</div></body></html>`);
+    w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
+  }
+  function followupAllRows(){
+    return followupFiltered().map(e=>({e,miss:followupMissing(e)})).filter(r=>r.miss.length);
+  }
+  function followupAllText(){
+    const rows=followupAllRows();
+    if(!rows.length) return 'تقرير النواقص: كل المستندات المطلوبة مكتملة.';
+    return `تقرير نواقص مستندات الحراس (${rows.length} حارس)\n\n`+rows.map((r,i)=>`${i+1}- ${r.e.fullname||''}${r.e.project?' ('+r.e.project+')':''}\n   الناقص: ${r.miss.join('، ')}`).join('\n');
+  }
+  function followupShowAll(){
+    const rows=followupAllRows(), total=followupFiltered().length;
+    const box=document.getElementById('fuDialog'), modal=document.getElementById('fuModal'); if(!box||!modal) return;
+    followupRepMode='all'; box.classList.add('fu-wide');
+    box.innerHTML=`<h3>تقرير النواقص لجميع الحراس</h3>
+      <div class="fu-rep-info"><div><span>الحراس المعروضون</span><b class="mono">${total}</b></div><div><span>حراس لديهم نواقص</span><b class="mono">${rows.length}</b></div></div>
+      ${rows.length?`<div class="fu-all-wrap"><table class="fu-all"><thead><tr><th>#</th><th>اسم الحارس</th><th>المشروع</th><th>عدد الناقص</th><th>المستندات الناقصة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="mono">${i+1}</td><td class="fu-all-n"><b>${escapeHtml(r.e.fullname||'—')}</b></td><td>${escapeHtml(r.e.project||'—')}</td><td class="mono">${r.miss.length}</td><td class="fu-all-m">${r.miss.map(m=>`<span class="pill pill-gray">${escapeHtml(m)}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="fu-ok">كل المستندات المطلوبة مكتملة لجميع الحراس المعروضين ✓</p>'}
+      <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة</button><button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
+    modal.hidden=false;
+  }
+  function followupPrintAll(){
+    const rows=followupAllRows();
+    const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    const proj=document.getElementById('fuProject')?.value||'كل المشاريع';
+    w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>تقرير النواقص</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:14px;color:#111}h2{text-align:center;margin:0 0 4px}.s{text-align:center;color:#555;font-size:12px;margin-bottom:12px}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #999;padding:5px 7px;text-align:start;vertical-align:top}th{background:#e6edf7;text-align:center}td.c{text-align:center}tr{page-break-inside:avoid}.ok{text-align:center;font-size:15px;color:#1b7a4b}@page{size:A4 landscape;margin:8mm}</style></head><body><h2>تقرير نواقص مستندات الحراس</h2><div class="s">${escapeHtml(proj)} · عدد الحراس الناقصين: ${rows.length} · ${escapeHtml(fmtDMY(todayISO()))}</div>${rows.length?`<table><thead><tr><th>#</th><th>اسم الحارس</th><th>المشروع</th><th>عدد الناقص</th><th>المستندات الناقصة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="c">${i+1}</td><td><b>${escapeHtml(r.e.fullname||'')}</b></td><td>${escapeHtml(r.e.project||'')}</td><td class="c">${r.miss.length}</td><td>${r.miss.map(m=>escapeHtml(m)).join('، ')}</td></tr>`).join('')}</tbody></table>`:'<p class="ok">كل المستندات المطلوبة مكتملة ✓</p>'}</body></html>`);
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   }
   function followupBulk(val){
@@ -6966,6 +6991,7 @@
       document.getElementById('fuSearch')?.addEventListener('input',renderFollowup);
       document.getElementById('fuSelectAll')?.addEventListener('click',()=>followupBulk(true));
       document.getElementById('fuClearAll')?.addEventListener('click',()=>followupBulk(false));
+      document.getElementById('fuAllReport')?.addEventListener('click',followupShowAll);
       body.addEventListener('change',ev=>{
         const rowCb=ev.target.closest('input[data-fu-row]');
         if(rowCb){
@@ -6987,7 +7013,8 @@
         if(ev.target===modal){ modal.hidden=true; return; }
         const act=ev.target.closest('[data-fu-act]')?.dataset.fuAct; if(!act) return;
         if(act==='close') modal.hidden=true;
-        else if(act==='print') followupPrintReport();
+        else if(act==='print') (followupRepMode==='all'?followupPrintAll():followupPrintReport());
+        else if(act==='copy' && followupRepMode==='all'){ (navigator.clipboard?.writeText(followupAllText())||Promise.reject()).then(()=>showToast('تم نسخ التقرير')).catch(()=>showToast('تعذر النسخ')); }
         else if(act==='copy'){
           const e=employees.find(x=>x.id===followupRepId); if(!e) return;
           const t=followupReportText(e);
