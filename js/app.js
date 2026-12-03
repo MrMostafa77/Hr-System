@@ -18,6 +18,7 @@
   const PNL_KEY = 'hr_pnl_v1';
   const ARPAY_KEY = 'hr_arpay_v1';
   const SETTLE_KEY = 'hr_settlements_v1';
+  const REQ_KEY = 'hr_emp_requests_v1';
   const ATT_CODES = ['','ح','-','غ','ش','ج','راحة','ط','ض','س','جمع','عيد','ق','إجازة','مرضية'];   // (-) = لم يحضر: لا حضور ولا غياب، يُخصم يومه من الراتب بدون جزاء
   let paySelMode=false; const paySelected=new Set();   // وضع اختيار موظفين لترحيل كشف البنك
   // hold = الراتب الإجمالي لا يدخل إجمالي المسير ولا يُرحَّل على كشف البنك حتى تُلغى الحالة
@@ -48,6 +49,7 @@
   let invoices = [];
   let inventory = {};
   let settlements = [];   // المخالصات المحفوظة للموظفين
+  let empRequests = [];   // طلبات الموظفين المحفوظة (سلفة / إجازة / استئذان / نقل)
   let arPay = {};   // أعمار المديونيات: دفعات العملاء المسدّدة يدويًا {عميل:[{id,date,amount,note}]}
   let pnl = {};   // تقرير الأرباح والخسائر: إدخالات يدوية {شهر:{مشروع:{rev,ops}}}
   let currentView = 'dashboard';
@@ -108,7 +110,8 @@
       inventory: readLocal(INV_KEY, {}),
       pnl: readLocal(PNL_KEY, {}),
       arPay: readLocal(ARPAY_KEY, {}),
-      settlements: readLocal(SETTLE_KEY, [])
+      settlements: readLocal(SETTLE_KEY, []),
+      empRequests: readLocal(REQ_KEY, [])
     };
   }
   function applyState(state){
@@ -129,6 +132,7 @@
     pnl = state?.pnl && typeof state.pnl==='object' && !Array.isArray(state.pnl) ? state.pnl : {};
     arPay = state?.arPay && typeof state.arPay==='object' && !Array.isArray(state.arPay) ? state.arPay : {};
     settlements = Array.isArray(state?.settlements) ? state.settlements : [];
+    empRequests = Array.isArray(state?.empRequests) ? state.empRequests : [];
     syncEmployeeStartDates();
     normalizeEmployeeAccounts();
     contracts.forEach(c=>{ if(c && c.customHtml && c.contractCode) c.customHtml=fixContractHtmlNumber(c.customHtml,c.contractCode); });
@@ -181,7 +185,7 @@
     }catch(_){}
   }
   function currentState(){
-    return {employees,attendance,penalties,coverage,settings,regions,projects,departments,contracts,commencements,projectAccounts,payrollRecords,invoices,inventory,pnl,arPay,settlements};
+    return {employees,attendance,penalties,coverage,settings,regions,projects,departments,contracts,commencements,projectAccounts,payrollRecords,invoices,inventory,pnl,arPay,settlements,empRequests};
   }
   let cloudSaveTimer = null;
   let cloudApplying = false;
@@ -192,7 +196,7 @@
   function persistLocal(){
     writeLocal(STORAGE_KEY,employees); writeLocal(ATT_KEY,attendance);
     writeLocal(PEN_KEY,penalties); writeLocal(COV_KEY,coverage); writeLocal(SET_KEY,settings);
-    writeLocal(REG_KEY,regions); writeLocal(PROJECT_KEY,projects); writeLocal(DEPT_KEY,departments); writeLocal(CONTRACT_KEY,contracts); writeLocal(COMMENCEMENT_KEY,commencements); writeLocal(PROJECT_ACCOUNT_KEY,projectAccounts); writeLocal(PAYROLL_KEY,payrollRecords); writeLocal(INVOICE_KEY,invoices); writeLocal(INV_KEY,inventory); writeLocal(PNL_KEY,pnl); writeLocal(ARPAY_KEY,arPay); writeLocal(SETTLE_KEY,settlements);
+    writeLocal(REG_KEY,regions); writeLocal(PROJECT_KEY,projects); writeLocal(DEPT_KEY,departments); writeLocal(CONTRACT_KEY,contracts); writeLocal(COMMENCEMENT_KEY,commencements); writeLocal(PROJECT_ACCOUNT_KEY,projectAccounts); writeLocal(PAYROLL_KEY,payrollRecords); writeLocal(INVOICE_KEY,invoices); writeLocal(INV_KEY,inventory); writeLocal(PNL_KEY,pnl); writeLocal(ARPAY_KEY,arPay); writeLocal(SETTLE_KEY,settlements); writeLocal(REQ_KEY,empRequests);
   }
   function persistCloud(message='تم حفظ التغييرات بنجاح'){
     persistLocal();
@@ -225,7 +229,7 @@
   function loadAux(){
     const state=localState();
     attendance=state.attendance; penalties=state.penalties; coverage=state.coverage;
-    settings=state.settings; regions=state.regions; projects=state.projects; departments=state.departments||[]; contracts=state.contracts||[]; commencements=state.commencements||[]; projectAccounts=state.projectAccounts||[]; payrollRecords=state.payrollRecords||{}; invoices=state.invoices||[]; inventory=state.inventory||{}; pnl=state.pnl||{}; arPay=state.arPay||{}; settlements=Array.isArray(state.settlements)?state.settlements:[];
+    settings=state.settings; regions=state.regions; projects=state.projects; departments=state.departments||[]; contracts=state.contracts||[]; commencements=state.commencements||[]; projectAccounts=state.projectAccounts||[]; payrollRecords=state.payrollRecords||{}; invoices=state.invoices||[]; inventory=state.inventory||{}; pnl=state.pnl||{}; arPay=state.arPay||{}; settlements=Array.isArray(state.settlements)?state.settlements:[]; empRequests=Array.isArray(state.empRequests)?state.empRequests:[];
     syncEmployeeStartDates();
     normalizeEmployeeAccounts();
     contracts.forEach(c=>{ if(c && c.customHtml && c.contractCode) c.customHtml=fixContractHtmlNumber(c.customHtml,c.contractCode); });
@@ -846,13 +850,13 @@
     const url=URL.createObjectURL(blob),a=document.createElement('a'); a.href=url; a.download=exportFileBase()+'.xls'; document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url); showToast('تم تصدير التبويب بصيغة Excel');
   }
   // وضع «ورقة واحدة كاملة» أثناء طباعة المباشرات والمستندات فقط (يعمل مع زر الطباعة وCtrl+P)
-  window.addEventListener('beforeprint',()=>{ document.body.classList.toggle('print-onepage',['documents','commencements'].includes(currentView)); if(currentView==='documents'){ try{ fitDocPages(); }catch(_){} } });
+  window.addEventListener('beforeprint',()=>{ document.body.classList.toggle('print-onepage',['documents','commencements','requests'].includes(currentView)); if(currentView==='documents'){ try{ fitDocPages(); }catch(_){} } if(currentView==='requests'){ try{ fitReqPages(); }catch(_){} } });
   window.addEventListener('afterprint',()=>{ document.body.classList.remove('print-onepage'); });
   function printCurrentForExport(){
     if(currentView==='contracts'){ downloadContractPdf(); return; }
     // المباشرات والمستندات ورق رسمي A4 كامل (كليشة + علامة مائية): نطبعها بقواعد الطباعة الخاصة بها بدون هوامش إضافية
     if(currentView==='commencements'){ printCurrentCommencement(); return; }
-    if(currentView==='documents'){ window.print(); return; }
+    if(currentView==='documents'||currentView==='requests'){ window.print(); return; }
     const id='exportPrintStyle'; document.getElementById(id)?.remove();
     const st=document.createElement('style'); st.id=id;
     // الأسماء والأرقام كاملة على سطر واحد: نقيس عرض أعرض جدول ثم نختار الاتجاه ونصغّر ليناسب الصفحة
@@ -939,12 +943,13 @@
     const isLandscape=['projects','allprojects','allcontracts','coverage','support'].includes(view);
     st.textContent=`@media print { @page { size: A4 ${isLandscape?'landscape':'portrait'} !important; margin: ${isLandscape?'8mm':'10mm'} !important; } }`;
     document.head.appendChild(st);
-    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory','followup'].forEach(v=>{
+    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory','followup','requests'].forEach(v=>{
       document.getElementById('view-'+v).style.display = (v===view)?'':'none';
     });
     document.querySelectorAll('.navlink[data-view]').forEach(a=>{
       let active = a.dataset.view===view;
       if(view==='reports' && a.dataset.view==='reports') active = (a.dataset.report||'payroll') === (window.currentReport||'payroll');
+      if(view==='requests' && a.dataset.view==='requests') active = (a.dataset.req||'advance') === (window.currentReq||'advance');
       a.classList.toggle('active', active);
     });
     document.getElementById('sidebar').classList.remove('open');
@@ -967,6 +972,7 @@
     if(view==='coverage') renderCoverage();
     if(view==='support') renderSupport();
     if(view==='followup') renderFollowup();
+    if(view==='requests') renderRequests();
     if(view==='documents') renderDocuments();
     if(view==='contracts'){ renderContracts(); setTimeout(fitContractPages,60); }
     if(view==='allcontracts') renderAllContracts();
@@ -996,7 +1002,7 @@
   window.switchView = switchView;
 
   /* ===== تابات التبويبات (تبويب منفصل لكل شاشة مع الحفاظ على بياناتها) ===== */
-  const PJ_TITLES={followup:'متابعة موظفين',inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
+  const PJ_TITLES={requests:'طلبات الموظفين',followup:'متابعة موظفين',inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
   const PJ_REPORTS={payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',pnl:'تقرير الأرباح والخسائر'};
   const PJ_SAVE={add:['form','empForm'],projects:['form','projectForm'],regions:['form','regionForm'],departments:['form','departmentForm'],actions:['form','penaltyForm'],coverage:['form','coverageForm'],contracts:['btn','saveContractBtn'],commencements:['btn','saveCommencementBtn'],projectaccounts:['btn','saveProjectAccountBtn'],sales:['btn','saveInvoiceBtn'],salesorder:['btn','saveOrderBtn']};
   const pjTabs={open:[],dirty:new Set()};
@@ -1078,7 +1084,7 @@
       const view = target.dataset.view;
       if(!view) return;
       ev.preventDefault();
-      if(view==='reports') window.currentReport = target.dataset.report || 'payroll';   // حدّد نوع التقرير قبل فتح التبويب (وإلا يُفتح تبويب الرواتب بالغلط)
+      if(view==='reports') window.currentReport = target.dataset.report || 'payroll'; if(view==='requests') window.currentReq = target.dataset.req || 'advance';   // حدّد نوع التقرير قبل فتح التبويب (وإلا يُفتح تبويب الرواتب بالغلط)
       try{
         if(view==='add' && document.getElementById('f_id')?.value==='' && !pjTabOpen('add')) resetForm();
         expandParentGroup(view);
@@ -1109,7 +1115,7 @@
       ev.preventDefault();
       if(el.classList.contains('nav-group-toggle')) return;
       const view = el.dataset.view;
-      if(view==='reports') window.currentReport = el.dataset.report || 'payroll';
+      if(view==='reports') window.currentReport = el.dataset.report || 'payroll'; if(view==='requests') window.currentReq = el.dataset.req || 'advance';
       if(view==='add' && !document.getElementById('f_id').value && !pjTabOpen('add')){
         resetForm();
       }
@@ -1187,6 +1193,7 @@
       commencements=[];
       projectAccounts=[];
       settlements=[];
+      empRequests=[];
 
       // Keep these system/setup data intact: settings, regions, departments/jobs.
       persistLocal();
@@ -7042,6 +7049,301 @@
     const stEl=document.getElementById('fuStats');
     if(stEl) stEl.innerHTML=`<span class="pill pill-gray">عدد الحراس: <b>${list.length}</b></span><span class="pill pill-gray">مكتمل 100%: <b>${complete}</b></span><span class="pill pill-gray">متوسط الاستكمال: <b>${list.length?Math.round(sum/list.length):0}%</b></span>`;
   }
+  /* ===== طلبات الموظفين (ضمن الآلة الحاسبة): سلفة / إجازة / استئذان / نقل ===== */
+  const REQ_TYPES={
+    advance:{label:'سلفة موظف',title:'طلب سلفة',sub:'طلب سلفة من الشركة مع جدول الأقساط والخصم من الراتب',
+      status:['قيد الدراسة','معتمدة','مرفوضة','مصروفة','مسددة بالكامل'],
+      fields:[
+        {k:'amount',l:'مبلغ السلفة (ريال)',t:'number'},
+        {k:'installments',l:'عدد الأقساط (أشهر)',t:'number'},
+        {k:'startMonth',l:'بداية الخصم (شهر)',t:'month'},
+        {k:'reason',l:'سبب السلفة',t:'select',o:['ظرف طارئ','علاج','إيجار / سكن','تعليم','سداد التزامات','أخرى']},
+        {k:'reasonText',l:'تفاصيل السبب',t:'text'},
+        {k:'payMethod',l:'طريقة الصرف',t:'select',o:['تحويل بنكي','نقداً']}]},
+    leave:{label:'طلب إجازة',title:'طلب إجازة',sub:'طلب إجازة موظف مع احتساب الأيام وتاريخ العودة',
+      status:['قيد الدراسة','معتمد','مرفوض'],
+      fields:[
+        {k:'leaveType',l:'نوع الإجازة',t:'select',o:['سنوية','مرضية','بدون راتب','اضطرارية','زواج','وفاة','حج','أخرى']},
+        {k:'from',l:'من تاريخ',t:'date'},
+        {k:'to',l:'إلى تاريخ',t:'date'},
+        {k:'replacement',l:'الموظف البديل (اختياري)',t:'emp'},
+        {k:'phone',l:'جوال التواصل أثناء الإجازة',t:'tel'},
+        {k:'reasonText',l:'السبب / ملاحظات',t:'text'}]},
+    permit:{label:'طلب استئذان',title:'طلب استئذان',sub:'طلب استئذان خلال الدوام مع احتساب المدة',
+      status:['قيد الدراسة','معتمد','مرفوض'],
+      fields:[
+        {k:'permitType',l:'نوع الاستئذان',t:'select',o:['ظرف شخصي','مراجعة جهة رسمية','موعد طبي','ظرف عائلي','أخرى']},
+        {k:'fromTime',l:'من الساعة',t:'time'},
+        {k:'toTime',l:'إلى الساعة',t:'time'},
+        {k:'reasonText',l:'السبب',t:'text'}]},
+    transfer:{label:'طلب نقل موظف',title:'طلب نقل موظف',sub:'نقل موظف من مشروعه الحالي إلى مشروع آخر',
+      status:['قيد الدراسة','معتمد','مرفوض','تم التنفيذ'],
+      fields:[
+        {k:'toProject',l:'النقل إلى مشروع',t:'proj'},
+        {k:'effective',l:'تاريخ سريان النقل',t:'date'},
+        {k:'reasonText',l:'سبب النقل',t:'text'}]}
+  };
+  let reqDraft=null, reqBuiltType=null;
+  const rqPad=n=>String(n).padStart(2,'0');
+  const rqNum=v=>{ const n=parseFloat(v); return isFinite(n)?n:0; };
+  function rqAddDays(iso,k){ const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()+k); return d.getFullYear()+'-'+rqPad(d.getMonth()+1)+'-'+rqPad(d.getDate()); }
+  function rqDiffDays(a,b){ return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/86400000); }
+  function rqAddMonths(ym,k){ let [y,m]=String(ym).split('-').map(Number); m+=k; y+=Math.floor((m-1)/12); m=((m-1)%12+12)%12+1; return y+'-'+rqPad(m); }
+  function rqDay(iso){ try{ return iso?new Date(iso+'T00:00:00').toLocaleDateString('ar-SA-u-ca-gregory',{weekday:'long'}):''; }catch(_){ return ''; } }
+  function rqType(){ const t=window.currentReq; return REQ_TYPES[t]?t:'advance'; }
+  function rqNewDraft(type){
+    const today=todayISO(), nextMonth=rqAddMonths(today.slice(0,7),1);
+    const base={id:'',type,empId:'',date:today,status:'قيد الدراسة',notes:''};
+    if(type==='advance') Object.assign(base,{amount:'',installments:'1',startMonth:nextMonth,reason:'ظرف طارئ',reasonText:'',payMethod:'تحويل بنكي'});
+    if(type==='leave') Object.assign(base,{leaveType:'سنوية',from:'',to:'',replacement:'',phone:'',reasonText:''});
+    if(type==='permit') Object.assign(base,{permitType:'ظرف شخصي',fromTime:'',toTime:'',reasonText:''});
+    if(type==='transfer') Object.assign(base,{toProject:'',effective:'',reasonText:''});
+    return base;
+  }
+  function rqEmp(d){
+    const e=employees.find(x=>x.id===d.empId);
+    return e||{fullname:d.empName||'',idnum:d.empIdnum||'',empcode:d.empCode||'',jobtitle:d.empJob||'',project:d.empProject||'',region:d.empRegion||''};
+  }
+  function rqGross(e){ return rqNum(e.basicsalary)+rqNum(e.housing)+rqNum(e.transport)+rqNum(e.otherallow); }
+  // خطة السلفة: القسط الشهري وجدول الخصم (آخر قسط يستوعب فرق التقريب)
+  function rqAdvPlan(d){
+    const amount=Math.max(0,rqNum(d.amount)), n=Math.max(1,Math.floor(rqNum(d.installments))||1);
+    const monthly=Math.round(amount/n*100)/100;
+    const start=/^\d{4}-\d{2}$/.test(d.startMonth||'')?d.startMonth:rqAddMonths(todayISO().slice(0,7),1);
+    const rows=[]; let left=amount;
+    for(let i=0;i<n;i++){ const amt=(i===n-1)?Math.round(left*100)/100:monthly; left=Math.round((left-amt)*100)/100; rows.push({ym:rqAddMonths(start,i),amt,left}); }
+    return {amount,n,monthly,start,end:rows.length?rows[rows.length-1].ym:start,rows};
+  }
+  // المتبقي من السلف القائمة (معتمدة/مصروفة) للموظف، بدون السلفة المفتوحة حالياً
+  function rqOutstanding(empId,exceptId){
+    const cur=todayISO().slice(0,7); let total=0, count=0;
+    (empRequests||[]).filter(r=>r&&r.type==='advance'&&r.empId===empId&&r.id!==exceptId&&['معتمدة','مصروفة'].includes(r.status)).forEach(r=>{
+      const p=rqAdvPlan(r); const paid=p.rows.filter(x=>x.ym<cur).reduce((s,x)=>s+x.amt,0);
+      const rest=Math.max(0,Math.round((p.amount-paid)*100)/100); if(rest>0){ total+=rest; count++; }
+    });
+    return {total,count};
+  }
+  function rqLeaveCalc(d){
+    if(!d.from||!d.to||d.to<d.from) return {days:0,ret:''};
+    return {days:rqDiffDays(d.from,d.to)+1,ret:rqAddDays(d.to,1)};
+  }
+  function rqPermitCalc(d){
+    if(!d.fromTime||!d.toTime) return {min:0,txt:''};
+    const [a,b]=d.fromTime.split(':').map(Number), [c,e]=d.toTime.split(':').map(Number);
+    const min=(c*60+e)-(a*60+b); if(min<=0) return {min:0,txt:''};
+    const h=Math.floor(min/60), m=min%60; return {min,txt:(h?h+' ساعة':'')+(h&&m?' و ':'')+(m?m+' دقيقة':'')};
+  }
+  function rqStatusMark(d){
+    const ok=['معتمدة','معتمد','مصروفة','مسددة بالكامل','تم التنفيذ'].includes(d.status), no=['مرفوضة','مرفوض'].includes(d.status);
+    return `<tr><th style="width:22%">قرار الإدارة</th><td>${ok?'☑':'☐'} موافقة &nbsp;&nbsp;&nbsp; ${no?'☑':'☐'} رفض &nbsp;&nbsp;&nbsp; <span style="opacity:.8">(${escapeHtml(d.status||'')})</span></td></tr><tr><th>ملاحظات الإدارة</th><td>${d.notes?escapeHtml(d.notes):'&nbsp;'}</td></tr>`;
+  }
+  function rqBuildForm(){
+    const type=rqType(), T=REQ_TYPES[type];
+    const ctl=f=>{
+      if(f.t==='select') return `<select data-k="${f.k}">${f.o.map(o=>`<option value="${escapeAttr(o)}">${escapeHtml(o)}</option>`).join('')}</select>`;
+      if(f.t==='emp') return `<select data-k="${f.k}" data-emp-sel="1"></select>`;
+      if(f.t==='proj'){ const names=[...new Set((projects||[]).map(p=>String(p.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')); return `<select data-k="${f.k}"><option value="">— اختر المشروع —</option>${names.map(n=>`<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('')}</select>`; }
+      const ty=f.t==='number'?'number" min="0" step="0.01':f.t;
+      return `<input type="${ty}" data-k="${f.k}">`;
+    };
+    document.getElementById('reqForm').innerHTML=
+      `<div class="field"><label>الموظف</label><select data-k="empId" data-emp-sel="1"></select></div>`+
+      `<div class="field"><label>تاريخ الطلب</label><input type="date" data-k="date"></div>`+
+      T.fields.map(f=>`<div class="field"><label>${f.l}</label>${ctl(f)}</div>`).join('')+
+      `<div class="field"><label>حالة الطلب</label><select data-k="status">${T.status.map(s=>`<option>${s}</option>`).join('')}</select></div>`+
+      `<div class="field"><label>ملاحظات الإدارة</label><input type="text" data-k="notes"></div>`;
+    document.querySelectorAll('#reqForm select[data-emp-sel]').forEach(el=>refreshEmpSelect(el, el.dataset.k==='empId'?'— اختر الموظف —':'— بدون —'));
+    reqBuiltType=type;
+  }
+  function rqFillForm(){
+    document.querySelectorAll('#reqForm [data-k]').forEach(el=>{ el.value=reqDraft[el.dataset.k]==null?'':reqDraft[el.dataset.k]; });
+  }
+  function rqInfo(){
+    const box=document.getElementById('reqInfo'); if(!box) return;
+    const d=reqDraft, e=rqEmp(d), rows=[];
+    const row=(a,b,warn)=>rows.push(`<div class="${warn?'warn':''}"><span>${a}</span><b>${b}</b></div>`);
+    if(d.empId){
+      if(e.jobtitle) row('المسمى الوظيفي',escapeHtml(e.jobtitle));
+      if(e.project) row('المشروع الحالي',escapeHtml(e.project));
+    }
+    if(d.type==='advance'){
+      const p=rqAdvPlan(d), g=rqGross(e), out=d.empId?rqOutstanding(d.empId,d.id):{total:0,count:0};
+      if(g>0) row('إجمالي الراتب',docNum(g)+' ريال');
+      row('القسط الشهري',docNum(p.monthly)+' ريال');
+      row('مدة الخصم',`${p.n} شهر (من ${escapeHtml(monthLabel(p.start))} إلى ${escapeHtml(monthLabel(p.end))})`);
+      if(g>0 && p.amount>0){ const pct=p.monthly/g*100; row('القسط من الراتب',pct.toFixed(1)+'%',pct>25); }
+      if(out.total>0) row('سلف قائمة على الموظف',docNum(out.total)+' ريال ('+out.count+')',true);
+      if(g>0 && p.amount>g) row('تنبيه','مبلغ السلفة أكبر من إجمالي الراتب',true);
+    }else if(d.type==='leave'){
+      const c=rqLeaveCalc(d);
+      row('عدد الأيام',c.days?c.days+' يوم':'—');
+      row('تاريخ العودة',c.ret?fmtDMY(c.ret)+' ('+rqDay(c.ret)+')':'—');
+      if(d.from&&d.to&&d.to<d.from) row('تنبيه','تاريخ النهاية قبل البداية',true);
+    }else if(d.type==='permit'){
+      const c=rqPermitCalc(d);
+      row('مدة الاستئذان',c.txt||'—');
+      if(d.fromTime&&d.toTime&&!c.min) row('تنبيه','وقت النهاية يجب أن يكون بعد البداية',true);
+    }else if(d.type==='transfer'){
+      if(d.toProject && e.project && String(d.toProject).trim()===String(e.project).trim()) row('تنبيه','المشروع الجديد هو نفسه المشروع الحالي',true);
+    }
+    box.innerHTML=rows.join('');
+  }
+  function rqSheetBody(d){
+    const e=rqEmp(d), co=docCompany(), dt=d.date?fmtDMY(d.date):'';
+    const dayLine=iso=>iso?`${fmtDMY(iso)} <small>(${escapeHtml(rqDay(iso))})</small>`:blank('');
+    const cell=(a,b)=>`<th>${a}</th><td>${b}</td>`;
+    const greet=`<p>السادة / ${blank(co)} المحترمين</p><p>السلام عليكم ورحمة الله وبركاته،</p>`;
+    const T=REQ_TYPES[d.type];
+    if(d.type==='advance'){
+      const p=rqAdvPlan(d), g=rqGross(e), out=d.empId?rqOutstanding(d.empId,d.id):{total:0,count:0};
+      const words=p.amount>0?`فقط ${arabicAmountWords(p.amount)} لا غير`:'';
+      const reason=[d.reason,d.reasonText].filter(Boolean).join(' - ');
+      const shown=p.rows.slice(0,12);
+      const sched=p.amount>0?`<table class="doc-mini-table doc-grid-table"><thead><tr><th style="width:8%">م</th><th>شهر الخصم</th><th>القسط (ريال)</th><th>المتبقي بعد الخصم (ريال)</th></tr></thead><tbody>${shown.map((r,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(monthLabel(r.ym))}</td><td>${docNum(r.amt)}</td><td>${docNum(r.left)}</td></tr>`).join('')}${p.rows.length>12?`<tr><td colspan="4">... وباقي الأقساط (${p.rows.length-12}) بنفس النمط حتى ${escapeHtml(monthLabel(p.end))}</td></tr>`:''}</tbody></table>`:'';
+      return `${greet}
+        <p>أتقدم أنا الموظف الموضحة بياناتي أدناه بطلب سلفة مالية بمبلغ <b>${p.amount>0?docNum(p.amount):'.........'}</b> ريال ${words?'('+escapeHtml(words)+')':''}${reason?' وذلك بسبب: '+escapeHtml(reason):''}.</p>
+        ${docEmpTable(e,[['تاريخ الطلب',dt],['إجمالي الراتب',g>0?docNum(g)+' ريال':'']])}
+        <table class="doc-mini-table"><tbody>
+          <tr>${cell('مبلغ السلفة',p.amount>0?docNum(p.amount)+' ريال':blank(''))}${cell('عدد الأقساط',p.n+' شهر')}</tr>
+          <tr>${cell('القسط الشهري',docNum(p.monthly)+' ريال')}${cell('طريقة الصرف',escapeHtml(d.payMethod||''))}</tr>
+          <tr>${cell('بداية الخصم',escapeHtml(monthLabel(p.start)))}${cell('نهاية الخصم',escapeHtml(monthLabel(p.end)))}</tr>
+          ${out.total>0?`<tr>${cell('سلف قائمة سابقة',docNum(out.total)+' ريال')}${cell('','')}</tr>`:''}
+        </tbody></table>
+        ${sched}
+        <p>وأفوّض الشركة بخصم الأقساط المبينة أعلاه من راتبي الشهري، وفي حال انتهاء خدماتي لأي سبب قبل السداد الكامل يحق للشركة خصم المبلغ المتبقي من مستحقاتي النهائية، وهذا إقرار مني بذلك،،،</p>
+        ${docSign(['اسم الموظف: '+escapeHtml(e.fullname||'.................'),'التوقيع','البصمة'])}
+        <table class="doc-mini-table"><tbody>${rqStatusMark(d)}</tbody></table>
+        ${docSign(['المدير المباشر','الموارد البشرية','الحسابات','المدير العام'])}`;
+    }
+    if(d.type==='leave'){
+      const c=rqLeaveCalc(d), rep=employees.find(x=>x.id===d.replacement);
+      return `${greet}
+        <p>أرجو التكرم بالموافقة على منحي إجازة وفق البيانات الموضحة أدناه:</p>
+        ${docEmpTable(e)}
+        <table class="doc-mini-table"><tbody>
+          <tr>${cell('تاريخ الطلب',dt)}${cell('نوع الإجازة',escapeHtml(d.leaveType||''))}</tr>
+          <tr>${cell('من تاريخ',dayLine(d.from))}${cell('إلى تاريخ',dayLine(d.to))}</tr>
+          <tr>${cell('عدد الأيام',c.days?c.days+' يوم':blank(''))}${cell('تاريخ العودة للعمل',dayLine(c.ret))}</tr>
+          <tr>${cell('الموظف البديل',rep?escapeHtml(rep.fullname):blank(''))}${cell('جوال التواصل أثناء الإجازة',d.phone?escapeHtml(d.phone):blank(''))}</tr>
+          <tr><th>السبب / ملاحظات</th><td colspan="3">${d.reasonText?escapeHtml(d.reasonText):'&nbsp;'}</td></tr>
+        </tbody></table>
+        <p>وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>
+        ${docSign(['اسم الموظف: '+escapeHtml(e.fullname||'.................'),'التوقيع'])}
+        <table class="doc-mini-table"><tbody>${rqStatusMark(d)}</tbody></table>
+        ${docSign(['المدير المباشر','الموارد البشرية','المدير العام'])}`;
+    }
+    if(d.type==='permit'){
+      const c=rqPermitCalc(d);
+      return `${greet}
+        <p>أرجو التكرم بالموافقة على استئذاني خلال ساعات الدوام وفق البيانات الموضحة أدناه:</p>
+        ${docEmpTable(e)}
+        <table class="doc-mini-table"><tbody>
+          <tr>${cell('تاريخ الاستئذان',dayLine(d.date))}${cell('نوع الاستئذان',escapeHtml(d.permitType||''))}</tr>
+          <tr>${cell('من الساعة',d.fromTime?escapeHtml(d.fromTime):blank(''))}${cell('إلى الساعة',d.toTime?escapeHtml(d.toTime):blank(''))}</tr>
+          <tr><th>مدة الاستئذان</th><td colspan="3">${c.txt?escapeHtml(c.txt):blank('')}</td></tr>
+          <tr><th>السبب</th><td colspan="3">${d.reasonText?escapeHtml(d.reasonText):'&nbsp;'}</td></tr>
+        </tbody></table>
+        <p>وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>
+        ${docSign(['اسم الموظف: '+escapeHtml(e.fullname||'.................'),'التوقيع'])}
+        <table class="doc-mini-table"><tbody>${rqStatusMark(d)}</tbody></table>
+        ${docSign(['المدير المباشر','الموارد البشرية'])}`;
+    }
+    // transfer
+    const toP=(projects||[]).find(x=>String(x.name||'').trim()===String(d.toProject||'').trim());
+    return `${greet}
+      <p>أرجو التكرم بالموافقة على نقل الموظف الموضحة بياناته أدناه وفق التفاصيل التالية:</p>
+      ${docEmpTable(e)}
+      <table class="doc-mini-table"><tbody>
+        <tr>${cell('تاريخ الطلب',dt)}${cell('تاريخ سريان النقل',d.effective?dayLine(d.effective):blank(''))}</tr>
+        <tr>${cell('المشروع الحالي',escapeHtml(e.project||''))||''}${cell('المنطقة الحالية',escapeHtml(e.region||''))}</tr>
+        <tr>${cell('المشروع المنقول إليه',d.toProject?escapeHtml(d.toProject):blank(''))}${cell('المنطقة الجديدة',toP&&toP.region?escapeHtml(toP.region):blank(''))}</tr>
+        <tr><th>سبب النقل</th><td colspan="3">${d.reasonText?escapeHtml(d.reasonText):'&nbsp;'}</td></tr>
+      </tbody></table>
+      <p>وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>
+      ${docSign(['اسم الموظف: '+escapeHtml(e.fullname||'.................'),'التوقيع'])}
+      <table class="doc-mini-table"><tbody>${rqStatusMark(d)}</tbody></table>
+      ${docSign(['مدير المشروع الحالي','مدير المشروع الجديد','الموارد البشرية','المدير العام'])}`;
+  }
+  function rqRenderSheet(){
+    const sheet=document.getElementById('reqSheet'); if(!sheet||!reqDraft) return;
+    sheet.innerHTML=docPage(REQ_TYPES[reqDraft.type].title, rqSheetBody(reqDraft), {noDate:true});
+    fitReqPages();
+  }
+  function fitReqPages(){
+    document.querySelectorAll('#reqSheet .fj-doc-page').forEach(pg=>{
+      const c=pg.querySelector('.fj-doc-content'); if(!c) return;
+      c.style.fontSize=''; c.style.lineHeight=''; c.style.paddingTop=''; c.style.paddingBottom='';
+      const limit=pg.clientHeight; let fs=13.5, guard=0;
+      while(c.scrollHeight>limit && fs>9 && guard++<40){
+        fs-=0.25; c.style.fontSize=fs+'px'; c.style.lineHeight=(fs>11?1.75:1.6);
+        if(fs<12.5){ c.style.paddingTop='38mm'; c.style.paddingBottom='20mm'; }
+      }
+    });
+  }
+  function rqSummary(r){
+    if(r.type==='advance'){ const p=rqAdvPlan(r); return `${docNum(p.amount)} ريال · ${p.n} قسط`; }
+    if(r.type==='leave'){ const c=rqLeaveCalc(r); return `${r.leaveType||''} · ${c.days||0} يوم`; }
+    if(r.type==='permit'){ const c=rqPermitCalc(r); return `${r.permitType||''}${c.txt?' · '+c.txt:''}`; }
+    return `إلى: ${r.toProject||'—'}`;
+  }
+  function rqRenderSaved(){
+    const box=document.getElementById('reqSaved'); if(!box) return;
+    const list=(empRequests||[]).filter(r=>r&&r.type===reqDraft.type).sort((a,b)=>String(b.savedAt||'').localeCompare(String(a.savedAt||''))).slice(0,40);
+    box.innerHTML=list.length?list.map(r=>`<div class="req-row${r.id===reqDraft.id?' is-open':''}"><div><b>${escapeHtml(r.empName||'—')}</b><small>${r.date?escapeHtml(fmtDMY(r.date)):''} · ${escapeHtml(rqSummary(r))}</small></div><span class="pill pill-gray">${escapeHtml(r.status||'')}</span><button type="button" class="small-btn" data-rq-open="${escapeAttr(r.id)}">فتح</button><button type="button" class="small-btn" data-rq-del="${escapeAttr(r.id)}">حذف</button></div>`).join(''):'<div class="req-none">لا توجد طلبات محفوظة</div>';
+  }
+  function rqRefreshAll(){ rqInfo(); rqRenderSheet(); rqRenderSaved(); }
+  function renderRequests(){
+    const type=rqType(), T=REQ_TYPES[type];
+    if(!reqDraft || reqDraft.type!==type) reqDraft=rqNewDraft(type);
+    document.getElementById('reqTitle').textContent=T.title;
+    document.getElementById('reqSub').textContent=T.sub;
+    document.getElementById('reqTypes').innerHTML=Object.keys(REQ_TYPES).map(k=>`<button type="button" class="btn btn-sm${k===type?' btn-primary':''}" data-rq-type="${k}">${REQ_TYPES[k].label}</button>`).join('');
+    rqBuildForm(); rqFillForm(); rqRefreshAll();
+  }
+  function rqValidate(d){
+    if(!d.empId) return 'اختر الموظف أولاً';
+    if(d.type==='advance'){ if(rqAdvPlan(d).amount<=0) return 'أدخل مبلغ السلفة'; if(rqNum(d.installments)<1) return 'عدد الأقساط يجب أن يكون 1 على الأقل'; }
+    if(d.type==='leave'){ if(!d.from||!d.to) return 'حدد تاريخ بداية ونهاية الإجازة'; if(d.to<d.from) return 'تاريخ نهاية الإجازة قبل البداية'; }
+    if(d.type==='permit'){ if(!rqPermitCalc(d).min) return 'حدد وقت البداية والنهاية بشكل صحيح'; }
+    if(d.type==='transfer'){ if(!d.toProject) return 'اختر المشروع المنقول إليه'; }
+    return '';
+  }
+  document.getElementById('reqForm')?.addEventListener('input',ev=>{
+    const el=ev.target.closest('[data-k]'); if(!el||!reqDraft) return;
+    reqDraft[el.dataset.k]=el.value; rqRefreshAll();
+  });
+  document.getElementById('reqForm')?.addEventListener('change',ev=>{
+    const el=ev.target.closest('[data-k]'); if(!el||!reqDraft) return;
+    reqDraft[el.dataset.k]=el.value; rqRefreshAll();
+  });
+  document.getElementById('reqTypes')?.addEventListener('click',ev=>{
+    const b=ev.target.closest('[data-rq-type]'); if(!b) return;
+    window.currentReq=b.dataset.rqType; reqDraft=null; switchView('requests');
+  });
+  document.getElementById('reqNew')?.addEventListener('click',()=>{ reqDraft=rqNewDraft(rqType()); rqFillForm(); rqRefreshAll(); });
+  document.getElementById('reqPrintBtn')?.addEventListener('click',()=>window.print());
+  document.getElementById('reqSave')?.addEventListener('click',()=>{
+    const d=reqDraft; if(!d) return;
+    const err=rqValidate(d); if(err){ showToast(err); return; }
+    const e=employees.find(x=>x.id===d.empId)||{};
+    const rec={...d, empName:e.fullname||'', empIdnum:e.idnum||'', empCode:e.empcode||'', empJob:e.jobtitle||'', empProject:e.project||'', empRegion:e.region||'', savedAt:new Date().toISOString()};
+    const ex=d.id?empRequests.find(x=>x.id===d.id):null;
+    if(ex) Object.assign(ex,rec); else { rec.id='rq'+Date.now().toString(36)+Math.random().toString(36).slice(2,5); empRequests.unshift(rec); }
+    reqDraft={...rec};
+    persistCloud('تم حفظ الطلب'); rqRefreshAll();
+  });
+  document.getElementById('reqSaved')?.addEventListener('click',ev=>{
+    const o=ev.target.closest('[data-rq-open]'), x=ev.target.closest('[data-rq-del]');
+    if(o){ const r=empRequests.find(z=>z.id===o.dataset.rqOpen); if(!r) return; reqDraft={...r}; rqFillForm(); rqRefreshAll(); }
+    else if(x){
+      const r=empRequests.find(z=>z.id===x.dataset.rqDel); if(!r) return;
+      if(!confirm('حذف هذا الطلب نهائياً؟')) return;
+      empRequests=empRequests.filter(z=>z.id!==r.id);
+      if(reqDraft && reqDraft.id===r.id) reqDraft=rqNewDraft(rqType());
+      persistCloud('تم حذف الطلب'); rqFillForm(); rqRefreshAll();
+    }
+  });
+
   function renderSupport(){
     const sec=document.getElementById('supSection'); if(!sec) return;
     const ps=document.getElementById('supFProject');

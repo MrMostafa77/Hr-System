@@ -3165,3 +3165,31 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .kf-table th{text-align:center;font-size:12.5px}
 .kf-table td{height:27px;text-align:center}
 .kf-table{margin:0 0 6px!important}
+
+/* ===== طلبات الموظفين (سلفة / إجازة / استئذان / نقل) ===== */
+.req-layout{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+@media(max-width:1000px){.req-layout{grid-template-columns:1fr}}
+.req-side{padding:14px;display:flex;flex-direction:column;gap:10px}
+.req-types{display:flex;gap:6px;flex-wrap:wrap}
+.req-actions{display:flex;gap:8px;flex-wrap:wrap}
+.req-info{display:flex;flex-direction:column;gap:5px;font-size:12px}
+.req-info>div{display:flex;justify-content:space-between;gap:8px;background:rgba(128,140,160,.14);border-radius:8px;padding:6px 10px}
+.req-info>div.warn{background:rgba(217,164,65,.22);color:inherit}
+.req-info span{color:var(--ink-soft)}
+.req-saved{font-size:12px}
+.req-row{display:grid;grid-template-columns:1fr auto auto auto;gap:6px;align-items:center;padding:7px 0;border-bottom:1px solid rgba(128,140,160,.22)}
+.req-row.is-open{background:rgba(128,140,160,.12)}
+.req-row small{display:block;color:var(--ink-soft);font-size:11px}
+.req-none{color:var(--ink-soft);padding:8px 0}
+#view-requests .doc-sheet{max-width:none;margin:0;font-size:inherit;line-height:inherit}
+#view-requests .doc-sheet-wrap{background:transparent;overflow:auto}
+@media print{
+  #view-requests, #view-requests .req-layout, #view-requests .doc-sheet-wrap, #view-requests #reqSheet, #view-requests #reqSheet *{visibility:visible !important}
+  #view-requests{display:block !important;position:absolute;inset:0;width:100%;padding:0 !important;margin:0 !important;background:#fff !important}
+  #view-requests .topbar, #view-requests .req-side, #view-requests .no-print{display:none !important}
+  #view-requests .req-layout{display:block !important}
+  #view-requests .doc-sheet-wrap{padding:0 !important;border:0 !important;overflow:visible !important}
+  body.print-onepage #view-requests{position:static !important;inset:auto !important;width:210mm !important;max-width:210mm !important;margin:0 !important;padding:0 !important;background:#fff !important}
+  body.print-onepage #view-requests .req-layout{display:block !important}
+  body.print-onepage #view-requests .doc-sheet-wrap, body.print-onepage #view-requests #reqSheet{max-width:none !important;width:210mm !important;margin:0 !important;padding:0 !important;border:0 !important;min-height:0 !important;overflow:visible !important;background:transparent !important}
+}

@@ -87,7 +87,8 @@
     finance.arPay = state.arPay && typeof state.arPay === 'object' && !Array.isArray(state.arPay) ? state.arPay : {};
     finance.pnl = state.pnl && typeof state.pnl === 'object' && !Array.isArray(state.pnl) ? state.pnl : {};
     finance.settlements = Array.isArray(state.settlements) ? state.settlements : [];
-    delete general.payrollRecords; delete general.projectAccounts; delete general.invoices; delete general.inventory; delete general.pnl; delete general.arPay; delete general.settlements;
+    finance.empRequests = Array.isArray(state.empRequests) ? state.empRequests : [];
+    delete general.payrollRecords; delete general.projectAccounts; delete general.invoices; delete general.inventory; delete general.pnl; delete general.arPay; delete general.settlements; delete general.empRequests;
 
     general.schema = 2;
     finance.schema = 2;
@@ -121,7 +122,7 @@
   function merge(general, finance){
     const state = { ...(general || {}) };
     delete state.schema;
-    if(!finance) return { ...state, payrollRecords: {}, projectAccounts: [], invoices: [], inventory: {}, pnl: {}, arPay: {}, settlements: [] };
+    if(!finance) return { ...state, payrollRecords: {}, projectAccounts: [], invoices: [], inventory: {}, pnl: {}, arPay: {}, settlements: [], empRequests: [] };
     state.employees = mergeList(state.employees, finance.employees);
     state.projects = (Array.isArray(state.projects) ? state.projects : []).map(p => mergeProject(p, finance.projects && finance.projects[p.id]));
     state.coverage = mergeList(state.coverage, finance.coverage);
@@ -133,6 +134,7 @@
     state.pnl = finance.pnl || {};
     state.arPay = finance.arPay || {};
     state.settlements = finance.settlements || [];
+    state.empRequests = finance.empRequests || [];
     return state;
   }
 

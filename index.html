@@ -88,6 +88,10 @@
         <div class="nav-submenu">
           <a class="navlink nav-child" data-view="projectaccounts" data-scroll="hd-eos-card"><span>حاسبة مكافأة نهاية الخدمة</span></a>
           <a class="navlink nav-child" data-view="projectaccounts" data-scroll="hd-leave-card"><span>حاسبة الإجازات السنوية</span></a>
+          <a class="navlink nav-child" data-view="requests" data-req="advance"><span>سلفة موظف</span></a>
+          <a class="navlink nav-child" data-view="requests" data-req="leave"><span>طلب إجازة</span></a>
+          <a class="navlink nav-child" data-view="requests" data-req="permit"><span>طلب استئذان</span></a>
+          <a class="navlink nav-child" data-view="requests" data-req="transfer"><span>طلب نقل موظف</span></a>
         </div>
       </div>
 
@@ -1102,6 +1106,21 @@
       <datalist id="invSupplierList"></datalist>
       <datalist id="invItemList"></datalist>
       <datalist id="invEmpList"></datalist>
+    </section>
+
+    <!-- ===== طلبات الموظفين: سلفة / إجازة / استئذان / نقل ===== -->
+    <section id="view-requests" style="display:none">
+      <div class="topbar"><div class="pagetitle"><h1 id="reqTitle">طلبات الموظفين</h1><p id="reqSub"></p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button><button class="btn btn-primary" id="reqPrintBtn">طباعة الطلب</button></div></div>
+      <div class="req-layout">
+        <div class="card req-side no-print">
+          <div class="req-types" id="reqTypes"></div>
+          <div id="reqForm"></div>
+          <div class="req-actions"><button type="button" class="btn btn-primary" id="reqSave">💾 حفظ الطلب</button><button type="button" class="btn" id="reqNew">طلب جديد</button></div>
+          <div class="req-info" id="reqInfo"></div>
+          <div class="req-saved"><b>الطلبات المحفوظة</b><div id="reqSaved"></div></div>
+        </div>
+        <div class="doc-sheet-wrap"><div class="doc-sheet" id="reqSheet"></div></div>
+      </div>
     </section>
 
     <section id="view-documents" style="display:none">
