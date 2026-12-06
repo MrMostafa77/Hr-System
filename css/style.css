@@ -3114,7 +3114,7 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 @media(max-width:800px){.emp-status-row{grid-template-columns:1fr}.emp-status-details .emp-status-actions{white-space:normal;flex-wrap:wrap}}
 
 /* ===== متابعة موظفين ===== */
-#fuSection .fu-filters{display:flex;flex-wrap:nowrap;align-items:center;gap:8px}
+#fuSection .fu-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 #fuSection .fu-filters select,#fuSection .fu-filters input[type=text]{width:auto;flex:0 1 210px;min-width:120px}
 #fuSection .fu-filters .btn{flex:0 0 auto;white-space:nowrap}
 .fu-stats{display:flex;gap:6px;flex-wrap:nowrap;margin-inline-start:auto}
@@ -3193,3 +3193,4 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
   body.print-onepage #view-requests .req-layout{display:block !important}
   body.print-onepage #view-requests .doc-sheet-wrap, body.print-onepage #view-requests #reqSheet{max-width:none !important;width:210mm !important;margin:0 !important;padding:0 !important;border:0 !important;min-height:0 !important;overflow:visible !important;background:transparent !important}
 }
+.fu-table tbody tr.is-sel td{background:rgba(37,99,235,.08)}
