@@ -5059,7 +5059,8 @@
     const projectQ=document.getElementById('attProjectFilter')?.value||'';
     const statusQ=document.getElementById('attStatusFilter')?.value||'';
     const statusCols=statusQ?attColumns():null, endCols=attColumns();
-    return attBaseList().filter(e=>{
+    const baseAll=attBaseList();
+    const main=baseAll.filter(e=>{
       if(empStoppedForCols(e,endCols)) return false;   // انتهى عمله قبل هذه الفترة (إيقاف/استقالة/تغيب)
       const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
       if(!((!searchQ || name.includes(searchQ) || code.includes(searchQ)) &&
@@ -5073,6 +5074,27 @@
       }
       return true;
     });
+    // الحارس المغطّي من مشروع آخر يظهر في كشف المشروع الذي غطّاه (للأيام التي غطّى فيها فقط، للعرض فقط)
+    if(projectQ && endCols.length){
+      const first=endCols[0].iso, last=endCols[endCols.length-1].iso, days=new Map();
+      (coverage||[]).forEach(c=>{
+        const d=String(c.date||'').slice(0,10);
+        if(String(c.location||'').trim()!==String(projectQ).trim() || d<first || d>last) return;
+        const gid=String(covGuardAttId(c)||''); if(!gid) return;
+        if(!days.has(gid)) days.set(gid,new Set()); days.get(gid).add(d);
+      });
+      const have=new Set(main.map(x=>String(x.id)));
+      baseAll.forEach(e=>{
+        const id=String(e.id); if(have.has(id) || !days.has(id)) return;
+        const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
+        if(searchQ && !(name.includes(searchQ)||code.includes(searchQ))) return;
+        if(regionQ && String(e.region||'')!==regionQ) return;
+        const gd=days.get(id);
+        if(statusQ && statusQ!=='ط' && statusQ!=='دوام') return;
+        main.push({...e,isCov:true,covLabel:'تغطية في هذا المشروع — من مشروع '+(e.project||'—'),__guestDays:gd});
+      });
+    }
+    return main;
   }
   function renderAttendance(){
     const monthInput = document.getElementById('attMonth');
@@ -5100,17 +5122,18 @@
     if(list.length===0){ body.innerHTML = '<tr><td colspan="60" class="empty-note">لا توجد نتائج مطابقة.</td></tr>'; return; }
     const anchorYm = cols.length ? cols[0].ym : currentMonthStr();
     body.innerHTML = list.map(e=>{
-      const sum = attSummaryForCols(cols, e.id);
+      const gdays=e.__guestDays||null;
+      const sum = gdays ? {'ح':0,'غ':0,'ط':gdays.size,'ج':0,'راحة':0,'ض':0,'س':0,'جمع':0} : attSummaryForCols(cols, e.id);
       let cells = `<td class="name-col">${escapeHtml(e.fullname)}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}</td>
         <td class="mono">${escapeHtml(e.empcode||'—')}</td>
         <td>${escapeHtml(e.region||'—')}</td>
         <td>${escapeHtml(e.project||'—')}</td>`;
       cols.forEach(c=>{
-        const code = attCodeAt(c.ym, e.id, c.d) || '';
+        const code = gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || '');
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
         cells += `<td><select class="att-select code-${code}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" disabled>${opts}</select></td>`;
       });
-      cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${attWorkDays(cols, e.id)}</td>
+      cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${gdays?gdays.size:attWorkDays(cols, e.id)}</td>
         <td class="sum-col" data-sum="ح" data-emp="${e.id}">${sum['ح']}</td>
         <td class="sum-col" data-sum="غ" data-emp="${e.id}">${sum['غ']}</td>
         <td class="sum-col" data-sum="ط" data-emp="${e.id}">${sum['ط']}</td>
@@ -5172,7 +5195,7 @@
   setInterval(attDailyTick, 60000);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) attDailyTick(); });
   window.addEventListener('focus', attDailyTick);
-  document.getElementById('attPayrollAllBtn')?.addEventListener('click', ()=>openAttendanceSheet({list:attFilteredList(), cols:attColumns(), single:false}));
+  document.getElementById('attPayrollAllBtn')?.addEventListener('click', ()=>openAttendanceSheet({list:attFilteredList().filter(e=>!e.__guestDays), cols:attColumns(), single:false}));
   document.getElementById('attMonth').addEventListener('change', renderAttendance);
   document.getElementById('attSearch').addEventListener('input', renderAttendance);
   document.getElementById('attRegionFilter').addEventListener('change', renderAttendance);
