@@ -6053,10 +6053,11 @@
     return {ym:d.slice(0,7), day:Number(d.slice(8,10))};
   }
   function covSetCell(empId, k, code){
-    if(!empId||!k||!code) return;
-    if(payPaidLock(k.ym,empId)) return;
+    if(!empId||!k||!code) return false;
+    if(payPaidLock(k.ym,empId)) return false;   // راتب هذا الشهر مصروف ومقفول
     attendance[k.ym]=attendance[k.ym]||{}; attendance[k.ym][empId]=attendance[k.ym][empId]||{};
     if(code!==autoAttendanceCode(k.ym,empId,k.day)) attendance[k.ym][empId][k.day]=code; else delete attendance[k.ym][empId][k.day];
+    return true;
   }
   function covClearCell(empId, k, code){
     if(!empId||!k||!code) return;
@@ -6070,8 +6071,9 @@
   }
   function covApplyAttendance(rec){
     const k=covDayKey(rec); if(!k) return;
-    covSetCell(rec.absentId, k, covStatusCode(rec.status));      // الغائب: الحالة المختارة
-    covSetCell(covGuardAttId(rec), k, 'ط');                       // المغطّي: تغطية في يوم التغطية
+    const absent=covSetCell(rec.absentId, k, covStatusCode(rec.status));      // الغائب: الحالة المختارة
+    const guard=covSetCell(covGuardAttId(rec), k, 'ط');                       // المغطّي: تغطية في يوم التغطية
+    return {absent,guard};
   }
   function renderCoverageShiftOptions(selected=''){
     const el=document.getElementById('c_shift'); if(!el)return;
@@ -6249,8 +6251,8 @@
     if(idx>=0) covClearAttendance(coverage[idx]);          // إزالة تسميع السجل القديم لو تغيّر اليوم/الحارس/الحالة
     if(idx>=0 && coverage[idx].minuteNo) data.minuteNo=coverage[idx].minuteNo;   // رقم المحضر ثابت عند التعديل
     if(idx>=0)coverage[idx]=data; else coverage.push(data);
-    covApplyAttendance(data);
-    saveCoverage(); renderCoverage(); const makeNew=document.getElementById('coverageForm').dataset.saveNew==='1'; delete document.getElementById('coverageForm').dataset.saveNew; showToast((idx>=0?'تم تحديث التغطية':'تم حفظ التغطية')+' — وسُجّل في الحضور والانصراف بتاريخ '+fmtDMY(data.date)+': «'+covStatusText(data.status)+'» للغائب و«ط» للمغطّي'); if(makeNew)resetCoverageForm();
+    const attRes=covApplyAttendance(data)||{};
+    saveCoverage(); renderCoverage(); const makeNew=document.getElementById('coverageForm').dataset.saveNew==='1'; delete document.getElementById('coverageForm').dataset.saveNew; showToast((idx>=0?'تم تحديث التغطية':'تم حفظ التغطية')+' — وسُجّل في الحضور والانصراف بتاريخ '+fmtDMY(data.date)+': «'+covStatusText(data.status)+'» للغائب و«ط» للمغطّي'+(attRes.absent===false||attRes.guard===false?' ⚠ لم يُسجَّل في الحضور: '+[attRes.absent===false?'الغائب':'',attRes.guard===false?'المغطّي':''].filter(Boolean).join(' و')+' (راتب الشهر مصروف — ألغِ الصرف من كشف البنك أولاً)':'')); if(makeNew)resetCoverageForm();
   });
   document.getElementById('covExportBtn').addEventListener('click',()=>{
     const headers=['اسم الحارس القائم بالتغطية','الوردية','الموقع','التاريخ','الحارس الغائب','الحالة','المخالفة / الخصم على الغائب','المستحق','السداد','اسم صاحب الحساب','الآيبان','البنك','رقم الحساب','ملاحظات'];
