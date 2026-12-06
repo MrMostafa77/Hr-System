@@ -37,6 +37,7 @@
   let employees = [];
   let attendance = {};   // { "YYYY-MM": { empId: { day: code } } }
   let penalties = [];    // [{id, empId, date, type, days, notes}]
+  let covIdxCache=null, covIdxSrc=null, covIdxLen=-1;   // فهرس التغطيات (حارس+تاريخ → ط / حالة الغائب) لقراءة الحضور مباشرة من سجل التغطية
   let coverage = [];     // [{id, guardId, guardName, shift, location, date, absent, status, amount, holder, iban, bank, paystatus, paydate, notes}]
   let settings = {company:'', cr:'', manager:'', managerphone:''};
   let regions = [];
@@ -238,7 +239,7 @@
   }
   function saveAttendance(){ persistCloud(); }
   function savePenalties(){ persistCloud(); }
-  function saveCoverage(){ persistCloud(); }
+  function saveCoverage(){ covIdxCache=null; persistCloud(); }
   function saveSettings(){ persistCloud(); }
   function saveRegions(){ persistCloud(); }
   function saveProjects(){ persistCloud(); }
@@ -4898,14 +4899,31 @@
     return /انسحاب/.test(String(last.type||'')) ? 'س' : 'ج';
   }
   // الافتراضي: من تاريخ المباشرة حتى اليوم = ح ، إلا إذا وُجد إجراء في ذلك اليوم
+  // التغطيات تُقرأ مباشرة من سجل التغطية: المغطّي = «ط» ، الغائب = الحالة المختارة (غ/...) — حتى لو لم تُخزَّن الخانة. الشهر المصروف راتبه لا يتأثر.
+  function covIndex(){
+    if(covIdxCache && covIdxSrc===coverage && covIdxLen===(coverage||[]).length) return covIdxCache;
+    const m=new Map();
+    (coverage||[]).forEach(c=>{
+      const d=String((c&&c.date)||'').slice(0,10); if(!/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+      const gid=covGuardAttId(c); if(gid){ const k=String(gid)+'|'+d, o=m.get(k)||{}; o.g='ط'; m.set(k,o); }
+      const sc=covStatusCode(c.status); if(c.absentId && sc){ const k=String(c.absentId)+'|'+d, o=m.get(k)||{}; o.a=sc; m.set(k,o); }
+    });
+    covIdxCache=m; covIdxSrc=coverage; covIdxLen=(coverage||[]).length;
+    return m;
+  }
+  function covDerivedAt(empId, dateStr){
+    if(payIsPaid(dateStr.slice(0,7), empId)) return null;
+    return covIndex().get(String(empId)+'|'+dateStr)||null;
+  }
   function autoAttendanceCode(ym, empId, day){
-    const start = attStartDateFor(empId);
-    if(!start) return '';
     const dateStr = `${ym}-${String(day).padStart(2,'0')}`;
+    const cv = covDerivedAt(empId, dateStr)||{}, cvG=cv.g||'', cvA=cv.a||'';
+    const start = attStartDateFor(empId);
+    if(!start) return cvG;
     const t = new Date();
     const todayStr = `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`;
-    if(dateStr < start || dateStr > todayStr) return '';
-    return attActionCodeFor(empId, dateStr) || 'ح';
+    if(dateStr < start || dateStr > todayStr) return cvG;
+    return attActionCodeFor(empId, dateStr) || cvA || cvG || 'ح';
   }
   function effectiveAttendanceRecord(ym, empId){
     const raw = (attendance[ym] && attendance[ym][empId]) || {};
