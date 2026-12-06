@@ -6946,7 +6946,7 @@
       <div class="fu-rep-info"><div><span>الاسم</span><b>${escapeHtml(e.fullname||'—')}</b></div><div><span>رقم الهوية</span><b class="mono">${escapeHtml(e.idnum||'—')}</b></div><div><span>المشروع</span><b>${escapeHtml(e.project||'—')}</b></div><div><span>نسبة الاستكمال</span><b class="mono">${pr.pct}% (${pr.done}/${pr.total})</b></div></div>
       ${miss.length?`<p class="fu-rep-lead">المطلوب تزويد الإدارة بالمستندات التالية (${miss.length}):</p><ol class="fu-rep-list">${miss.map(m=>`<li>${escapeHtml(m)}</li>`).join('')}</ol>`:'<p class="fu-ok">كل المستندات المطلوبة مكتملة ✓</p>'}
       <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة</button><button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
-    modal.hidden=false;
+    modal.hidden=false; box.scrollTop=0;
   }
   function followupPrintReport(){
     const e=employees.find(x=>x.id===followupRepId); if(!e) return;
@@ -6975,7 +6975,7 @@
       <div class="fu-rep-info"><div><span>${T.selected?'الحراس المحددون':'الحراس المعروضون'}</span><b class="mono">${total}</b></div><div><span>حراس لديهم نواقص</span><b class="mono">${rows.length}</b></div></div>
       ${rows.length?`<div class="fu-all-wrap"><table class="fu-all"><thead><tr><th>#</th><th>اسم الحارس</th><th>المشروع</th><th>عدد الناقص</th><th>المستندات الناقصة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="mono">${i+1}</td><td class="fu-all-n"><b>${escapeHtml(r.e.fullname||'—')}</b></td><td>${escapeHtml(r.e.project||'—')}</td><td class="mono">${r.miss.length}</td><td class="fu-all-m">${r.miss.map(m=>`<span class="pill pill-gray">${escapeHtml(m)}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="fu-ok">كل المستندات المطلوبة مكتملة لجميع الحراس المعروضين ✓</p>'}
       <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة</button><button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
-    modal.hidden=false;
+    modal.hidden=false; box.scrollTop=0;
   }
   function followupPrintAll(){
     const rows=followupAllRows();
@@ -7025,6 +7025,7 @@
         const b=ev.target.closest('button[data-fu-report]'); if(b) followupShowReport(b.dataset.fuReport);
       });
       const modal=document.getElementById('fuModal');
+      if(modal && modal.parentElement!==document.body) document.body.appendChild(modal); // خارج القسم المتحرك حتى تظهر النافذة في منتصف الشاشة الحالية دائمًا
       modal?.addEventListener('click',ev=>{
         if(ev.target===modal){ modal.hidden=true; return; }
         const act=ev.target.closest('[data-fu-act]')?.dataset.fuAct; if(!act) return;
