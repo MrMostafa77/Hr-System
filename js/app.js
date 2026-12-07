@@ -5096,7 +5096,7 @@
         if(regionQ && String(e.region||'')!==regionQ) return;
         const gd=days.get(id);
         if(statusQ && statusQ!=='ط' && statusQ!=='دوام') return;
-        main.push({...e,isCov:true,covLabel:'تغطية في هذا المشروع — من مشروع '+(e.project||'—'),__guestDays:gd});
+        main.push({...e,isCov:true,covProject:String(projectQ).trim(),covLabel:'تغطية في هذا المشروع — من مشروع '+(e.project||'—'),__guestDays:gd});
       });
     }
     return main;
@@ -5132,7 +5132,7 @@
       let cells = `<td class="name-col">${escapeHtml(e.fullname)}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}</td>
         <td class="mono">${escapeHtml(e.empcode||'—')}</td>
         <td>${escapeHtml(e.region||'—')}</td>
-        <td>${escapeHtml(e.project||'—')}</td>`;
+        <td>${escapeHtml((e.__guestDays&&e.covProject)?e.covProject:(e.project||'—'))}</td>`;
       cols.forEach(c=>{
         const code = gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || '');
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
@@ -5200,7 +5200,7 @@
   setInterval(attDailyTick, 60000);
   document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) attDailyTick(); });
   window.addEventListener('focus', attDailyTick);
-  document.getElementById('attPayrollAllBtn')?.addEventListener('click', ()=>openAttendanceSheet({list:attFilteredList().filter(e=>!e.__guestDays), cols:attColumns(), single:false}));
+  document.getElementById('attPayrollAllBtn')?.addEventListener('click', ()=>openAttendanceSheet({list:attFilteredList(), cols:attColumns(), single:false}));
   document.getElementById('attMonth').addEventListener('change', renderAttendance);
   document.getElementById('attSearch').addEventListener('input', renderAttendance);
   document.getElementById('attRegionFilter').addEventListener('change', renderAttendance);
@@ -5462,10 +5462,11 @@
     const first=cols[0], last=cols[cols.length-1];
     const isMonth = first.d===1 && first.ym===last.ym && cols.length===daysInMonth(first.ym);
     const periodLabel = isMonth ? `شهر ${monthLabel(first.ym)}` : `الفترة من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)}`;
-    const sorted=[...list].sort((a,b)=>String(a.project||'').localeCompare(String(b.project||''),'ar') || String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
-    const projs=[...new Set(sorted.map(e=>e.project).filter(Boolean))];
+    const effProj=e=>(e.__guestDays&&e.covProject)?e.covProject:(e.project||'');
+    const sorted=[...list].sort((a,b)=>String(effProj(a)).localeCompare(String(effProj(b)),'ar') || String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+    const projs=[...new Set(sorted.map(e=>effProj(e)).filter(Boolean))];
     const regions=[...new Set(sorted.map(e=>e.region).filter(Boolean))];
-    const rows=sorted.map(e=>({e, project:e.project||'', sum:attSummaryForCols(cols,e.id), work:attWorkDays(cols,e.id), codes:cols.map(c=>attCodeAt(c.ym,e.id,c.d)||'')}));
+    const rows=sorted.map(e=>{ const gd=e.__guestDays||null; return {e, project:effProj(e), sum:gd?{'ح':0,'غ':0,'ط':gd.size,'ج':0,'راحة':0,'ض':0,'س':0,'جمع':0}:attSummaryForCols(cols,e.id), work:gd?gd.size:attWorkDays(cols,e.id), codes:cols.map(c=>gd?(gd.has(c.iso)?'ط':''):(attCodeAt(c.ym,e.id,c.d)||''))}; });
     const meta=[['الفترة',`${fmtDMY(first.iso)} ← ${fmtDMY(last.iso)} (${cols.length} يوم)`]];
     if(single){ meta.unshift(['الحارس',`${sorted[0].fullname||''}${sorted[0].empcode?` (${sorted[0].empcode})`:''}`]); }
     meta.push(['المشروع', projs.length===1?projs[0]:(projs.length?'كل المشاريع':'—')]);
