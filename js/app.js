@@ -970,7 +970,7 @@
       const job=document.getElementById('f_jobtitle')?.value||'';
       refreshDepartmentJobSelects(dept,job);
       fillNationalityAndIssueRegion();
-      refreshEmployeeProjectSelect(document.getElementById('f_region')?.value||'');
+      refreshEmployeeProjectSelect(document.getElementById('f_region')?.value||''); applyReliefProjectLock();
     }
     if(view==='attendance'){ renderAttendance(); }
     if(view==='actions'){ renderPenalties(); }
@@ -2035,6 +2035,16 @@
     });
     syncAllAllowances();
   }
+  function applyReliefProjectLock(){
+    const jobEl=document.getElementById('f_jobtitle'), pj=document.getElementById('f_project'); if(!jobEl||!pj) return;
+    const rel=isReliefEmp({jobtitle:jobEl.value});
+    if(rel){ pj.value=''; }
+    pj.disabled=rel;
+    let h=document.getElementById('reliefProjectHint');
+    if(rel && !h){ h=document.createElement('small'); h.id='reliefProjectHint'; h.className='field-note'; h.textContent='بديل راحات: غير مرتبط بمشروع — يداوم في أي مشروع من تبويب «إجراءات الموظفين» (الإجراء ط).'; pj.parentElement.appendChild(h); }
+    if(h) h.style.display=rel?'':'none';
+  }
+  document.getElementById('f_jobtitle')?.addEventListener('change',applyReliefProjectLock);
   document.getElementById('f_project').addEventListener('change', ()=>{ const p=projects.find(x=>x.name===document.getElementById('f_project').value); if(p && document.getElementById('f_region')) { document.getElementById('f_region').value=p.region||''; refreshEmployeeProjectSelect(p.region||''); document.getElementById('f_project').value=p.name||''; updateEmployeeCode(true); } });
   document.getElementById('f_region')?.addEventListener('change',()=>{ refreshEmployeeProjectSelect(document.getElementById('f_region').value); updateEmployeeCode(true); });
 
@@ -2339,7 +2349,7 @@
     syncEmployeeContractStatus(e.id);
     syncAllowancePercentagesFromData();
     document.getElementById('formTitle').textContent = 'تعديل بيانات: ' + (e.fullname||'');
-    refreshDepartmentJobSelects(e.dept||'', e.jobtitle||''); fillNationalityAndIssueRegion(); refreshEmployeeProjectSelect(e.region||''); const projectEl=document.getElementById('f_project'); if(projectEl) projectEl.value=e.project||''; composeFullName(); updateBankFromIBAN();
+    refreshDepartmentJobSelects(e.dept||'', e.jobtitle||''); fillNationalityAndIssueRegion(); refreshEmployeeProjectSelect(e.region||''); const projectEl=document.getElementById('f_project'); if(projectEl) projectEl.value=e.project||''; applyReliefProjectLock(); composeFullName(); updateBankFromIBAN();
     { const sd=document.getElementById('f_startdate'); const cd=String(commencementForEmployee(e.id)?.startDate||'').slice(0,10); if(sd && cd) sd.value=cd; else if(sd && !sd.value) sd.value=commencementDateForEmployee(e.id); }
     syncStartDateAction();
     pendingEmployeeFiles={};
@@ -2533,6 +2543,7 @@
     const phone9=normalizeDigits(document.getElementById('f_phone9')?.value||'');
     data.phone='+966'+phone9;
     data.fullname=['firstname','fathername','grandname','familyname'].map(k=>data[k]).filter(Boolean).join(' ');
+    if(isReliefEmp(data)) data.project='';   // بديل راحات: بدون مشروع ثابت
     data.housingPct=Number(document.getElementById('f_housing_pct')?.value)||0;
     data.transportPct=Number(document.getElementById('f_transport_pct')?.value)||0;
     data.otherallowPct=Number(document.getElementById('f_otherallow_pct')?.value)||0;
@@ -3036,6 +3047,7 @@
     if(notStarted) nonWorkDays=MD;
     else if(periodOpen){ const st=attStartDateFor(e.id)||'', td=todayISO(); let el=0, dash=0; cols.forEach(c=>{ if(c.iso<=td && (!st||c.iso>=st)){ el++; { const k0=attCodeAt(c.ym,e.id,c.d); if(k0==='-'||k0==='إجازة') dash++; } } }); nonWorkDays=Math.min(MD, MD-Math.min(MD,el)+dash); }
     else nonWorkDays=Math.min(MD, nonAttendanceDaysForCols(e,cols)+(sum['-']||0)+(sum['إجازة']||0));   // (-) والإجازة السنوية: يُخصم يومها كأنه لم يحضر، ولا يدخل في الغياب
+    if(isReliefEmp(e) && !notStarted) nonWorkDays=Math.max(0,Math.min(MD, MD-((sum['ح']||0)+(sum['ط']||0))));   // بديل راحات: يُدفع له أيام الدوام (ط) فقط
     const paidDays=MD-nonWorkDays, nonWorkDed=notStarted?r2(monthlyGross):r2(nonWorkDays*day);
     const ded=attDeductionsFor(e,cols,day), penalty=ded.penalty, withdrawal=ded.withdrawal;
     // الغياب (غ) حسب لائحة المشروع، والانكشاف (ش) يوم بأجر اليوم الإجمالي
@@ -4923,6 +4935,7 @@
   function autoAttendanceCode(ym, empId, day){
     const dateStr = `${ym}-${String(day).padStart(2,'0')}`;
     const cv = covDerivedAt(empId, dateStr)||{}, cvG=cv.g||'', cvA=cv.a||'';
+    { const er=employees.find(x=>String(x.id)===String(empId)); if(isReliefEmp(er)) return attActionCodeFor(empId,dateStr) || cvA || cvG || ''; }
     const start = attStartDateFor(empId);
     if(!start) return cvG;
     const t = new Date();
@@ -5088,6 +5101,12 @@
         const gid=String(covGuardAttId(c)||''); if(!gid) return;
         if(!days.has(gid)) days.set(gid,new Set()); days.get(gid).add(d);
       });
+      (penalties||[]).forEach(pn=>{
+        const d=String(pn.date||'').slice(0,10);
+        if(penRecCode(pn)!=='ط' || String(pn.project||'').trim()!==String(projectQ).trim() || d<first || d>last) return;
+        const gid=String(pn.empId||''); if(!gid) return;
+        if(!days.has(gid)) days.set(gid,new Set()); days.get(gid).add(d);
+      });
       const have=new Set(main.map(x=>String(x.id)));
       baseAll.forEach(e=>{
         const id=String(e.id); if(have.has(id) || !days.has(id)) return;
@@ -5132,7 +5151,7 @@
       let cells = `<td class="name-col">${escapeHtml(e.fullname)}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}</td>
         <td class="mono">${escapeHtml(e.empcode||'—')}</td>
         <td>${escapeHtml(e.region||'—')}</td>
-        <td>${escapeHtml((e.__guestDays&&e.covProject)?e.covProject:(e.project||'—'))}</td>`;
+        <td>${escapeHtml((e.__guestDays&&e.covProject)?e.covProject:(e.project||(isReliefEmp(e)?'بديل راحات — متنقل':'—')))}</td>`;
       cols.forEach(c=>{
         const code = gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || '');
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
@@ -5462,7 +5481,7 @@
     const first=cols[0], last=cols[cols.length-1];
     const isMonth = first.d===1 && first.ym===last.ym && cols.length===daysInMonth(first.ym);
     const periodLabel = isMonth ? `شهر ${monthLabel(first.ym)}` : `الفترة من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)}`;
-    const effProj=e=>(e.__guestDays&&e.covProject)?e.covProject:(e.project||'');
+    const effProj=e=>(e.__guestDays&&e.covProject)?e.covProject:(e.project||(isReliefEmp(e)?'بديل راحات — متنقل':''));
     const sorted=[...list].sort((a,b)=>String(effProj(a)).localeCompare(String(effProj(b)),'ar') || String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
     const projs=[...new Set(sorted.map(e=>effProj(e)).filter(Boolean))];
     const regions=[...new Set(sorted.map(e=>e.region).filter(Boolean))];
@@ -5597,10 +5616,10 @@
     const sel=$a('p_emp'); if(!sel) return;
     const proj=$a('p_project')?.value||'', cur=sel.value;
     if(!proj){ sel.innerHTML='<option value="">اختر المشروع أولاً</option>'; return; }
-    const all=employees.filter(e=>String(e.project||'')===proj);
+    const all=employees.filter(e=>String(e.project||'')===proj || isReliefEmp(e));
     const list=all;
     sel.innerHTML=(all.length?'<option value="">اختر الحارس</option>':'<option value="">لا يوجد حراس مضافون على هذا المشروع</option>')
-      + list.map(e=>`<option value="${escapeAttr(e.id)}">${escapeHtml(e.fullname||'')}${e.empcode?` — ${escapeHtml(e.empcode)}`:''}</option>`).join('');
+      + list.map(e=>`<option value="${escapeAttr(e.id)}">${escapeHtml(e.fullname||'')}${e.empcode?` — ${escapeHtml(e.empcode)}`:''}${isReliefEmp(e)?' — بديل راحات':''}</option>`).join('');
     sel.value=cur;
   }
   function actRefreshTypes(){
@@ -8289,6 +8308,8 @@
   });
 
   /* ===== employee commencements ===== */
+  // بديل راحات: غير مرتبط بمشروع، ويداوم في أي مشروع بأيام متقطعة عن طريق «إجراءات الموظفين» (ط)
+  function isReliefEmp(e){ return /بديل\s*(ال)?راح/.test(String(e?.jobtitle||'').trim()); }
   function isGuardEmployee(e){
     const job=String(e?.jobtitle||'').trim().toLowerCase();
     return /حارس|حارسة|guard|security guard/.test(job);
