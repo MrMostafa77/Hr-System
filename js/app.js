@@ -8144,7 +8144,7 @@
       currentContractId=id; newContractMode=false;
       if(codeEl) codeEl.value=contractCode;
       // تاريخ المباشرة (بداية الحضور والرواتب) يأتي من شاشة المباشرة فقط — لا نكتب تاريخ بداية العقد فوقه.
-      e.contractduration=data.duration;e.contractend=data.end; if(data.location) e.project=data.location;
+      e.contractduration=data.duration;e.contractend=data.end; if(data.location && !isReliefEmp(e)) e.project=data.location;   // بديل الراحات يظل بدون مشروع
       await saveCloudNow();
       try{renderProjectCapacity(); renderProjects();}catch(_){}
       applyContractReadOnly(true,{keepNote:true});
@@ -8359,15 +8359,15 @@
   function renderCommencementProjects(){
     const sel=document.getElementById('comm_project'); if(!sel)return;
     const cur=sel.value;
-    sel.innerHTML='<option value="">اختر الموقع</option>'+uniqueSorted(projects.map(p=>p.name)).map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
-    if(projects.some(p=>p.name===cur))sel.value=cur;
+    sel.innerHTML='<option value="">اختر الموقع</option><option value="__relief__">بديل راحات (متنقل — بدون مشروع)</option>'+uniqueSorted(projects.map(p=>p.name)).map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
+    if(cur==='__relief__'||projects.some(p=>p.name===cur))sel.value=cur;
   }
   function renderCommencementEmployees(){
     const p=document.getElementById('comm_project'), sel=document.getElementById('comm_employee'); if(!p||!sel)return;
-    const cur=sel.value, list=guardsForProject(p.value);
+    const cur=sel.value, list=(p.value==='__relief__')?employees.filter(x=>isReliefEmp(x)):guardsForProject(p.value);
     sel.disabled=!p.value||commViewOnly;
     sel.innerHTML='<option value="">'+(p.value?'اختر الموظف':'اختر الموقع أولاً')+'</option>'+list.map(e=>{
-      const c=contractForEmployeeProject(e,p.value);
+      const c=contractForEmployeeProject(e,p.value==='__relief__'?'':p.value);
       return `<option value="${escapeAttr(e.id)}">${escapeHtml(e.fullname||'')} — ${escapeHtml(e.empcode||'')}${c?'':' — بدون عقد'}</option>`;
     }).join('');
     if(list.some(e=>e.id===cur))sel.value=cur;
@@ -8382,7 +8382,7 @@
   }
   function renderCommencementEmployee(){
     const id=document.getElementById('comm_employee')?.value||'';
-    const project=document.getElementById('comm_project')?.value||'';
+    const projRaw=document.getElementById('comm_project')?.value||''; const project=projRaw==='__relief__'?'':projRaw;
     const e=employees.find(x=>x.id===id);
     const alert=document.getElementById('comm_contract_alert');
     if(alert){alert.style.display='none';alert.textContent='';alert.className='comm-alert';}
@@ -8404,7 +8404,7 @@
     document.getElementById('comm_other_type').value=existing?.otherType||'';
     const g=formatGregorianArabic(date?.value||'');
     const h=formatHijri(date?.value||'');
-    const vals={paper_name:e.fullname||'',paper_project:project,paper_job:e.jobtitle||'',paper_date_g:g,paper_date_h:h,paper_guard_line_name:e.fullname||'',paper_id:e.idnum||'',paper_guard_name:e.fullname||''};
+    const vals={paper_name:e.fullname||'',paper_project:project||'بديل راحات (متنقل)',paper_job:e.jobtitle||'',paper_date_g:g,paper_date_h:h,paper_guard_line_name:e.fullname||'',paper_id:e.idnum||'',paper_guard_name:e.fullname||''};
     Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v;});
     setPaperTypes(types);
     document.getElementById('commPaperStatus').textContent=c?'تمت تعبئة النموذج تلقائياً من بيانات الموظف والعقد':'الموظف بدون عقد — النموذج للمعاينة فقط';
@@ -8413,7 +8413,7 @@
     const d=document.getElementById('comm_startdate')?.value||'';
     const e=employees.find(x=>x.id===document.getElementById('comm_employee')?.value);
     const p=document.getElementById('comm_project')?.value||'';
-    const vals={paper_name:e?.fullname||'',paper_project:p,paper_job:e?.jobtitle||'',paper_date_g:formatGregorianArabic(d),paper_date_h:formatHijri(d),paper_guard_line_name:e?.fullname||'',paper_id:e?.idnum||'',paper_guard_name:e?.fullname||''};
+    const vals={paper_name:e?.fullname||'',paper_project:(p==='__relief__'?'بديل راحات (متنقل)':p),paper_job:e?.jobtitle||'',paper_date_g:formatGregorianArabic(d),paper_date_h:formatHijri(d),paper_guard_line_name:e?.fullname||'',paper_id:e?.idnum||'',paper_guard_name:e?.fullname||''};
     Object.entries(vals).forEach(([k,v])=>{const el=document.getElementById(k);if(el)el.value=v;});
   }
   function renderCommencementList(){
@@ -8426,7 +8426,7 @@
       return (!search||hay.includes(search))&&(!project||String(r.project||'')===project);
     }).sort((a,b)=>(b.startDate||'').localeCompare(a.startDate||''));
     const body=document.getElementById('commencementListBody');if(!body)return;
-    body.innerHTML=rows.map(r=>`<tr data-id="${escapeAttr(r.id)}"><td><b>${escapeHtml(r.employeeName||'—')}</b></td><td class="mono">${escapeHtml(r.empcode||'—')}</td><td>${escapeHtml(r.project||'—')}</td><td>${escapeHtml(r.jobtitle||'—')}</td><td class="mono">${escapeHtml(r.startDate||'—')}</td><td>${escapeHtml((r.types||[]).join(' / ')||'—')}</td><td><button type="button" class="btn btn-sm comm-list-preview" data-id="${escapeAttr(r.id)}">معاينة</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty-note">لا توجد مباشرات مطابقة للبحث.</td></tr>';
+    body.innerHTML=rows.map(r=>`<tr data-id="${escapeAttr(r.id)}"><td><b>${escapeHtml(r.employeeName||'—')}</b></td><td class="mono">${escapeHtml(r.empcode||'—')}</td><td>${escapeHtml(r.project||(isReliefEmp(r)?'بديل راحات (متنقل)':'—'))}</td><td>${escapeHtml(r.jobtitle||'—')}</td><td class="mono">${escapeHtml(r.startDate||'—')}</td><td>${escapeHtml((r.types||[]).join(' / ')||'—')}</td><td><button type="button" class="btn btn-sm comm-list-preview" data-id="${escapeAttr(r.id)}">معاينة</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty-note">لا توجد مباشرات مطابقة للبحث.</td></tr>';
   }
   function renderCommencements(){
     renderCommencementProjects();
@@ -8439,7 +8439,7 @@
     expandParentGroup('commencements');switchView('commencements');
     setTimeout(()=>{
       const p=document.getElementById('comm_project'),e=document.getElementById('comm_employee');
-      p.value=r.project;renderCommencementEmployees();e.value=r.empId;document.getElementById('comm_startdate').value=r.startDate||'';renderCommencementEmployee();
+      p.value=r.project||(isReliefEmp(r)?'__relief__':'');renderCommencementEmployees();e.value=r.empId;document.getElementById('comm_startdate').value=r.startDate||'';renderCommencementEmployee();
       applyCommReadOnly(true);
     },50);
   }
@@ -8455,8 +8455,8 @@
   document.getElementById('editCommencementBtn')?.addEventListener('click',()=>{ applyCommReadOnly(false); const n=document.getElementById('commSavedNote'); if(n) n.textContent='وضع التعديل — لا تنسَ الضغط على «حفظ المباشرة» بعد التعديل.'; });
   document.getElementById('saveCommencementBtn')?.addEventListener('click',()=>{
     if(commViewOnly) return;
-    const empId=document.getElementById('comm_employee')?.value||'', project=document.getElementById('comm_project')?.value||'', startDate=document.getElementById('comm_startdate')?.value||'';
-    const e=employees.find(x=>x.id===empId);if(!project||!e){showToast('اختر الموقع والموظف أولاً');return;}
+    const empId=document.getElementById('comm_employee')?.value||'', projectRaw=document.getElementById('comm_project')?.value||'', project=projectRaw==='__relief__'?'':projectRaw, startDate=document.getElementById('comm_startdate')?.value||'';
+    const e=employees.find(x=>x.id===empId);if(!projectRaw||!e){showToast('اختر الموقع والموظف أولاً');return;}
     const contract=contractForEmployeeProject(e,project);if(!contract){showToast('لا يمكن حفظ المباشرة: الموظف بدون عقد على الموقع المختار');return;}
     if(!startDate){showToast('اختر تاريخ المباشرة');return;}
     const types=selectedCommTypes();if(types.length!==1){showToast('اختر نوع المباشرة');return;}
