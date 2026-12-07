@@ -2940,7 +2940,7 @@
   // الموظف يدخل مسير الشهر فقط إذا باشر في هذا الشهر أو قبله (أول حضور له لا يقع بعد نهاية الشهر)
   function reliefPayFor(e,ym,proj){ const old=relPayScope; relPayScope=proj||''; try{ const cols=monthCols(ym); return covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols); } finally { relPayScope=old; } }
   function reliefHasPayInMonth(e,ym){ return reliefPayFor(e,ym,'')>0; }
-  function payProjOk(e,ym,pf){ return !pf || String(e.project||'')===pf || (isReliefEmp(e) && reliefPayFor(e,ym,pf)>0); }
+  function payProjOk(e,ym,pf){ if(!pf) return true; if(isReliefEmp(e)) return reliefPayFor(e,ym,pf)>0; return String(e.project||'')===pf; }
   function employeeInPayrollMonth(e,ym){ return employeeEligibleForHR(e) && !employeeNotStartedFor(e,monthCols(ym)) && !empStoppedForCols(e,monthCols(ym)) && (!isReliefEmp(e) || reliefHasPayInMonth(e,ym)); }
   function payFreezeApplies(ym,cols){
     return !!ym && ym<currentMonthStr() && cols.length===daysInMonth(ym) && cols[0].d===1 && cols.every(c=>c.ym===ym);
@@ -4317,7 +4317,7 @@
       const p=stmts[i],a=p.adjustment||{},action=a.internalAction||'';
       const red=v=>Number(v)>0?' style="color:#b42318;font-weight:700"':'';
       return `<tr data-pay-row="${escapeAttr(e.id)}"${p.held?' class="pay-held"':''}>
-      <td class="mono g1 st1">${i+1}</td><td class="g1 st2"><label class="pay-sel"><input type="checkbox" data-pay-sel="${escapeAttr(e.id)}" ${paySelected.has(String(e.id))?'checked':''}></label><b>${escapeHtml(e.fullname||'—')}</b><small class="pay-code">${escapeHtml(e.empcode||'')}</small></td><td class="g1">${escapeHtml(e.project||(isReliefEmp(e)?(pf||'بديل راحات (متنقل)'):(e.region||'—')))}</td><td class="g1">${escapeHtml(e.jobtitle||'—')}</td>
+      <td class="mono g1 st1">${i+1}</td><td class="g1 st2"><label class="pay-sel"><input type="checkbox" data-pay-sel="${escapeAttr(e.id)}" ${paySelected.has(String(e.id))?'checked':''}></label><b>${escapeHtml(e.fullname||'—')}</b><small class="pay-code">${escapeHtml(e.empcode||'')}</small></td><td class="g1">${escapeHtml(isReliefEmp(e)?(pf||'بديل راحات (متنقل)'):(e.project||e.region||'—'))}</td><td class="g1">${escapeHtml(e.jobtitle||'—')}</td>
       <td class="mono g2">${fmt(p.day)}</td><td class="mono g2">${fmt(p.basic)}</td><td class="mono g2">${fmt(p.housing)}</td><td class="mono g2">${fmt(p.transport)}</td><td class="mono g2">${fmt(p.otherAllow)}</td><td class="mono g2 tot">${fmt(p.monthlyGross)}</td>
       <td class="mono g2">${fmt(p.overtime)}</td><td class="mono g2">${fmt(p.appAdd)}</td><td class="mono g2">${fmt(p.covAdd)}</td><td class="pay-input-cell g2"><input type="number" min="0" step=".01" data-pay-field="bonus" data-emp="${escapeAttr(e.id)}" value="${Number(a.bonus)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td><td class="mono g2 tot">${fmt(p.totalEarned)}</td>
       <td class="mono g3" ${red(p.nonWorkDed)}>${fmt(p.nonWorkDed)}${p.nonWorkDays?`<small class="pay-red-note">${p.nonWorkDays} يوم</small>`:''}</td><td class="mono g3">${fmt(p.gosi)}</td>
@@ -5103,7 +5103,7 @@
       const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
       if(!((!searchQ || name.includes(searchQ) || code.includes(searchQ)) &&
              (!regionQ || String(e.region||'')===regionQ) &&
-             (!projectQ || String(e.project||'')===projectQ))) return false;
+             (!projectQ || (!isReliefEmp(e) && String(e.project||'')===projectQ)))) return false;
       if(statusQ){
         const sm=attSummaryForCols(statusCols, e.id);
         // «دوام» = أي يوم عمل فعلي (حضور أو تغطية أو إضافي)
@@ -5171,7 +5171,7 @@
       let cells = `<td class="name-col">${escapeHtml(e.fullname)}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}</td>
         <td class="mono">${escapeHtml(e.empcode||'—')}</td>
         <td>${escapeHtml(e.region||'—')}</td>
-        <td>${escapeHtml((e.__guestDays&&e.covProject)?e.covProject:(e.project||(isReliefEmp(e)?'بديل راحات — متنقل':'—')))}</td>`;
+        <td>${escapeHtml((e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||'—')))}</td>`;
       cols.forEach(c=>{
         const code = gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || '');
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
@@ -5363,7 +5363,7 @@
   function buildPayrollModel(list,cols,single){
     const first=cols[0],last=cols[cols.length-1],isMonth=first.d===1&&first.ym===last.ym&&cols.length===daysInMonth(first.ym),periodLabel=isMonth?`شهر ${monthLabel(first.ym)}`:`الفترة من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)}`;
     const pfNow=document.getElementById('payrollProjectFilter')?.value||'',projs=pfNow?[pfNow]:[...new Set(list.map(e=>e.project).filter(Boolean))],scope=single?`الموظف: ${list[0].fullname||''}`:(projs.length===1?`المشروع: ${projs[0]}`:'كل المشاريع');
-    let rows; relPayScope=pfNow; try{ rows=list.map((e,i)=>({i:i+1,name:e.fullname||'',location:e.project||(isReliefEmp(e)?(pfNow||'بديل راحات (متنقل)'):(e.region||'')),job:e.jobtitle||'',p:payrollStatementForCols(e,cols)})); } finally { relPayScope=''; }
+    let rows; relPayScope=pfNow; try{ rows=list.map((e,i)=>({i:i+1,name:e.fullname||'',location:isReliefEmp(e)?(pfNow||'بديل راحات (متنقل)'):(e.project||e.region||''),job:e.jobtitle||'',p:payrollStatementForCols(e,cols)})); } finally { relPayScope=''; }
     const totals=ppSumCols(rows,()=>true), heldTotals=ppSumCols(rows,r=>r.p.held), activeTotals=ppSumCols(rows,r=>!r.p.held), heldCount=rows.filter(r=>r.p.held).length;
     const title=`${single?'مسير راتب':'مسير رواتب'} ${periodLabel}`,sub=`${scope} — من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)} — أساس الحساب ${payMonthDaysFor(cols)} يوم${single?'':` — عدد الموظفين: ${rows.length}`} — تاريخ الإعداد: ${fmtDMY(todayISO())}`;
     const fileBase=`مسير_${single?(list[0].fullname||'موظف'):(projs.length===1?projs[0]:'كل_المشاريع')}_${isMonth?monthLabel(first.ym):fmtDMY(first.iso)+'_'+fmtDMY(last.iso)}`.replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,'_');
@@ -5501,7 +5501,7 @@
     const first=cols[0], last=cols[cols.length-1];
     const isMonth = first.d===1 && first.ym===last.ym && cols.length===daysInMonth(first.ym);
     const periodLabel = isMonth ? `شهر ${monthLabel(first.ym)}` : `الفترة من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)}`;
-    const effProj=e=>(e.__guestDays&&e.covProject)?e.covProject:(e.project||(isReliefEmp(e)?'بديل راحات — متنقل':''));
+    const effProj=e=>(e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||''));
     const sorted=[...list].sort((a,b)=>String(effProj(a)).localeCompare(String(effProj(b)),'ar') || String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
     const projs=[...new Set(sorted.map(e=>effProj(e)).filter(Boolean))];
     const regions=[...new Set(sorted.map(e=>e.region).filter(Boolean))];
