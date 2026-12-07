@@ -3206,3 +3206,45 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
   body.print-onepage #view-requests .doc-sheet-wrap, body.print-onepage #view-requests #reqSheet{max-width:none !important;width:210mm !important;margin:0 !important;padding:0 !important;border:0 !important;min-height:0 !important;overflow:visible !important;background:transparent !important}
 }
 .fu-table tbody tr.is-sel td{background:rgba(37,99,235,.08)}
+
+/* ===== جداول الحضور (جدول أسبوعي لكل موقع) ===== */
+#schSection .sch-filters{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#schSection .sch-filters select{width:auto;flex:0 1 230px;min-width:150px}
+#schSection .sch-filters input[type=date]{width:auto;flex:0 0 150px}
+#schSection .sch-filters .btn{flex:0 0 auto;white-space:nowrap}
+.sch-settings{margin:12px 0;padding:12px 14px;border:1px solid rgba(128,140,160,.3);border-radius:10px;display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end}
+.sch-settings[hidden]{display:none}
+.sch-settings label{display:block;font-size:11.5px;color:var(--ink-soft);margin-bottom:3px}
+.sch-settings select,.sch-settings input{width:auto;min-width:90px}
+.sch-settings .sch-shiftbox{display:flex;gap:8px;align-items:flex-end;padding:6px 10px;border-radius:8px;background:rgba(128,140,160,.1)}
+.sch-settings .sch-shiftbox input[type=number]{width:70px}
+#schSection .table-wrap.sch-wrap{overflow:auto;max-height:none;margin-top:10px}
+.sch-table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:860px}
+.sch-table th,.sch-table td{padding:6px 4px;font-size:12px;text-align:center;border:1px solid rgba(128,140,160,.3);vertical-align:middle;line-height:1.4}
+.sch-table thead th{background:rgba(128,140,160,.16);font-weight:700}
+.sch-table thead th small{display:block;font-weight:400;font-size:10.5px;color:var(--ink-soft)}
+.sch-table th.sch-n,.sch-table td.sch-n{width:3.5%}
+.sch-table th.sch-name,.sch-table td.sch-name{width:17%;text-align:start;padding-inline:8px}
+.sch-table th.sch-base,.sch-table td.sch-base{width:9.5%}
+.sch-name small{display:block;font-size:10.5px;color:var(--ink-soft)}
+.sch-table select{width:100%;padding:4px 2px;font-size:12px;text-align:center;text-align-last:center;border-radius:6px;border:1px solid rgba(128,140,160,.35);background:transparent;color:var(--ink)}
+.sch-table .sch-cell{font-weight:700}
+.sch-table select.sch-cell.sch-c1{background:rgba(37,99,235,.28)!important}
+.sch-table select.sch-cell.sch-c2{background:rgba(217,164,65,.34)!important}
+.sch-table select.sch-cell.sch-c3{background:rgba(124,58,237,.30)!important}
+.sch-table select.sch-cell.sch-cR{background:rgba(220,60,60,.30)!important}
+.sch-table select.is-ovr{outline:2px dotted var(--teal);outline-offset:1px}
+.sch-table tfoot td{font-weight:700;background:rgba(128,140,160,.08)}
+.sch-table tfoot td.sch-flabel{text-align:start;padding-inline:8px}
+.sch-table td.sch-bad{background:rgba(220,60,60,.18);color:#e04848}
+.sch-table td.sch-ok{color:#2E9E6B}
+.sch-empty{padding:28px!important;color:var(--ink-soft)}
+.sch-printhead{display:none}
+@media print{
+  #schSection .sch-filters,#schSection .sch-settings,#schSection .fu-hint{display:none!important}
+  .sch-printhead{display:block;font-size:15px;font-weight:700;margin:0 0 8px;text-align:center;color:#000}
+  .sch-table{min-width:0}
+  .sch-table th,.sch-table td{font-size:10.5px;color:#000!important}
+  .sch-table select{appearance:none;-webkit-appearance:none;border:0;padding:0;color:#000!important;font-weight:700}
+  #schSection .table-wrap.sch-wrap{overflow:visible}
+}

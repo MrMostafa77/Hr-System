@@ -19,6 +19,7 @@
   const ARPAY_KEY = 'hr_arpay_v1';
   const SETTLE_KEY = 'hr_settlements_v1';
   const REQ_KEY = 'hr_emp_requests_v1';
+  const SCH_KEY = 'hr_schedules_v1';
   const ATT_CODES = ['','ح','-','غ','ش','ج','راحة','ط','ض','س','جمع','عيد','ق','إجازة','مرضية'];   // (-) = لم يحضر: لا حضور ولا غياب، يُخصم يومه من الراتب بدون جزاء
   let paySelMode=false; const paySelected=new Set();   // وضع اختيار موظفين لترحيل كشف البنك
   // hold = الراتب الإجمالي لا يدخل إجمالي المسير ولا يُرحَّل على كشف البنك حتى تُلغى الحالة
@@ -50,6 +51,7 @@
   let invoices = [];
   let inventory = {};
   let settlements = [];   // المخالصات المحفوظة للموظفين
+  let schedules = {};   // جداول الحضور الأسبوعية لكل موقع: {موقع:{shifts,names,min,base,weeks}}
   let empRequests = [];   // طلبات الموظفين المحفوظة (سلفة / إجازة / استئذان / نقل)
   let arPay = {};   // أعمار المديونيات: دفعات العملاء المسدّدة يدويًا {عميل:[{id,date,amount,note}]}
   let pnl = {};   // تقرير الأرباح والخسائر: إدخالات يدوية {شهر:{مشروع:{rev,ops}}}
@@ -112,7 +114,8 @@
       pnl: readLocal(PNL_KEY, {}),
       arPay: readLocal(ARPAY_KEY, {}),
       settlements: readLocal(SETTLE_KEY, []),
-      empRequests: readLocal(REQ_KEY, [])
+      empRequests: readLocal(REQ_KEY, []),
+      schedules: readLocal(SCH_KEY, {})
     };
   }
   function applyState(state){
@@ -134,6 +137,7 @@
     arPay = state?.arPay && typeof state.arPay==='object' && !Array.isArray(state.arPay) ? state.arPay : {};
     settlements = Array.isArray(state?.settlements) ? state.settlements : [];
     empRequests = Array.isArray(state?.empRequests) ? state.empRequests : [];
+    schedules = state?.schedules && typeof state.schedules==='object' && !Array.isArray(state.schedules) ? state.schedules : {};
     syncEmployeeStartDates();
     normalizeEmployeeAccounts();
     contracts.forEach(c=>{ if(c && c.customHtml && c.contractCode) c.customHtml=fixContractHtmlNumber(c.customHtml,c.contractCode); });
@@ -186,7 +190,7 @@
     }catch(_){}
   }
   function currentState(){
-    return {employees,attendance,penalties,coverage,settings,regions,projects,departments,contracts,commencements,projectAccounts,payrollRecords,invoices,inventory,pnl,arPay,settlements,empRequests};
+    return {employees,attendance,penalties,coverage,settings,regions,projects,departments,contracts,commencements,projectAccounts,payrollRecords,invoices,inventory,pnl,arPay,settlements,empRequests,schedules};
   }
   let cloudSaveTimer = null;
   let cloudApplying = false;
@@ -197,7 +201,7 @@
   function persistLocal(){
     writeLocal(STORAGE_KEY,employees); writeLocal(ATT_KEY,attendance);
     writeLocal(PEN_KEY,penalties); writeLocal(COV_KEY,coverage); writeLocal(SET_KEY,settings);
-    writeLocal(REG_KEY,regions); writeLocal(PROJECT_KEY,projects); writeLocal(DEPT_KEY,departments); writeLocal(CONTRACT_KEY,contracts); writeLocal(COMMENCEMENT_KEY,commencements); writeLocal(PROJECT_ACCOUNT_KEY,projectAccounts); writeLocal(PAYROLL_KEY,payrollRecords); writeLocal(INVOICE_KEY,invoices); writeLocal(INV_KEY,inventory); writeLocal(PNL_KEY,pnl); writeLocal(ARPAY_KEY,arPay); writeLocal(SETTLE_KEY,settlements); writeLocal(REQ_KEY,empRequests);
+    writeLocal(REG_KEY,regions); writeLocal(PROJECT_KEY,projects); writeLocal(DEPT_KEY,departments); writeLocal(CONTRACT_KEY,contracts); writeLocal(COMMENCEMENT_KEY,commencements); writeLocal(PROJECT_ACCOUNT_KEY,projectAccounts); writeLocal(PAYROLL_KEY,payrollRecords); writeLocal(INVOICE_KEY,invoices); writeLocal(INV_KEY,inventory); writeLocal(PNL_KEY,pnl); writeLocal(ARPAY_KEY,arPay); writeLocal(SETTLE_KEY,settlements); writeLocal(REQ_KEY,empRequests); writeLocal(SCH_KEY,schedules);
   }
   function persistCloud(message='تم حفظ التغييرات بنجاح'){
     persistLocal();
@@ -230,7 +234,7 @@
   function loadAux(){
     const state=localState();
     attendance=state.attendance; penalties=state.penalties; coverage=state.coverage;
-    settings=state.settings; regions=state.regions; projects=state.projects; departments=state.departments||[]; contracts=state.contracts||[]; commencements=state.commencements||[]; projectAccounts=state.projectAccounts||[]; payrollRecords=state.payrollRecords||{}; invoices=state.invoices||[]; inventory=state.inventory||{}; pnl=state.pnl||{}; arPay=state.arPay||{}; settlements=Array.isArray(state.settlements)?state.settlements:[]; empRequests=Array.isArray(state.empRequests)?state.empRequests:[];
+    settings=state.settings; regions=state.regions; projects=state.projects; departments=state.departments||[]; contracts=state.contracts||[]; commencements=state.commencements||[]; projectAccounts=state.projectAccounts||[]; payrollRecords=state.payrollRecords||{}; invoices=state.invoices||[]; inventory=state.inventory||{}; pnl=state.pnl||{}; arPay=state.arPay||{}; settlements=Array.isArray(state.settlements)?state.settlements:[]; empRequests=Array.isArray(state.empRequests)?state.empRequests:[]; schedules=state.schedules&&typeof state.schedules==='object'&&!Array.isArray(state.schedules)?state.schedules:{};
     syncEmployeeStartDates();
     normalizeEmployeeAccounts();
     contracts.forEach(c=>{ if(c && c.customHtml && c.contractCode) c.customHtml=fixContractHtmlNumber(c.customHtml,c.contractCode); });
@@ -941,10 +945,10 @@
     document.getElementById(printOrientationId)?.remove();
     const st=document.createElement('style');
     st.id=printOrientationId;
-    const isLandscape=['projects','allprojects','allcontracts','coverage','support'].includes(view);
+    const isLandscape=['projects','allprojects','allcontracts','coverage','support','schedules'].includes(view);
     st.textContent=`@media print { @page { size: A4 ${isLandscape?'landscape':'portrait'} !important; margin: ${isLandscape?'8mm':'10mm'} !important; } }`;
     document.head.appendChild(st);
-    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory','followup','requests'].forEach(v=>{
+    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory','followup','schedules','requests'].forEach(v=>{
       document.getElementById('view-'+v).style.display = (v===view)?'':'none';
     });
     document.querySelectorAll('.navlink[data-view]').forEach(a=>{
@@ -973,6 +977,7 @@
     if(view==='coverage') renderCoverage();
     if(view==='support') renderSupport();
     if(view==='followup') renderFollowup();
+    if(view==='schedules') renderSchedules();
     if(view==='requests') renderRequests();
     if(view==='documents') renderDocuments();
     if(view==='contracts'){ renderContracts(); setTimeout(fitContractPages,60); }
@@ -1003,7 +1008,7 @@
   window.switchView = switchView;
 
   /* ===== تابات التبويبات (تبويب منفصل لكل شاشة مع الحفاظ على بياناتها) ===== */
-  const PJ_TITLES={requests:'طلبات الموظفين',followup:'متابعة موظفين',inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
+  const PJ_TITLES={requests:'طلبات الموظفين',followup:'متابعة موظفين',schedules:'جداول الحضور',inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
   const PJ_REPORTS={payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',pnl:'تقرير الأرباح والخسائر'};
   const PJ_SAVE={add:['form','empForm'],projects:['form','projectForm'],regions:['form','regionForm'],departments:['form','departmentForm'],actions:['form','penaltyForm'],coverage:['form','coverageForm'],contracts:['btn','saveContractBtn'],commencements:['btn','saveCommencementBtn'],projectaccounts:['btn','saveProjectAccountBtn'],sales:['btn','saveInvoiceBtn'],salesorder:['btn','saveOrderBtn']};
   const pjTabs={open:[],dirty:new Set()};
@@ -7031,6 +7036,141 @@
     const list=followupFiltered(); if(!list.length){ showToast('لا يوجد موظفون معروضون'); return; }
     list.forEach(e=>{ if(val) followupSel.add(String(e.id)); else followupSel.delete(String(e.id)); });
     renderFollowup();
+  }
+  /* ===== جداول الحضور: جدول أسبوعي لكل موقع (ورديات + راحات أسبوعية) ===== */
+  const SCH_DAYS=['السبت','الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة'];
+  const SCH_DEF_NAMES=['الأولى','الثانية','الثالثة'];
+  let schBound=false, schProject='', schWeekISO='';
+  function schWeekStart(iso){ const d=new Date(iso+'T00:00:00'); d.setDate(d.getDate()-((d.getDay()+1)%7)); return `${d.getFullYear()}-${pad2(d.getMonth()+1)}-${pad2(d.getDate())}`; }
+  function schCfg(p){
+    if(!schedules || typeof schedules!=='object' || Array.isArray(schedules)) schedules={};
+    const c=schedules[p]=schedules[p]||{};
+    if(!(Number(c.shifts)>=1 && Number(c.shifts)<=3)) c.shifts=2;
+    c.shifts=Number(c.shifts);
+    if(!Array.isArray(c.names)) c.names=[...SCH_DEF_NAMES];
+    if(!Array.isArray(c.min)) c.min=[1,1,1];
+    if(!c.base || typeof c.base!=='object') c.base={};
+    if(!c.weeks || typeof c.weeks!=='object') c.weeks={};
+    return c;
+  }
+  function schCols(ws){ return Array.from({length:7},(_,i)=>({iso:addDaysISO(ws,i)})); }
+  function schGuards(p,cols){
+    return (employees||[]).filter(e=>e && String(e.project||'').trim()===p && !empStoppedForCols(e,cols))
+      .sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+  }
+  function schClamp(cfg,v){ if(v==='R') return 'R'; const n=Math.min(Math.max(Number(v)||1,1),cfg.shifts); return String(n); }
+  function schBaseOf(cfg,id){ const b=cfg.base[id]||{}; return {shift:Math.min(Math.max(Number(b.shift)||1,1),cfg.shifts), rest:(b.rest===0||Number(b.rest)>0)?Number(b.rest):-1}; }
+  function schBaseCode(cfg,id,di){ const b=schBaseOf(cfg,id); return b.rest===di?'R':String(b.shift); }
+  function schCode(cfg,id,ws,di){
+    const o=cfg.weeks[ws] && cfg.weeks[ws][id] && cfg.weeks[ws][id][di];
+    return o ? schClamp(cfg,o) : schBaseCode(cfg,id,di);
+  }
+  function schShiftName(cfg,s){ return String(cfg.names[s-1]||SCH_DEF_NAMES[s-1]||('وردية '+s)).trim(); }
+  function schSave(){ persistCloud(''); }
+  function renderSchedules(){
+    const sel=document.getElementById('schProject'); if(!sel) return;
+    const names=[...new Set((projects||[]).map(p=>String(p.name||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    sel.innerHTML='<option value="">اختر الموقع</option>'+names.map(n=>`<option value="${escapeAttr(n)}">${escapeHtml(n)}</option>`).join('');
+    if(schProject && !names.includes(schProject)) schProject='';
+    sel.value=schProject;
+    if(!schWeekISO) schWeekISO=schWeekStart(todayISO());
+    document.getElementById('schWeek').value=schWeekISO;
+    if(!schBound){
+      schBound=true;
+      document.getElementById('schProject').addEventListener('change',e=>{ schProject=e.target.value; renderSchedules(); });
+      document.getElementById('schWeek').addEventListener('change',e=>{ if(e.target.value){ schWeekISO=schWeekStart(e.target.value); renderSchedules(); } });
+      document.getElementById('schPrev').addEventListener('click',()=>{ schWeekISO=addDaysISO(schWeekISO,-7); renderSchedules(); });
+      document.getElementById('schNext').addEventListener('click',()=>{ schWeekISO=addDaysISO(schWeekISO,7); renderSchedules(); });
+      document.getElementById('schSettingsBtn').addEventListener('click',()=>{ if(!schProject){ showToast('اختر الموقع أولاً'); return; } const b=document.getElementById('schSettings'); b.hidden=!b.hidden; });
+      document.getElementById('schPrint').addEventListener('click',()=>{ if(!schProject){ showToast('اختر الموقع أولاً'); return; } schPrint(); });
+      document.getElementById('schClear').addEventListener('click',()=>{
+        if(!schProject){ showToast('اختر الموقع أولاً'); return; }
+        const cfg=schCfg(schProject); if(!cfg.weeks[schWeekISO]){ showToast('لا توجد تعديلات في هذا الأسبوع'); return; }
+        delete cfg.weeks[schWeekISO]; schSave(); renderSchedules();
+      });
+      document.getElementById('schAuto').addEventListener('click',schAutoDistribute);
+      document.getElementById('schSettings').addEventListener('change',ev=>{
+        if(!schProject) return; const cfg=schCfg(schProject), t=ev.target;
+        if(t.id==='schShifts'){ cfg.shifts=Number(t.value)||2; }
+        else if(t.dataset.schName){ cfg.names[Number(t.dataset.schName)-1]=t.value.trim(); }
+        else if(t.dataset.schMin){ cfg.min[Number(t.dataset.schMin)-1]=Math.max(0,Math.floor(Number(t.value)||0)); }
+        else return;
+        schSave(); renderSchedules();
+      });
+      document.getElementById('schBody').addEventListener('change',ev=>{
+        const t=ev.target; if(!schProject || !t.dataset.emp) return;
+        const cfg=schCfg(schProject), id=t.dataset.emp, ws=schWeekISO;
+        if(t.classList.contains('sch-bshift')){ cfg.base[id]=cfg.base[id]||{}; cfg.base[id].shift=Number(t.value); }
+        else if(t.classList.contains('sch-brest')){ cfg.base[id]=cfg.base[id]||{}; cfg.base[id].shift=schBaseOf(cfg,id).shift; cfg.base[id].rest=Number(t.value); }
+        else if(t.classList.contains('sch-cell')){
+          const di=Number(t.dataset.day);
+          if(t.value===schBaseCode(cfg,id,di)){ if(cfg.weeks[ws]&&cfg.weeks[ws][id]){ delete cfg.weeks[ws][id][di]; if(!Object.keys(cfg.weeks[ws][id]).length) delete cfg.weeks[ws][id]; if(!Object.keys(cfg.weeks[ws]).length) delete cfg.weeks[ws]; } }
+          else{ cfg.weeks[ws]=cfg.weeks[ws]||{}; cfg.weeks[ws][id]=cfg.weeks[ws][id]||{}; cfg.weeks[ws][id][di]=t.value; }
+        } else return;
+        schSave(); renderSchedules();
+      });
+    }
+    const head=document.getElementById('schHead'), body=document.getElementById('schBody'), foot=document.getElementById('schFoot');
+    const stats=document.getElementById('schStats'), settingsBox=document.getElementById('schSettings');
+    const ws=schWeekISO, we=addDaysISO(ws,6);
+    document.getElementById('schRange').textContent=`${fmtDMY(ws)} — ${fmtDMY(we)}`;
+    if(!schProject){
+      head.innerHTML=''; foot.innerHTML=''; stats.innerHTML=''; settingsBox.hidden=true; settingsBox.innerHTML='';
+      document.getElementById('schPrintHead').textContent='';
+      body.innerHTML='<tr><td class="sch-empty">اختر الموقع لعرض جدول الحضور الأسبوعي لحراسه.</td></tr>';
+      return;
+    }
+    const cfg=schCfg(schProject), cols=schCols(ws), guards=schGuards(schProject,cols);
+    document.getElementById('schPrintHead').textContent=`جدول حضور موقع ${schProject} — من ${fmtDMY(ws)} إلى ${fmtDMY(we)}`;
+    // إعدادات الموقع
+    const shiftBoxes=Array.from({length:cfg.shifts},(_,i)=>`<div class="sch-shiftbox"><div><label>اسم الوردية ${i+1}</label><input type="text" data-sch-name="${i+1}" value="${escapeAttr(schShiftName(cfg,i+1))}"></div><div><label>الحد الأدنى للحراس</label><input type="number" min="0" step="1" data-sch-min="${i+1}" value="${Number(cfg.min[i])||0}"></div></div>`).join('');
+    settingsBox.innerHTML=`<div><label>عدد الورديات في اليوم</label><select id="schShifts">${[1,2,3].map(n=>`<option value="${n}"${cfg.shifts===n?' selected':''}>${n}</option>`).join('')}</select></div>${shiftBoxes}`;
+    // الرأس
+    head.innerHTML=`<tr><th class="sch-n">م</th><th class="sch-name">الحارس</th><th class="sch-base">الوردية الثابتة</th><th class="sch-base">الراحة الثابتة</th>${cols.map((c,i)=>`<th>${SCH_DAYS[i]}<small>${c.iso.slice(8,10)}/${c.iso.slice(5,7)}</small></th>`).join('')}<th class="sch-base">أيام العمل</th></tr>`;
+    // الصفوف
+    const counts=cols.map(()=>({R:0,1:0,2:0,3:0}));
+    const optsShift=cur=>Array.from({length:cfg.shifts},(_,i)=>`<option value="${i+1}"${Number(cur)===i+1?' selected':''}>${escapeHtml(schShiftName(cfg,i+1))}</option>`).join('');
+    const rows=guards.map((e,idx)=>{
+      const b=schBaseOf(cfg,e.id), id=escapeAttr(e.id);
+      let work=0;
+      const cells=cols.map((c,di)=>{
+        const code=schCode(cfg,e.id,ws,di), ovr=!!(cfg.weeks[ws]&&cfg.weeks[ws][e.id]&&cfg.weeks[ws][e.id][di]&&schClamp(cfg,cfg.weeks[ws][e.id][di])!==schBaseCode(cfg,e.id,di));
+        counts[di][code]++; if(code!=='R') work++;
+        return `<td><select class="sch-cell sch-c${code}${ovr?' is-ovr':''}" data-emp="${id}" data-day="${di}">${optsShift(code==='R'?0:code)}<option value="R"${code==='R'?' selected':''}>راحة</option></select></td>`;
+      }).join('');
+      return `<tr><td class="sch-n">${idx+1}</td><td class="sch-name"><b>${escapeHtml(e.fullname||'')}</b><small>${escapeHtml(e.empcode||'')}${e.jobtitle?' — '+escapeHtml(e.jobtitle):''}</small></td><td class="sch-base"><select class="sch-bshift" data-emp="${id}">${optsShift(b.shift)}</select></td><td class="sch-base"><select class="sch-brest" data-emp="${id}"><option value="-1"${b.rest<0?' selected':''}>بدون</option>${SCH_DAYS.map((d,i)=>`<option value="${i}"${b.rest===i?' selected':''}>${d}</option>`).join('')}</select></td>${cells}<td class="sch-base"><b>${work}</b></td></tr>`;
+    });
+    body.innerHTML=rows.length?rows.join(''):'<tr><td class="sch-empty" colspan="12">لا يوجد حراس مسجّلون على هذا الموقع في هذا الأسبوع.</td></tr>';
+    // صفوف التغطية
+    let short=0;
+    const shiftRows=Array.from({length:cfg.shifts},(_,i)=>{
+      const s=i+1, min=Math.max(0,Number(cfg.min[i])||0);
+      return `<tr><td class="sch-flabel" colspan="4">${escapeHtml(schShiftName(cfg,s))} — الموجود / المطلوب</td>${cols.map((c,di)=>{ const n=counts[di][s]; const bad=n<min; if(bad) short++; return `<td class="${bad?'sch-bad':'sch-ok'}">${n} / ${min}</td>`; }).join('')}<td></td></tr>`;
+    }).join('');
+    foot.innerHTML=guards.length?`${shiftRows}<tr><td class="sch-flabel" colspan="4">في راحة</td>${cols.map((c,di)=>`<td>${counts[di].R}</td>`).join('')}<td></td></tr>`:'';
+    stats.innerHTML=`<span class="pill pill-gray">عدد الحراس: <b>${guards.length}</b></span>${guards.length?`<span class="pill ${short?'pill-red':'pill-teal'}">${short?`نقص: <b>${short}</b> خانة`:'التغطية مكتملة'}</span>`:''}`;
+  }
+  function schPrint(){
+    const id='schPrintStyle'; document.getElementById(id)?.remove();
+    const st=document.createElement('style'); st.id=id;
+    st.textContent='@media print{ @page{size:A4 landscape;margin:8mm;} body *{visibility:hidden!important} #view-schedules,#view-schedules *{visibility:visible!important} #view-schedules{display:block!important;position:static!important;width:100%!important;max-width:none!important} #view-schedules .topbar,.sidebar{display:none!important} body .main > section:not(#view-schedules){display:none!important} #schSection{background:#fff!important;color:#000!important;box-shadow:none!important;border:0!important;padding:0!important;backdrop-filter:none!important} .sch-table{width:100%!important;min-width:0!important} #schSection .table-wrap{overflow:visible!important} html,body{background:#fff!important} .sch-table th,.sch-table td{background:#fff!important;color:#000!important;border-color:#777!important} .sch-table thead th,.sch-table tfoot td{background:#eef2f7!important} .sch-table select{color:#000!important;border:0!important;background:#fff!important} .sch-table select.sch-cell.sch-c1{background:#dbe7ff!important} .sch-table select.sch-cell.sch-c2{background:#fdecc8!important} .sch-table select.sch-cell.sch-c3{background:#e7dcfb!important} .sch-table select.sch-cell.sch-cR{background:#f8d4d4!important} .sch-table td.sch-bad{background:#f8d4d4!important;color:#b00020!important} .sch-table td.sch-ok{color:#14663f!important} }';
+    document.head.appendChild(st);
+    const cleanup=()=>{ document.getElementById(id)?.remove(); window.removeEventListener('afterprint',cleanup); };
+    window.addEventListener('afterprint',cleanup);
+    window.print();
+  }
+  function schAutoDistribute(){
+    if(!schProject){ showToast('اختر الموقع أولاً'); return; }
+    const cfg=schCfg(schProject), guards=schGuards(schProject,schCols(schWeekISO));
+    if(!guards.length){ showToast('لا يوجد حراس على هذا الموقع'); return; }
+    if(guards.some(e=>schBaseOf(cfg,e.id).rest>=0) && !confirm('سيُعاد توزيع الراحات الثابتة لكل حراس الموقع بالتساوي على أيام الأسبوع (ورديات الحراس المحددة سابقاً تبقى كما هي). هل تريد المتابعة؟')) return;
+    let k=0;
+    guards.forEach(e=>{ if(!cfg.base[e.id]){ cfg.base[e.id]={shift:(k%cfg.shifts)+1,rest:-1}; k++; } else cfg.base[e.id].shift=schBaseOf(cfg,e.id).shift; });
+    for(let s=1;s<=cfg.shifts;s++){
+      const grp=guards.filter(e=>schBaseOf(cfg,e.id).shift===s), n=grp.length;
+      grp.forEach((e,i)=>{ cfg.base[e.id].rest=Math.floor(i*7/n)%7; });
+    }
+    schSave(); renderSchedules(); showToast('تم توزيع الراحات تلقائياً');
   }
   function renderFollowup(){
     const body=document.getElementById('fuBody'), head=document.getElementById('fuHead'); if(!body||!head) return;

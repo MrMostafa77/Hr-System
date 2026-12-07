@@ -31,6 +31,7 @@
           <a class="navlink nav-child" data-view="projects"><span>المشاريع</span></a>
           <a class="navlink nav-child" data-view="departments"><span>الأقسام والوظائف</span></a>
           <a class="navlink nav-child" data-view="followup"><span>متابعة موظفين</span></a>
+<a class="navlink nav-child" data-view="schedules"><span>جداول الحضور</span></a>
         </div>
       </div>
 
@@ -582,7 +583,18 @@
       <div class="fu-modal" id="fuModal" hidden><div class="fu-dialog" id="fuDialog"></div></div>
     </section>
 
-    <section id="view-employeepromotions" style="display:none">
+    <section id="view-schedules" style="display:none">
+<div class="topbar"><div class="pagetitle"><h1>جداول الحضور</h1><p>جدول أسبوعي لكل موقع: ورديات الحراس وراحاتهم الأسبوعية وتغطية كل وردية</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button></div></div>
+<div class="card section-card" id="schSection">
+<div class="filters sch-filters"><select id="schProject"><option value="">اختر الموقع</option></select><button type="button" class="btn btn-sm" id="schPrev">▶ الأسبوع السابق</button><input type="date" id="schWeek" title="أي يوم داخل الأسبوع (يبدأ الأسبوع من السبت)"><button type="button" class="btn btn-sm" id="schNext">الأسبوع التالي ◀</button><span class="pill pill-gray" id="schRange"></span><button type="button" class="btn btn-sm" id="schSettingsBtn">إعدادات الموقع</button><button type="button" class="btn btn-sm btn-primary" id="schAuto">توزيع تلقائي للراحات</button><button type="button" class="btn btn-sm" id="schClear">مسح تعديلات الأسبوع</button><button type="button" class="btn btn-sm" id="schPrint">طباعة</button><div class="fu-stats" id="schStats"></div></div>
+<div class="sch-settings" id="schSettings" hidden></div>
+<div class="sch-printhead" id="schPrintHead"></div>
+<div class="table-wrap sch-wrap"><table class="sch-table"><thead id="schHead"></thead><tbody id="schBody"></tbody><tfoot id="schFoot"></tfoot></table></div>
+<p class="fu-hint">اختر الموقع ثم حدّد لكل حارس <b>وردية ثابتة</b> و<b>يوم راحة ثابت</b> وسيتكوّن جدول الأسبوع تلقائيًا، أو اضغط «توزيع تلقائي للراحات». لتعديل يوم واحد فقط في هذا الأسبوع غيّر خانته مباشرة (تظهر بإطار منقّط). صفوف التغطية أسفل الجدول تعرض «الموجود / المطلوب» لكل وردية في كل يوم وتتلوّن بالأحمر عند النقص. الجدول للتنظيم والمتابعة ولا يغيّر الحضور ولا الرواتب.</p>
+</div>
+</section>
+
+<section id="view-employeepromotions" style="display:none">
       <div class="topbar"><div class="pagetitle"><h1>ترقيات الموظفين</h1><p>إدارة ترقيات وتحديثات الموظفين</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button></div></div>
       <div class="card" style="margin-top:16px">
         <div class="card-head"><div><h3>ترقيات الموظفين — زيادة أو نقص الراتب</h3><p class="muted">تظهر هنا الموظفون المضافون الذين لديهم <b>عقد ومباشرة</b>. أدخل الراتب الجديد والبدلات وتاريخ التعديل: يُحتسب الراتب الجديد <b>من هذا التاريخ فقط</b> ويبقى الراتب القديم كما هو للشهور السابقة.</p></div></div>
