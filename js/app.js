@@ -4,6 +4,7 @@
   const THEME_KEY = 'hr_theme_v1';
   const ATT_KEY = 'hr_attendance_v1';
   const PEN_KEY = 'hr_penalties_v1';
+  let relPayScope='';   // نطاق مشروع مؤقت لعرض مسير بديل الراحات حسب المشروع المختار فقط (للعرض والطباعة)
   const COV_KEY = 'hr_coverage_v1';
   const SET_KEY = 'hr_settings_v1';
   const REG_KEY = 'hr_regions_v1';
@@ -2834,7 +2835,7 @@
     (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && String(c.guardId||'')===String(e.id)) covDays.add(String(c.date||'').slice(0,10)); });
     (penalties||[]).forEach(p=>{
       const d=String(p.date||'').slice(0,10);
-      if(String(p.empId)!==String(e.id) || penRecCode(p)!=='ط' || !isoSet.has(d) || covDays.has(d) || seen.has(d)) return;
+      if(String(p.empId)!==String(e.id) || penRecCode(p)!=='ط' || !isoSet.has(d) || covDays.has(d) || seen.has(d) || (relPayScope && !sameProjectName(p.project,relPayScope))) return;
       seen.add(d);
       if(p.manualAmount!=null && p.manualAmount!=='') { s+=Number(p.manualAmount)||0; return; }
       const days=(p.manualDays && p.days!=='' && p.days!=null) ? (Number(p.days)||0) : 1;
@@ -2844,7 +2845,7 @@
   }
   function covPayrollAdd(e,cols){
     const isoSet=new Set((cols||[]).map(c=>c.iso)); let s=0;
-    (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && c.paystatus==='payroll' && String(c.guardId||'')===String(e.id) && isoSet.has(String(c.date||'').slice(0,10))) s+=Number(c.amount)||0; });
+    (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && c.paystatus==='payroll' && String(c.guardId||'')===String(e.id) && isoSet.has(String(c.date||'').slice(0,10)) && (!(relPayScope && isReliefEmp(e)) || sameProjectName(c.location,relPayScope))) s+=Number(c.amount)||0; });
     return r2(s);
   }
   function covPenaltyNameFor(empId,iso,code){
@@ -2937,7 +2938,9 @@
   const PAY_SUM_ZERO={'ح':0,'-':0,'غ':0,'ش':0,'ج':0,'راحة':0,'ط':0,'ض':0,'س':0,'جمع':0,'عيد':0,'ق':0,'إجازة':0,'مرضية':0};
   function payCanFreeze(){ return !(window.HRAuth&&typeof window.HRAuth.canFinance==='function') || !!window.HRAuth.canFinance(); }
   // الموظف يدخل مسير الشهر فقط إذا باشر في هذا الشهر أو قبله (أول حضور له لا يقع بعد نهاية الشهر)
-  function reliefHasPayInMonth(e,ym){ const cols=monthCols(ym); return (covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols))>0; }
+  function reliefPayFor(e,ym,proj){ const old=relPayScope; relPayScope=proj||''; try{ const cols=monthCols(ym); return covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols); } finally { relPayScope=old; } }
+  function reliefHasPayInMonth(e,ym){ return reliefPayFor(e,ym,'')>0; }
+  function payProjOk(e,ym,pf){ return !pf || String(e.project||'')===pf || (isReliefEmp(e) && reliefPayFor(e,ym,pf)>0); }
   function employeeInPayrollMonth(e,ym){ return employeeEligibleForHR(e) && !employeeNotStartedFor(e,monthCols(ym)) && !empStoppedForCols(e,monthCols(ym)) && (!isReliefEmp(e) || reliefHasPayInMonth(e,ym)); }
   function payFreezeApplies(ym,cols){
     return !!ym && ym<currentMonthStr() && cols.length===daysInMonth(ym) && cols[0].d===1 && cols.every(c=>c.ym===ym);
@@ -4307,14 +4310,14 @@
     const ym=document.getElementById('payrollMonth')?.value,body=document.getElementById('reportTableBody'); if(!body)return;
     if(!ym){document.getElementById('payrollCount').textContent='0 موظف';body.innerHTML='<tr><td colspan="27" class="empty-note">لا يوجد شهر حضور وانصراف متاح لإعداد مسير رواتب.</td></tr>';return;}
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(), pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&(!pf||String(e.project||'')===pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
     { const np=list.filter(e=>payIsPosted(ym,e.id)).length; document.getElementById('payrollCount').textContent=`${list.length} موظف — مرحّل ${np} | غير مرحّل ${list.length-np}`; }
-    const stmts=list.map(e=>payrollStatementForCols(e,monthCols(ym)));
+    let stmts; relPayScope=pf; try{ stmts=list.map(e=>payrollStatementForCols(e,monthCols(ym))); } finally { relPayScope=''; }
     body.innerHTML=list.map((e,i)=>{
       const p=stmts[i],a=p.adjustment||{},action=a.internalAction||'';
       const red=v=>Number(v)>0?' style="color:#b42318;font-weight:700"':'';
       return `<tr data-pay-row="${escapeAttr(e.id)}"${p.held?' class="pay-held"':''}>
-      <td class="mono g1 st1">${i+1}</td><td class="g1 st2"><label class="pay-sel"><input type="checkbox" data-pay-sel="${escapeAttr(e.id)}" ${paySelected.has(String(e.id))?'checked':''}></label><b>${escapeHtml(e.fullname||'—')}</b><small class="pay-code">${escapeHtml(e.empcode||'')}</small></td><td class="g1">${escapeHtml(e.project||e.region||'—')}</td><td class="g1">${escapeHtml(e.jobtitle||'—')}</td>
+      <td class="mono g1 st1">${i+1}</td><td class="g1 st2"><label class="pay-sel"><input type="checkbox" data-pay-sel="${escapeAttr(e.id)}" ${paySelected.has(String(e.id))?'checked':''}></label><b>${escapeHtml(e.fullname||'—')}</b><small class="pay-code">${escapeHtml(e.empcode||'')}</small></td><td class="g1">${escapeHtml(e.project||(isReliefEmp(e)?(pf||'بديل راحات (متنقل)'):(e.region||'—')))}</td><td class="g1">${escapeHtml(e.jobtitle||'—')}</td>
       <td class="mono g2">${fmt(p.day)}</td><td class="mono g2">${fmt(p.basic)}</td><td class="mono g2">${fmt(p.housing)}</td><td class="mono g2">${fmt(p.transport)}</td><td class="mono g2">${fmt(p.otherAllow)}</td><td class="mono g2 tot">${fmt(p.monthlyGross)}</td>
       <td class="mono g2">${fmt(p.overtime)}</td><td class="mono g2">${fmt(p.appAdd)}</td><td class="mono g2">${fmt(p.covAdd)}</td><td class="pay-input-cell g2"><input type="number" min="0" step=".01" data-pay-field="bonus" data-emp="${escapeAttr(e.id)}" value="${Number(a.bonus)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td><td class="mono g2 tot">${fmt(p.totalEarned)}</td>
       <td class="mono g3" ${red(p.nonWorkDed)}>${fmt(p.nonWorkDed)}${p.nonWorkDays?`<small class="pay-red-note">${p.nonWorkDays} يوم</small>`:''}</td><td class="mono g3">${fmt(p.gosi)}</td>
@@ -4350,7 +4353,7 @@
   document.getElementById('payrollPreviewAllBtn')?.addEventListener('click',()=>{
     const ym=document.getElementById('payrollMonth')?.value;if(!ym){showToast('لا يوجد شهر حضور وانصراف متاح');return;}
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(),pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&(!pf||String(e.project||'')===pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
     openPayrollPreview({list,cols:monthCols(ym),single:false});
   });
   document.getElementById('payrollRecalcBtn')?.addEventListener('click',()=>{
@@ -4363,7 +4366,7 @@
     const ym=document.getElementById('payrollMonth')?.value;
     if(!ym){showToast('لا يوجد شهر حضور وانصراف متاح');return;}
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(),pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&(!pf||String(e.project||'')===pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
     if(!list.length){showToast('لا يوجد موظفون مطابقون للطباعة');return;}
     const model=buildPayrollModel(list,monthCols(ym),false);
     ppPrint(model);
@@ -4391,7 +4394,7 @@
   /* ===== ترحيل الرواتب على كشف البنك (Excel) ===== */
   function payrollFilteredList(ym){
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(),pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    return payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&(!pf||String(e.project||'')===pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    return payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
   }
   function paySelRefresh(){
     const tbl=document.querySelector('.payroll-statement-table'); if(tbl) tbl.classList.toggle('pay-select-mode',paySelMode);
@@ -5114,13 +5117,13 @@
       const first=endCols[0].iso, last=endCols[endCols.length-1].iso, days=new Map();
       (coverage||[]).forEach(c=>{
         const d=String(c.date||'').slice(0,10);
-        if(String(c.location||'').trim()!==String(projectQ).trim() || d<first || d>last) return;
+        if(!sameProjectName(c.location,projectQ) || d<first || d>last) return;
         const gid=String(covGuardAttId(c)||''); if(!gid) return;
         if(!days.has(gid)) days.set(gid,new Set()); days.get(gid).add(d);
       });
       (penalties||[]).forEach(pn=>{
         const d=String(pn.date||'').slice(0,10);
-        if(penRecCode(pn)!=='ط' || String(pn.project||'').trim()!==String(projectQ).trim() || d<first || d>last) return;
+        if(penRecCode(pn)!=='ط' || !sameProjectName(pn.project,projectQ) || d<first || d>last) return;
         const gid=String(pn.empId||''); if(!gid) return;
         if(!days.has(gid)) days.set(gid,new Set()); days.get(gid).add(d);
       });
@@ -5359,8 +5362,8 @@
   function ppSumCols(rows,pred){ return PP_COLS.map(c=>c.sum?r2(rows.reduce((a,r)=>a+(pred(r)?(Number(c.k(r))||0):0),0)):null); }
   function buildPayrollModel(list,cols,single){
     const first=cols[0],last=cols[cols.length-1],isMonth=first.d===1&&first.ym===last.ym&&cols.length===daysInMonth(first.ym),periodLabel=isMonth?`شهر ${monthLabel(first.ym)}`:`الفترة من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)}`;
-    const projs=[...new Set(list.map(e=>e.project).filter(Boolean))],scope=single?`الموظف: ${list[0].fullname||''}`:(projs.length===1?`المشروع: ${projs[0]}`:'كل المشاريع');
-    const rows=list.map((e,i)=>({i:i+1,name:e.fullname||'',location:e.project||e.region||'',job:e.jobtitle||'',p:payrollStatementForCols(e,cols)}));
+    const pfNow=document.getElementById('payrollProjectFilter')?.value||'',projs=pfNow?[pfNow]:[...new Set(list.map(e=>e.project).filter(Boolean))],scope=single?`الموظف: ${list[0].fullname||''}`:(projs.length===1?`المشروع: ${projs[0]}`:'كل المشاريع');
+    let rows; relPayScope=pfNow; try{ rows=list.map((e,i)=>({i:i+1,name:e.fullname||'',location:e.project||(isReliefEmp(e)?(pfNow||'بديل راحات (متنقل)'):(e.region||'')),job:e.jobtitle||'',p:payrollStatementForCols(e,cols)})); } finally { relPayScope=''; }
     const totals=ppSumCols(rows,()=>true), heldTotals=ppSumCols(rows,r=>r.p.held), activeTotals=ppSumCols(rows,r=>!r.p.held), heldCount=rows.filter(r=>r.p.held).length;
     const title=`${single?'مسير راتب':'مسير رواتب'} ${periodLabel}`,sub=`${scope} — من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)} — أساس الحساب ${payMonthDaysFor(cols)} يوم${single?'':` — عدد الموظفين: ${rows.length}`} — تاريخ الإعداد: ${fmtDMY(todayISO())}`;
     const fileBase=`مسير_${single?(list[0].fullname||'موظف'):(projs.length===1?projs[0]:'كل_المشاريع')}_${isMonth?monthLabel(first.ym):fmtDMY(first.iso)+'_'+fmtDMY(last.iso)}`.replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,'_');
