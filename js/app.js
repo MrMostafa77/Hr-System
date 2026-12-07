@@ -2828,6 +2828,20 @@
     return out;
   }
   // التغطيات ↔ الرواتب: (1) مستحق الحارس المغطّي يُضاف لراتبه إن كان السداد «في الرواتب»، (2) الغائب يُخصم يومه حسب المخالفة المختارة من لائحة المشروع
+  // بديل الراحات: كل يوم «ط» مسجل في الإجراءات = راتب حارس المشروع الذي غطّى فيه ÷ 30 (ما لم يكن اليوم مسجلًا في تبويب التغطيات فلا يُحسب مرتين)
+  function reliefActionPayAdd(e,cols){
+    const isoSet=new Set((cols||[]).map(c=>c.iso)), covDays=new Set(), seen=new Set(); let s=0;
+    (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && String(c.guardId||'')===String(e.id)) covDays.add(String(c.date||'').slice(0,10)); });
+    (penalties||[]).forEach(p=>{
+      const d=String(p.date||'').slice(0,10);
+      if(String(p.empId)!==String(e.id) || penRecCode(p)!=='ط' || !isoSet.has(d) || covDays.has(d) || seen.has(d)) return;
+      seen.add(d);
+      if(p.manualAmount!=null && p.manualAmount!=='') { s+=Number(p.manualAmount)||0; return; }
+      const days=(p.manualDays && p.days!=='' && p.days!=null) ? (Number(p.days)||0) : 1;
+      s+=days*projectGuardSalary(p.project)/30;
+    });
+    return r2(s);
+  }
   function covPayrollAdd(e,cols){
     const isoSet=new Set((cols||[]).map(c=>c.iso)); let s=0;
     (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && c.paystatus==='payroll' && String(c.guardId||'')===String(e.id) && isoSet.has(String(c.date||'').slice(0,10))) s+=Number(c.amount)||0; });
@@ -3037,9 +3051,10 @@
   function payrollComputeStatement(e,cols,sumIn){
     e=payEffectiveEmp(e,cols);
     const ym=cols.length?cols[0].ym:currentMonthStr(), sum=sumIn||attSummaryForCols(cols,e.id), a=payrollAdjustmentFor(ym,e.id);
-    const basic=Number(e.basicsalary)||0,housing=Number(e.housing)||0,transport=Number(e.transport)||0,otherAllow=Number(e.otherallow)||0;
+    const rel0=isReliefEmp(e);   // بديل راحات: بلا راتب ثابت — يُحاسب بأيام التغطية فقط من راتب المشروع الذي غطّى فيه
+    const basic=rel0?0:(Number(e.basicsalary)||0),housing=rel0?0:(Number(e.housing)||0),transport=rel0?0:(Number(e.transport)||0),otherAllow=rel0?0:(Number(e.otherallow)||0);
     const MD=payMonthDaysFor(cols), monthlyGross=basic+housing+transport+otherAllow, day=empDayRate(e,MD);
-    const addn=attAdditionsFor(e,cols,day), overtime=addn.overtime, appAdd=addn.app, covAdd=covPayrollAdd(e,cols), bonus=Number(a.bonus)||0, totalEarned=r2(monthlyGross+overtime+appAdd+covAdd+bonus);
+    const addn=attAdditionsFor(e,cols,day), overtime=addn.overtime, appAdd=addn.app, covAdd=r2(covPayrollAdd(e,cols)+(rel0?reliefActionPayAdd(e,cols):0)), bonus=Number(a.bonus)||0, totalEarned=r2(monthlyGross+overtime+appAdd+covAdd+bonus);
     const notStarted=employeeNotStartedFor(e,cols);
     // فترة لم تنتهِ بعد (الشهر الجاري): يُستحق الراتب بعدد الأيام المنقضية فقط (من المباشرة حتى اليوم) ويزيد يوميًا تلقائيًا حتى اكتمال الشهر
     const periodOpen=cols.length>0 && cols[cols.length-1].iso>todayISO();
@@ -3047,10 +3062,7 @@
     if(notStarted) nonWorkDays=MD;
     else if(periodOpen){ const st=attStartDateFor(e.id)||'', td=todayISO(); let el=0, dash=0; cols.forEach(c=>{ if(c.iso<=td && (!st||c.iso>=st)){ el++; { const k0=attCodeAt(c.ym,e.id,c.d); if(k0==='-'||k0==='إجازة') dash++; } } }); nonWorkDays=Math.min(MD, MD-Math.min(MD,el)+dash); }
     else nonWorkDays=Math.min(MD, nonAttendanceDaysForCols(e,cols)+(sum['-']||0)+(sum['إجازة']||0));   // (-) والإجازة السنوية: يُخصم يومها كأنه لم يحضر، ولا يدخل في الغياب
-    if(isReliefEmp(e) && !notStarted){   // بديل راحات: يُدفع له أيام الدوام (ط) فقط، وأيام تغطيات «في الرواتب» تُضاف بمبلغها فلا تُحسب مرتين
-      const cvd=new Set(); (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && c.paystatus==='payroll' && String(c.guardId||'')===String(e.id)){ const d=String(c.date||'').slice(0,10); if(cols.some(x=>x.iso===d)) cvd.add(d); } });
-      nonWorkDays=Math.max(0,Math.min(MD, MD-Math.max(0,(sum['ح']||0)+(sum['ط']||0)-cvd.size)));
-    }
+    if(rel0) nonWorkDays=0;   // لا خصم لأيام عدم الدوام: لا راتب ثابت أصلًا
     const paidDays=MD-nonWorkDays, nonWorkDed=notStarted?r2(monthlyGross):r2(nonWorkDays*day);
     const ded=attDeductionsFor(e,cols,day), penalty=ded.penalty, withdrawal=ded.withdrawal;
     // الغياب (غ) حسب لائحة المشروع، والانكشاف (ش) يوم بأجر اليوم الإجمالي
