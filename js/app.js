@@ -2937,7 +2937,8 @@
   const PAY_SUM_ZERO={'ح':0,'-':0,'غ':0,'ش':0,'ج':0,'راحة':0,'ط':0,'ض':0,'س':0,'جمع':0,'عيد':0,'ق':0,'إجازة':0,'مرضية':0};
   function payCanFreeze(){ return !(window.HRAuth&&typeof window.HRAuth.canFinance==='function') || !!window.HRAuth.canFinance(); }
   // الموظف يدخل مسير الشهر فقط إذا باشر في هذا الشهر أو قبله (أول حضور له لا يقع بعد نهاية الشهر)
-  function employeeInPayrollMonth(e,ym){ return employeeEligibleForHR(e) && !employeeNotStartedFor(e,monthCols(ym)) && !empStoppedForCols(e,monthCols(ym)); }
+  function reliefHasPayInMonth(e,ym){ const cols=monthCols(ym); return (covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols))>0; }
+  function employeeInPayrollMonth(e,ym){ return employeeEligibleForHR(e) && !employeeNotStartedFor(e,monthCols(ym)) && !empStoppedForCols(e,monthCols(ym)) && (!isReliefEmp(e) || reliefHasPayInMonth(e,ym)); }
   function payFreezeApplies(ym,cols){
     return !!ym && ym<currentMonthStr() && cols.length===daysInMonth(ym) && cols[0].d===1 && cols.every(c=>c.ym===ym);
   }
@@ -2949,6 +2950,7 @@
     (coverage||[]).forEach(x=>{ if(String(x.date||'').slice(0,7)===ym && (String(x.guardId||'')===String(e.id)||String(x.absentId||'')===String(e.id))) s+='^'+[x.id,x.amount,x.paystatus,x.penaltyType,x.status].join(':'); });
     { const iv=invPayrollDeduction(e.id,ym); if(iv) s+='~'+iv; }
     { const stx=empStatusInfo(e,cols); if(stx.text) s+='@'+stx.text; }
+    if(isReliefEmp(e)) s+='!relief2';   // بديل راحات: يُحسب بأيام التغطية فقط — يُبطل أي نسخة قديمة مثبّتة براتب ثابت
     let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0;
     return (h>>>0).toString(36)+'.'+s.length.toString(36);
   }
