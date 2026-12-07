@@ -3047,7 +3047,10 @@
     if(notStarted) nonWorkDays=MD;
     else if(periodOpen){ const st=attStartDateFor(e.id)||'', td=todayISO(); let el=0, dash=0; cols.forEach(c=>{ if(c.iso<=td && (!st||c.iso>=st)){ el++; { const k0=attCodeAt(c.ym,e.id,c.d); if(k0==='-'||k0==='إجازة') dash++; } } }); nonWorkDays=Math.min(MD, MD-Math.min(MD,el)+dash); }
     else nonWorkDays=Math.min(MD, nonAttendanceDaysForCols(e,cols)+(sum['-']||0)+(sum['إجازة']||0));   // (-) والإجازة السنوية: يُخصم يومها كأنه لم يحضر، ولا يدخل في الغياب
-    if(isReliefEmp(e) && !notStarted) nonWorkDays=Math.max(0,Math.min(MD, MD-((sum['ح']||0)+(sum['ط']||0))));   // بديل راحات: يُدفع له أيام الدوام (ط) فقط
+    if(isReliefEmp(e) && !notStarted){   // بديل راحات: يُدفع له أيام الدوام (ط) فقط، وأيام تغطيات «في الرواتب» تُضاف بمبلغها فلا تُحسب مرتين
+      const cvd=new Set(); (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && c.paystatus==='payroll' && String(c.guardId||'')===String(e.id)){ const d=String(c.date||'').slice(0,10); if(cols.some(x=>x.iso===d)) cvd.add(d); } });
+      nonWorkDays=Math.max(0,Math.min(MD, MD-Math.max(0,(sum['ح']||0)+(sum['ط']||0)-cvd.size)));
+    }
     const paidDays=MD-nonWorkDays, nonWorkDed=notStarted?r2(monthlyGross):r2(nonWorkDays*day);
     const ded=attDeductionsFor(e,cols,day), penalty=ded.penalty, withdrawal=ded.withdrawal;
     // الغياب (غ) حسب لائحة المشروع، والانكشاف (ش) يوم بأجر اليوم الإجمالي
