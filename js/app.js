@@ -5076,7 +5076,7 @@
     const regionsList=Array.from(new Set(attBaseList().map(e=>e.region).filter(Boolean))).sort();
     const projectsList=Array.from(new Set(attBaseList().map(e=>e.project).filter(Boolean))).sort();
     region.innerHTML='<option value="">كل المناطق</option>'+regionsList.map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
-    project.innerHTML='<option value="">كل المشاريع</option>'+projectsList.map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
+    project.innerHTML='<option value="">كل المشاريع</option><option value="__relief__">بديل راحات</option>'+projectsList.map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
     region.value=rv; project.value=pv;
   }
   function attIcon(name){
@@ -5091,6 +5091,31 @@
   function attStatusFor(ym, empId){ return '—'; }
   function closeAttendanceMenus(){ document.querySelectorAll('.att-edit-menu.open').forEach(m=>m.classList.remove('open')); }
 
+  /* ===== بديل الراحات: توزيع أيامه على المشاريع =====
+     كل يوم له رمز يُنسب للمشروع المسجل عليه الإجراء في «إجراءات الموظفين»، وإن لم يوجد فللمشروع المسجل في «التغطيات» */
+  const REL_NOPROJ='بدون مشروع محدد';
+  function reliefProjDaysFor(e, cols){
+    const out=new Map(), id=String(e?.id||''); if(!id) return out;
+    const canon=n=>{ const p=projects.find(x=>sameProjectName(x?.name,n)); return p?String(p.name).trim():String(n).trim(); };
+    (cols||[]).forEach(c=>{
+      const code=attCodeAt(c.ym,id,c.d)||''; if(!code || code==='-') return;
+      let proj='';
+      const acts=(penalties||[]).filter(p=>String(p.empId)===id && String(p.date||'').slice(0,10)===c.iso && String(p.project||'').trim());
+      if(acts.length) proj=canon(acts[acts.length-1].project);
+      if(!proj){ const cv=(coverage||[]).filter(x=>String(covGuardAttId(x)||'')===id && String(x.date||'').slice(0,10)===c.iso && String(x.location||'').trim()); if(cv.length) proj=canon(cv[cv.length-1].location); }
+      if(!proj) proj=REL_NOPROJ;
+      if(!out.has(proj)) out.set(proj,new Set());
+      out.get(proj).add(c.iso);
+    });
+    return out;
+  }
+  function relRowCode(r,c){ return r.__relDays.has(c.iso) ? (attCodeAt(c.ym,r.id,c.d)||'') : ''; }
+  function relRowSum(r,cols){
+    const counts={'ح':0,'-':0,'غ':0,'ش':0,'ج':0,'راحة':0,'ط':0,'ض':0,'س':0,'جمع':0,'عيد':0,'ق':0,'إجازة':0,'مرضية':0};
+    cols.forEach(c=>{ const k=relRowCode(r,c); if(Object.prototype.hasOwnProperty.call(counts,k)) counts[k]++; });
+    return counts;
+  }
+  function relRowWork(r,cols){ let n=0; cols.forEach(c=>{ const k=relRowCode(r,c); if(k && k!=='-' && k!=='إجازة') n++; }); return n; }
   function attFilteredList(){
     const searchQ=(document.getElementById('attSearch')?.value||'').trim().toLowerCase();
     const regionQ=document.getElementById('attRegionFilter')?.value||'';
@@ -5099,6 +5124,7 @@
     const statusCols=statusQ?attColumns():null, endCols=attColumns();
     const baseAll=attBaseList();
     const main=baseAll.filter(e=>{
+      if(isReliefEmp(e)) return false;   // بديل الراحات يُعرض أسفل بصف لكل مشروع داوم فيه
       if(empStoppedForCols(e,endCols)) return false;   // انتهى عمله قبل هذه الفترة (إيقاف/استقالة/تغيب)
       const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
       if(!((!searchQ || name.includes(searchQ) || code.includes(searchQ)) &&
@@ -5113,7 +5139,7 @@
       return true;
     });
     // الحارس المغطّي من مشروع آخر يظهر في كشف المشروع الذي غطّاه (للأيام التي غطّى فيها فقط، للعرض فقط)
-    if(projectQ && endCols.length){
+    if(projectQ && projectQ!=='__relief__' && endCols.length){
       const first=endCols[0].iso, last=endCols[endCols.length-1].iso, days=new Map();
       (coverage||[]).forEach(c=>{
         const d=String(c.date||'').slice(0,10);
@@ -5129,7 +5155,7 @@
       });
       const have=new Set(main.map(x=>String(x.id)));
       baseAll.forEach(e=>{
-        const id=String(e.id); if(have.has(id) || !days.has(id)) return;
+        const id=String(e.id); if(have.has(id) || !days.has(id) || isReliefEmp(e)) return;
         const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
         if(searchQ && !(name.includes(searchQ)||code.includes(searchQ))) return;
         if(regionQ && String(e.region||'')!==regionQ) return;
@@ -5138,6 +5164,21 @@
         main.push({...e,isCov:true,covProject:String(projectQ).trim(),covLabel:'تغطية في هذا المشروع — من مشروع '+(e.project||'—'),__guestDays:gd});
       });
     }
+    // بدلاء الراحات: صف لكل مشروع داوم فيه خلال الفترة (حسب الإجراء أو التغطية المسجلة في كل يوم)
+    const relPf=projectQ==='__relief__'?'':projectQ;
+    employees.filter(isReliefEmp).forEach(e=>{
+      if(endCols.length && empStoppedForCols(e,endCols)) return;
+      const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
+      if(searchQ && !(name.includes(searchQ)||code.includes(searchQ))) return;
+      reliefProjDaysFor(e,endCols).forEach((days,proj)=>{
+        if(relPf && !sameProjectName(proj,relPf)) return;
+        const reg=(projects.find(p=>sameProjectName(p?.name,proj))?.region)||e.region||'';
+        if(regionQ && reg!==regionQ) return;
+        const row={...e,region:reg,isRel:true,__relProj:proj,__relDays:days};
+        if(statusQ){ const sm=relRowSum(row,endCols); if(statusQ==='دوام'){ if(!((sm['ح']+sm['ط']+sm['ض'])>0)) return; } else if(!((sm[statusQ]||0)>0)) return; }
+        main.push(row);
+      });
+    });
     return main;
   }
   function renderAttendance(){
@@ -5167,17 +5208,18 @@
     const anchorYm = cols.length ? cols[0].ym : currentMonthStr();
     body.innerHTML = list.map(e=>{
       const gdays=e.__guestDays||null;
-      const sum = gdays ? {'ح':0,'غ':0,'ط':gdays.size,'ج':0,'راحة':0,'ض':0,'س':0,'جمع':0} : attSummaryForCols(cols, e.id);
-      let cells = `<td class="name-col">${escapeHtml(e.fullname)}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}</td>
+      const rel=e.__relDays?e:null;
+      const sum = rel ? relRowSum(rel,cols) : (gdays ? {'ح':0,'غ':0,'ط':gdays.size,'ج':0,'راحة':0,'ض':0,'س':0,'جمع':0} : attSummaryForCols(cols, e.id));
+      let cells = `<td class="name-col">${escapeHtml(e.fullname)}${rel?'<span class="att-cov-badge">بديل راحات</span>':''}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}</td>
         <td class="mono">${escapeHtml(e.empcode||'—')}</td>
         <td>${escapeHtml(e.region||'—')}</td>
-        <td>${escapeHtml((e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||'—')))}</td>`;
+        <td>${escapeHtml(rel?rel.__relProj:((e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||'—'))))}</td>`;
       cols.forEach(c=>{
-        const code = gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || '');
+        const code = rel ? relRowCode(rel,c) : (gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || ''));
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
         cells += `<td><select class="att-select code-${code}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" disabled>${opts}</select></td>`;
       });
-      cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${gdays?gdays.size:attWorkDays(cols, e.id)}</td>
+      cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${rel?relRowWork(rel,cols):(gdays?gdays.size:attWorkDays(cols, e.id))}</td>
         <td class="sum-col" data-sum="ح" data-emp="${e.id}">${sum['ح']}</td>
         <td class="sum-col" data-sum="غ" data-emp="${e.id}">${sum['غ']}</td>
         <td class="sum-col" data-sum="ط" data-emp="${e.id}">${sum['ط']}</td>
@@ -5187,6 +5229,7 @@
         <td class="sum-col" data-sum="س" data-emp="${e.id}">${sum['س']}</td>
         <td class="sum-col" data-sum="جمع" data-emp="${e.id}">${sum['جمع']}</td>`;
       cells += `<td class="status-col" data-status-emp="${e.id}">${escapeHtml(attStatusFor(anchorYm, e.id))}</td>`;
+      if(rel){ cells += `<td class="act-col"><span class="pill pill-gray" title="أيام بديل الراحات تُسجَّل من «إجراءات الموظفين» أو «التغطيات» على المشروع">من الإجراءات</span></td>`; return `<tr data-att-rel="${escapeAttr(e.id)}" class="att-cov-row">${cells}</tr>`; }
       if(e.isCov){ cells += `<td class="act-col"><span class="pill pill-gray">تغطيات</span></td>`; return `<tr data-att-cov="${escapeAttr(e.id)}" class="att-cov-row">${cells}</tr>`; }
       cells += `<td class="act-col"><div class="att-actions">
         <button type="button" class="btn btn-sm att-daily-edit" data-emp="${e.id}" title="تعديل يومي" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>${attIcon('edit')}<span>تعديل</span></button>
@@ -5501,11 +5544,11 @@
     const first=cols[0], last=cols[cols.length-1];
     const isMonth = first.d===1 && first.ym===last.ym && cols.length===daysInMonth(first.ym);
     const periodLabel = isMonth ? `شهر ${monthLabel(first.ym)}` : `الفترة من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)}`;
-    const effProj=e=>(e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||''));
+    const effProj=e=>e.__relDays?e.__relProj:((e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||'')));
     const sorted=[...list].sort((a,b)=>String(effProj(a)).localeCompare(String(effProj(b)),'ar') || String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
     const projs=[...new Set(sorted.map(e=>effProj(e)).filter(Boolean))];
     const regions=[...new Set(sorted.map(e=>e.region).filter(Boolean))];
-    const rows=sorted.map(e=>{ const gd=e.__guestDays||null; return {e, project:effProj(e), sum:gd?{'ح':0,'غ':0,'ط':gd.size,'ج':0,'راحة':0,'ض':0,'س':0,'جمع':0}:attSummaryForCols(cols,e.id), work:gd?gd.size:attWorkDays(cols,e.id), codes:cols.map(c=>gd?(gd.has(c.iso)?'ط':''):(attCodeAt(c.ym,e.id,c.d)||''))}; });
+    const rows=sorted.map(e=>{ if(e.__relDays) return {e, project:effProj(e), sum:relRowSum(e,cols), work:relRowWork(e,cols), codes:cols.map(c=>relRowCode(e,c))}; const gd=e.__guestDays||null; return {e, project:effProj(e), sum:gd?{'ح':0,'غ':0,'ط':gd.size,'ج':0,'راحة':0,'ض':0,'س':0,'جمع':0}:attSummaryForCols(cols,e.id), work:gd?gd.size:attWorkDays(cols,e.id), codes:cols.map(c=>gd?(gd.has(c.iso)?'ط':''):(attCodeAt(c.ym,e.id,c.d)||''))}; });
     const meta=[['الفترة',`${fmtDMY(first.iso)} ← ${fmtDMY(last.iso)} (${cols.length} يوم)`]];
     if(single){ meta.unshift(['الحارس',`${sorted[0].fullname||''}${sorted[0].empcode?` (${sorted[0].empcode})`:''}`]); }
     meta.push(['المشروع', projs.length===1?projs[0]:(projs.length?'كل المشاريع':'—')]);
