@@ -4942,6 +4942,10 @@
     const used=attCodeAt(ym, empId, day);
     return used===raw && raw!==(autoAttendanceCode(ym, empId, day)||'');
   }
+  function attUndoBtnHtml(cols, empId, isoSet){
+    const isos=cols.filter(c=>(!isoSet||isoSet.has(c.iso)) && attManualAt(c.ym, empId, c.d)).map(c=>c.iso);
+    return isos.length?`<button type="button" class="btn btn-sm att-undo-manual" data-emp="${escapeAttr(empId)}" data-isos="${escapeAttr(isos.join(','))}" title="مسح التعديلات اليدوية في هذا السطر والرجوع لما في الإجراءات والتغطيات">↺<span>تراجع عن اليدوي (${isos.length})</span></button>`:'';
+  }
   function attManualCount(cols, empId){ let n=0; cols.forEach(c=>{ if(attManualAt(c.ym, empId, c.d)) n++; }); return n; }
   // الافتراضي: من تاريخ المباشرة حتى اليوم = ح ، إلا إذا وُجد إجراء في ذلك اليوم
   // التغطيات تُقرأ مباشرة من سجل التغطية: المغطّي = «ط» ، الغائب = الحالة المختارة (غ/...) — حتى لو لم تُخزَّن الخانة. الشهر المصروف راتبه لا يتأثر.
@@ -5225,7 +5229,7 @@
       cols.forEach(c=>{
         const code = rel ? relRowCode(rel,c) : (gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || ''));
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
-        const man = (!rel && !gdays && !e.isCov) && attManualAt(c.ym, e.id, c.d);
+        const man = (rel ? rel.__relDays.has(c.iso) : (!gdays && !e.isCov)) && attManualAt(c.ym, e.id, c.d);
         const autoC = man ? (autoAttendanceCode(c.ym, e.id, c.d)||'—') : '';
         cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:''} disabled>${opts}</select></td>`;
       });
@@ -5239,13 +5243,13 @@
         <td class="sum-col" data-sum="س" data-emp="${e.id}">${sum['س']}</td>
         <td class="sum-col" data-sum="جمع" data-emp="${e.id}">${sum['جمع']}</td>`;
       cells += `<td class="status-col" data-status-emp="${e.id}">${escapeHtml(attStatusFor(anchorYm, e.id))}</td>`;
-      if(rel){ cells += `<td class="act-col"><span class="pill pill-gray" title="أيام بديل الراحات تُسجَّل من «إجراءات الموظفين» أو «التغطيات» على المشروع">من الإجراءات</span></td>`; return `<tr data-att-rel="${escapeAttr(e.id)}" class="att-cov-row">${cells}</tr>`; }
+      if(rel){ cells += `<td class="act-col"><div class="att-actions"><span class="pill pill-gray" title="أيام بديل الراحات تُسجَّل من «إجراءات الموظفين» أو «التغطيات» على المشروع">من الإجراءات</span>${attUndoBtnHtml(cols, e.id, rel.__relDays)}</div></td>`; return `<tr data-att-rel="${escapeAttr(e.id)}" class="att-cov-row">${cells}</tr>`; }
       if(e.isCov){ cells += `<td class="act-col"><span class="pill pill-gray">تغطيات</span></td>`; return `<tr data-att-cov="${escapeAttr(e.id)}" class="att-cov-row">${cells}</tr>`; }
       cells += `<td class="act-col"><div class="att-actions">
         <button type="button" class="btn btn-sm att-daily-edit" data-emp="${e.id}" title="تعديل يومي" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>${attIcon('edit')}<span>تعديل</span></button>
         <button type="button" class="btn btn-sm btn-primary att-save-btn" data-emp="${e.id}" title="حفظ" disabled ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>${attIcon('save')}<span>حفظ</span></button>
         <button type="button" class="btn btn-sm att-payroll-btn" data-emp="${e.id}" title="معاينة كشف الحضور">${attIcon('doc')}<span>معاينة</span></button>
-        ${(()=>{ const mc=attManualCount(cols, e.id); return mc?`<button type="button" class="btn btn-sm att-undo-manual" data-emp="${e.id}" title="مسح التعديلات اليدوية لهذا الحارس في الفترة المعروضة والرجوع لما في الإجراءات والتغطيات">↺<span>تراجع عن اليدوي (${mc})</span></button>`:''; })()}
+        ${attUndoBtnHtml(cols, e.id, null)}
       </div></td>`;
       return `<tr data-att-row="${e.id}">${cells}</tr>`;
     }).join('');
@@ -5258,7 +5262,8 @@
     body.querySelectorAll('.att-undo-manual').forEach(btn=>btn.addEventListener('click', ()=>{
       const empId=btn.dataset.emp; if(hrSourceReadOnly&&String(hrSourceEmployeeId)===String(empId)) return;
       const emp=employees.find(x=>String(x.id)===String(empId));
-      const days=cols.filter(c=>attManualAt(c.ym, empId, c.d));
+      const isoSet=new Set(String(btn.dataset.isos||'').split(',').filter(Boolean));
+      const days=cols.filter(c=>isoSet.has(c.iso) && attManualAt(c.ym, empId, c.d));
       if(!days.length) return;
       if(!confirm(`مسح ${days.length} تعديل يدوي للحارس ${emp?.fullname||''} في الفترة المعروضة والرجوع لما هو مسجل في الإجراءات والتغطيات؟`)) return;
       let locked=false, n=0;
@@ -8398,7 +8403,7 @@
 
   /* ===== employee commencements ===== */
   // بديل راحات: غير مرتبط بمشروع، ويداوم في أي مشروع بأيام متقطعة عن طريق «إجراءات الموظفين» (ط)
-  function isReliefEmp(e){ return /بديل\s*(ال)?راح/.test(String(e?.jobtitle||'').trim()); }
+  function isReliefEmp(e){ return /بدي?ل\s*(ال)?راح/.test(String(e?.jobtitle||'').trim()); }
   function isGuardEmployee(e){
     const job=String(e?.jobtitle||'').trim().toLowerCase();
     return /حارس|حارسة|guard|security guard/.test(job);
