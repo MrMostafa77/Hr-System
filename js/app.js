@@ -2697,6 +2697,7 @@
      خاصة بمشروعه، ويشترك مع السجل الأصلي في البيانات الشخصية والعقد فقط (linkedEmpId). */
   function empLinkRoot(e){ let cur=e, n=0; while(cur?.linkedEmpId && n++<10){ const nx=employees.find(x=>x.id===cur.linkedEmpId); if(!nx) break; cur=nx; } return cur; }
   function empGroupMembers(e){ const root=empLinkRoot(e); return employees.filter(x=>empLinkRoot(x)===root); }
+  let lastAddedProj=null;   // آخر تعيين على مشروع جديد (لزر فتح ورقة المباشرة الجديدة)
   function addEmployeeToProject(src, o){
     const np=String(o.project||'').trim(), job=String(o.jobtitle||'').trim(), total=Number(o.total)||0;
     if(!np) return 'اختر المشروع';
@@ -2710,6 +2711,7 @@
     if(o.endOld){
       if(!/^\d{4}-\d{2}-\d{2}$/.test(String(o.endOldDate||''))) return 'اختر تاريخ انتهاء العمل على المشروع القديم';
     }
+    src=employees.find(x=>String(x.id)===String(src.id))||src;   // نعدّل السجل الأصلي داخل القائمة (لا نسخة)
     const n=JSON.parse(JSON.stringify(src));
     n.id='e'+Date.now()+Math.random().toString(36).slice(2,5);
     n.linkedEmpId=src.id;
@@ -2725,18 +2727,31 @@
     n.housing=h; n.transport=t; n.otherallow=x; n.lastwage=Math.round(total*100)/100;
     const nowIso=new Date().toISOString();
     employees.push(n);
-    commencements.push({id:'cm'+Date.now()+Math.random().toString(36).slice(2,7),empId:n.id,employeeName:n.fullname||'',empcode:n.empcode||'',project:n.project,region:n.region||'',dept:n.dept||'',jobtitle:n.jobtitle||'',contractId:contract.id||'',contractCode:contract.contractCode||'',startDate:o.startDate,types:['تعيين على مشروع إضافي'],otherType:'',linkedFrom:src.id,updatedAt:nowIso});
+    const newCmId='cm'+Date.now()+Math.random().toString(36).slice(2,7);
+    commencements.push({id:newCmId,empId:n.id,employeeName:n.fullname||'',empcode:n.empcode||'',project:n.project,region:n.region||'',dept:n.dept||'',jobtitle:n.jobtitle||'',contractId:contract.id||'',contractCode:contract.contractCode||'',startDate:o.startDate,types:['تعيين على مشروع إضافي'],otherType:'',linkedFrom:src.id,updatedAt:nowIso});
     if(o.endOld){
       // انتهاء العمل على المشروع القديم: حالة «مخالصة» من التاريخ (يبقى راتب شهره المستحق فقط، ولا يظهر بعده)
       const others=empStatusPeriods(src).filter(pp=>pp.k!=='settle');
       src.statusPeriods=[...others,{k:'settle',from:o.endOldDate,to:''}]; src.statuses=[];
     }
+    lastAddedProj={cmId:newCmId,newEmpId:n.id,oldEmpId:src.id,oldProject:src.project||'',newProject:n.project,endOld:!!o.endOld,endOldDate:o.endOld?o.endOldDate:''};
     saveEmployees(); saveCommencements();
     try{ renderAllEmployees(); }catch(_){}
     try{ renderAttendance(); }catch(_){}
     try{ renderReports(); }catch(_){}
     try{ renderCommencementList(); }catch(_){}
     return '';
+  }
+  function showAddProjectDone(info){
+    if(!info) return;
+    document.getElementById('empAddProjectDoneOverlay')?.remove();
+    const ov=document.createElement('div'); ov.className='overlay open'; ov.id='empAddProjectDoneOverlay'; ov.style.cssText='align-items:center;justify-content:center';
+    ov.innerHTML=`<div class="card project-warning-box" role="dialog" aria-modal="true" dir="rtl"><h3>تم تعيين الموظف على المشروع الجديد</h3><div class="project-warning-text"><p>✓ أُنشئ سجل الموظف على «<b>${escapeHtml(info.newProject)}</b>» ومعه مباشرة جديدة.</p>${info.endOld?`<p>✓ أُوقف عمله على المشروع القديم «<b>${escapeHtml(info.oldProject||'—')}</b>» من تاريخ <b>${escapeHtml(fmtDMY(info.endOldDate))}</b>: لا حضور ولا انصراف ولا مسير بعد هذا التاريخ.</p>`:''}</div><div class="project-warning-actions"><button type="button" class="btn btn-primary" id="apd_comm">📄 فتح ورقة المباشرة الجديدة</button><button type="button" class="btn" id="apd_close">إغلاق</button></div></div>`;
+    document.body.appendChild(ov);
+    const close=()=>ov.remove();
+    ov.addEventListener('mousedown',ev=>{ if(ev.target===ov) close(); });
+    document.getElementById('apd_close').onclick=close;
+    document.getElementById('apd_comm').onclick=()=>{ close(); openCommencementForRecord(info.cmId); };
   }
   function openAddProjectDialog(e){
     if(!employeeContractInfo(e.id).contract){ empCtxAlert('لا يمكن إضافة الموظف على مشروع آخر: لا يوجد له عقد.'); return; }
@@ -2766,6 +2781,7 @@
       const err=addEmployeeToProject(e,{project:np,jobtitle:job,total:$p('ap_total').value,startDate:$p('ap_date').value,endOld,endOldDate:$p('ap_enddate').value});
       if(err){ showToast('⚠ '+err); return; }
       close(); showToast('تم إنشاء سجل الموظف على المشروع الجديد');
+      showAddProjectDone(lastAddedProj);
     };
   }
   function projectOfEmployee(e){ return projects.find(p=>String(p.name||'')===String(e?.project||'')); }
@@ -3212,6 +3228,11 @@
           const saved=empStatusPeriods(cur()).filter(p=>p.k===s.k);
           if(!mine.length && !saved.length) return '';
           const status=statusHtml(s.k);
+          let extra='';
+          if(s.k==='settle' && saved.length){
+            const hasDoc=(settlements||[]).some(r=>r&&String(r.empId)===String(e.id));
+            extra=`<div class="emp-status-actions"><button type="button" class="btn btn-sm btn-primary" data-st-open-settle>📄 ${hasDoc?'فتح ورقة المخالصة المحفوظة':'فتح ورقة المخالصة لحفظها'}</button>${hasDoc?'<span class="emp-status-msg ok">✓ المخالصة محفوظة</span>':'<span class="emp-status-msg dirty">لم تُحفظ ورقة المخالصة بعد</span>'}</div>`;
+          }
           const rows=mine.length?mine.map(x=>s.single
             ? `<div class="emp-status-period"><label>${escapeHtml(s.dateLabel||'التاريخ')} <input type="date" data-st-from="${x.i}" value="${escapeAttr(x.p.from)}" ${canEdit?'':'disabled'}></label></div>`
             : `<div class="emp-status-period"><label>من <input type="date" data-st-from="${x.i}" value="${escapeAttr(x.p.from)}" ${canEdit?'':'disabled'}></label><label>إلى <input type="date" data-st-to="${x.i}" value="${escapeAttr(x.p.to)}" ${canEdit?'':'disabled'}></label>${canEdit?`<button type="button" class="btn btn-sm" data-st-del="${x.i}" title="حذف الفترة">✕</button>`:''}</div>`).join('')
@@ -3220,9 +3241,11 @@
             <div class="emp-status-rowhead"><b>${escapeHtml(s.label)}</b>${(s.desc&&mine.length)?`<small class="emp-status-desc">${escapeHtml(s.desc)}</small>`:''}</div>
             <div class="emp-status-periods">${rows}${(mine.length&&!s.single&&canEdit)?`<button type="button" class="btn btn-sm emp-status-add" data-st-add="${s.k}">+ فترة أخرى</button>`:''}</div>
             ${canEdit?`<div class="emp-status-actions"><button type="button" class="btn btn-sm btn-primary" data-st-save="${s.k}">حفظ</button><span data-st-line="${s.k}">${status}</span></div>`:`<div class="emp-status-actions"><span data-st-line="${s.k}">${status}</span></div>`}
+          ${extra}
           </div>`;
         }).join('')}</div>
         <small class="emp-status-hint">اختر الحالة لتظهر تواريخها، ثم اضغط «حفظ». لإلغاء حالة: شيل علامة الاختيار ثم اضغط «حفظ».</small>`;
+      host.querySelectorAll('[data-st-open-settle]').forEach(b=>b.addEventListener('click',()=>openSettlementSheetFor(e.id)));
       host.querySelectorAll('[data-st-toggle]').forEach(cb=>cb.addEventListener('change',()=>{
         const k=cb.dataset.stToggle;
         if(cb.checked) draft.push({k,from:todayISO(),to:''}); else draft=draft.filter(p=>p.k!==k);
@@ -3288,10 +3311,15 @@
     document.getElementById('employeeProfileModal')?.remove();
     const modal=document.createElement('div'); modal.id='employeeProfileModal'; modal.className='employee-profile-modal';
     const grp=empGroupMembers(e);
-    const projRows=grp.map(m=>{ const st=empStatusInfo(m).text; const cs=commencementForEmployee(m.id)?.startDate; return `<tr${m.id===e.id?' style="font-weight:800"':''}><td>${escapeHtml(m.project||'—')}${m.id===e.id?' (هذا السجل)':''}</td><td>${escapeHtml(m.jobtitle||'—')}</td><td>${money(lastWageTotal(m))}</td><td>${cs?fmtDMY(cs):'—'}</td><td>${escapeHtml(st||'على رأس العمل')}</td></tr>`; }).join('');
-    modal.innerHTML=`<div class="employee-profile-backdrop" data-profile-close></div><article class="employee-profile-dialog" role="dialog" aria-modal="true" aria-label="الملف الشامل للموظف"><header class="employee-profile-header"><div><span class="employee-profile-kicker">ملف الموظف الشامل</span><h2>${escapeHtml(e.fullname||'—')}</h2><p>${escapeHtml(e.empcode||'—')} · ${escapeHtml(e.jobtitle||'—')} · ${escapeHtml(e.project||'—')}</p></div><button type="button" class="btn icon-btn" data-profile-close aria-label="إغلاق">✕</button></header><div class="employee-profile-content"><section class="employee-profile-section employee-source-section" data-source-action="personal" title="كليك يمين لفتح شاشة إدخال الموظف"><h3>البيانات الشخصية</h3><div class="employee-profile-fields">${personal.map(x=>kv(x[0],x[1])).join('')}</div></section><section class="employee-profile-section employee-source-section" data-source-action="contract" title="كليك يمين لفتح بيانات العقد"><h3>${c?'بيانات العقد والراتب':'بيانات الراتب (بدون عقد)'}</h3><div class="employee-profile-fields">${contractFields.map(x=>kv(x[0],x[1])).join('')}${kv('تاريخ المباشرة',cm?.startDate?fmtDMY(cm.startDate):'لا توجد مباشرة')}${kv('المشروع في المباشرة',cm?.project||'—')}</div></section><section class="employee-profile-section employee-source-section" data-source-action="personal" title="كليك يمين لفتح شاشة إدخال الموظف"><h3>البيانات البنكية</h3><div class="employee-profile-fields">${bankFields.map(x=>kv(x[0],x[1])).join('')}</div></section><section class="employee-profile-section employee-status-section" data-status-host></section>${grp.length>1?`<section class="employee-profile-section"><h3>تعييناته على المشاريع <span class="employee-section-count">${grp.length} مشروع</span></h3>${table(['المشروع','الوظيفة','إجمالي الراتب','تاريخ المباشرة','الحالة'],projRows,'')}</section>`:''}<section class="employee-profile-section"><h3>الحضور والانصراف <span class="employee-section-count">${monthNames.length} شهر</span></h3><div class="employee-attendance-summary">${Object.entries(attendanceCounts).map(([code,count])=>`<span><b>${count}</b> ${escapeHtml(attCodeLabel(code)||code)}</span>`).join('')||'لا توجد سجلات ضمن الفترة'}</div>${table(['الشهر','عدد الأيام المسجلة','التفصيل'],attendanceRows,'لا توجد سجلات حضور من تاريخ المباشرة حتى اليوم')}</section><section class="employee-profile-section"><h3>مسيرات الرواتب <span class="employee-section-count">${months.length} شهر</span></h3><p class="employee-history-hint">اضغط على الشهر لعرض المسير، أو كليك يمين لفتح مسير الإدخال للعرض فقط.</p>${table(['الشهر','إجمالي المستحقات','إجمالي الخصومات','صافي الراتب'],payrollRows,'لا توجد أشهر رواتب ضمن الفترة')}</section><section class="employee-profile-section"><h3>سجل التغطيات <span class="employee-section-count">${empCov.length} سجل</span></h3>${table(['التاريخ','المغطّي','الغائب','الموقع / المشروع','الحالة','المستحق','ملاحظات'],covRows,'لا توجد تغطيات مرتبطة بهذا الموظف')}</section><section class="employee-profile-section"><h3>إجراءات الموظف <span class="employee-section-count">${empActs.length} إجراء</span></h3>${table(['التاريخ','الرمز','الإجراء','الأيام','ملاحظات'],actRows,'لا توجد إجراءات مسجلة')}</section><section class="employee-profile-section"><h3>التنبيهات والملاحظات</h3><div class="employee-alert-list">${alertHtml}</div>${e.notes?`<p class="employee-profile-notes">${escapeHtml(e.notes)}</p>`:''}</section></div></article>`;
+    const projRows=grp.map(m=>{ const st=empStatusInfo(m).text; const cs=commencementForEmployee(m.id)?.startDate; const hasSt=empStatusPeriods(m).some(p=>p.k==='settle'&&p.from); return `<tr${m.id===e.id?' style="font-weight:800"':''}><td>${escapeHtml(m.project||'—')}${m.id===e.id?' (هذا السجل)':''}</td><td>${escapeHtml(m.jobtitle||'—')}</td><td>${money(lastWageTotal(m))}</td><td>${cs?fmtDMY(cs):'—'}</td><td>${escapeHtml(st||'على رأس العمل')}</td><td>${cs?`<button type="button" class="btn btn-sm" data-open-comm="${escapeAttr(m.id)}">📄 ورقة المباشرة</button>`:''} ${hasSt?`<button type="button" class="btn btn-sm" data-open-settle="${escapeAttr(m.id)}">📄 ورقة المخالصة</button>`:''}</td></tr>`; }).join('');
+    modal.innerHTML=`<div class="employee-profile-backdrop" data-profile-close></div><article class="employee-profile-dialog" role="dialog" aria-modal="true" aria-label="الملف الشامل للموظف"><header class="employee-profile-header"><div><span class="employee-profile-kicker">ملف الموظف الشامل</span><h2>${escapeHtml(e.fullname||'—')}</h2><p>${escapeHtml(e.empcode||'—')} · ${escapeHtml(e.jobtitle||'—')} · ${escapeHtml(e.project||'—')}</p></div><button type="button" class="btn icon-btn" data-profile-close aria-label="إغلاق">✕</button></header><div class="employee-profile-content"><section class="employee-profile-section employee-source-section" data-source-action="personal" title="كليك يمين لفتح شاشة إدخال الموظف"><h3>البيانات الشخصية</h3><div class="employee-profile-fields">${personal.map(x=>kv(x[0],x[1])).join('')}</div></section><section class="employee-profile-section employee-source-section" data-source-action="contract" title="كليك يمين لفتح بيانات العقد"><h3>${c?'بيانات العقد والراتب':'بيانات الراتب (بدون عقد)'}</h3><div class="employee-profile-fields">${contractFields.map(x=>kv(x[0],x[1])).join('')}${kv('تاريخ المباشرة',cm?.startDate?fmtDMY(cm.startDate):'لا توجد مباشرة')}${kv('المشروع في المباشرة',cm?.project||'—')}</div></section><section class="employee-profile-section employee-source-section" data-source-action="personal" title="كليك يمين لفتح شاشة إدخال الموظف"><h3>البيانات البنكية</h3><div class="employee-profile-fields">${bankFields.map(x=>kv(x[0],x[1])).join('')}</div></section><section class="employee-profile-section employee-status-section" data-status-host></section>${grp.length>1?`<section class="employee-profile-section"><h3>تعييناته على المشاريع <span class="employee-section-count">${grp.length} مشروع</span></h3>${table(['المشروع','الوظيفة','إجمالي الراتب','تاريخ المباشرة','الحالة','المستندات'],projRows,'')}</section>`:''}<section class="employee-profile-section"><h3>الحضور والانصراف <span class="employee-section-count">${monthNames.length} شهر</span></h3><div class="employee-attendance-summary">${Object.entries(attendanceCounts).map(([code,count])=>`<span><b>${count}</b> ${escapeHtml(attCodeLabel(code)||code)}</span>`).join('')||'لا توجد سجلات ضمن الفترة'}</div>${table(['الشهر','عدد الأيام المسجلة','التفصيل'],attendanceRows,'لا توجد سجلات حضور من تاريخ المباشرة حتى اليوم')}</section><section class="employee-profile-section"><h3>مسيرات الرواتب <span class="employee-section-count">${months.length} شهر</span></h3><p class="employee-history-hint">اضغط على الشهر لعرض المسير، أو كليك يمين لفتح مسير الإدخال للعرض فقط.</p>${table(['الشهر','إجمالي المستحقات','إجمالي الخصومات','صافي الراتب'],payrollRows,'لا توجد أشهر رواتب ضمن الفترة')}</section><section class="employee-profile-section"><h3>سجل التغطيات <span class="employee-section-count">${empCov.length} سجل</span></h3>${table(['التاريخ','المغطّي','الغائب','الموقع / المشروع','الحالة','المستحق','ملاحظات'],covRows,'لا توجد تغطيات مرتبطة بهذا الموظف')}</section><section class="employee-profile-section"><h3>إجراءات الموظف <span class="employee-section-count">${empActs.length} إجراء</span></h3>${table(['التاريخ','الرمز','الإجراء','الأيام','ملاحظات'],actRows,'لا توجد إجراءات مسجلة')}</section><section class="employee-profile-section"><h3>التنبيهات والملاحظات</h3><div class="employee-alert-list">${alertHtml}</div>${e.notes?`<p class="employee-profile-notes">${escapeHtml(e.notes)}</p>`:''}</section></div></article>`;
     document.body.appendChild(modal); document.body.classList.add('employee-profile-open');
     renderEmployeeStatusSection(modal,e);
+    modal.querySelectorAll('[data-open-comm]').forEach(b=>b.addEventListener('click',()=>{
+      const m=employees.find(x=>String(x.id)===String(b.dataset.openComm)), r=m&&employeeCommencementInfo(m); if(!r){ showToast('لا توجد مباشرة لهذا السجل'); return; }
+      modal.remove(); document.body.classList.remove('employee-profile-open'); openCommencementForRecord(r.id);
+    }));
+    modal.querySelectorAll('[data-open-settle]').forEach(b=>b.addEventListener('click',()=>openSettlementSheetFor(b.dataset.openSettle)));
     modal.querySelectorAll('.employee-source-section').forEach(sec=>sec.addEventListener('contextmenu',ev=>{
       const action=sec.dataset.sourceAction;
       employeeReportSourceMenu(ev,()=>{ if(action==='contract' && c?.id){ openContractForEdit(e.id,c.id); } else { openEmployeeInputFromReport(e.id); } },action==='contract'?'فتح شاشة العقد':'فتح شاشة بيانات الموظف');
@@ -8903,6 +8931,29 @@
     const list=(settlements||[]).slice().sort((a,b)=>String(b.savedAt||'').localeCompare(String(a.savedAt||'')));
     box.innerHTML=list.length?list.map(r=>`<div class="ds-saved-row${r.id===docSettleOpenId?' active':''}" style="display:flex;gap:6px;align-items:center;justify-content:space-between;padding:4px 0;border-bottom:1px solid #8883"><span>${escapeHtml(r.empName||'')}<br><small>${r.endISO?fmtDMY(r.endISO):''} — ${docNum(r.C&&r.C.net)} ريال</small></span><span><button type="button" class="small-btn" data-ds-open="${r.id}">فتح</button> <button type="button" class="small-btn danger" data-ds-del="${r.id}">حذف</button></span></div>`).join(''):'<small>لا توجد مخالصات محفوظة</small>';
   }
+  /* ===== ربط المخالصة بتقرير الموظفين: المخالصة المحفوظة تضع حالة «مخالصة» في ملف الموظف تلقائياً، ومن ملفه يوجد زر يفتح ورقتها ===== */
+  function settleSyncStatus(empId,endISO){
+    const t=employees.find(x=>String(x.id)===String(empId)); if(!t||!endISO) return false;
+    const all=empStatusPeriods(t), cur=all.filter(p=>p.k==='settle');
+    if(cur.length===1 && cur[0].from===endISO) return false;
+    t.statusPeriods=[...all.filter(p=>p.k!=='settle'),{k:'settle',from:endISO,to:''}]; t.statuses=[];
+    return true;
+  }
+  function settleRefreshAfterStatus(){
+    try{ renderProjectCapacity(); renderProjects(); }catch(_){}
+    try{ renderAttendance(); }catch(_){} try{ renderReports(); }catch(_){} try{ renderEmployeeReports(); }catch(_){} try{ renderAllEmployees(); }catch(_){}
+  }
+  function openSettlementSheetFor(empId){
+    document.getElementById('employeeProfileModal')?.remove(); document.body.classList.remove('employee-profile-open');
+    expandParentGroup('documents'); switchView('documents');
+    setTimeout(()=>{
+      currentDocType='settlement';
+      document.querySelectorAll('.doc-type-btn').forEach(b=>b.classList.toggle('active',b.dataset.doc==='settlement'));
+      const sel=document.getElementById('doc_emp'); if(sel) sel.value=empId;
+      docSettleOpenId=null; docSettleFrozen=null; docSettleLoad(); renderDocSheet();
+      document.getElementById('docSheet')?.scrollIntoView({behavior:'smooth',block:'start'});
+    },80);
+  }
   function docSettleSave(){
     if(!payCanFreeze()){ showToast('حفظ المخالصة يحتاج صلاحية المالية'); return; }
     const id=document.getElementById('doc_emp')?.value||'', e=employees.find(x=>x.id===id);
@@ -8913,7 +8964,10 @@
     let rec=docSettleOpenId?settlements.find(x=>x.id===docSettleOpenId&&x.empId===e.id):null;
     if(rec) Object.assign(rec,data); else { rec={id:'st'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),...data}; settlements.unshift(rec); }
     docSettleOpenId=rec.id; docSettleFrozen={...C,empId:e.id};
-    persistCloud('تم حفظ المخالصة'); renderDocSheet();
+    const statusChanged=settleSyncStatus(e.id,C.endISO);   // يعلّم الموظف بحالة «مخالصة» في تقرير الموظفين (يتوقف الحضور والمسير من التاريخ)
+    persistCloud(statusChanged?'تم حفظ المخالصة وتسجيل حالة «مخالصة» في ملف الموظف (تقرير الموظفين)':'تم حفظ المخالصة');
+    if(statusChanged) settleRefreshAfterStatus();
+    renderDocSheet();
   }
   function docSettleOpen(id){
     const r=settlements.find(x=>x.id===id); if(!r) return;
@@ -8923,8 +8977,9 @@
   }
   function docSettleDelete(id){
     const r=settlements.find(x=>x.id===id); if(!r) return;
-    if(!confirm('حذف مخالصة '+(r.empName||'')+'؟')) return;
+    if(!confirm('حذف مخالصة '+(r.empName||'')+'؟\nسيُزال أيضاً علامة «مخالصة» من ملف الموظف إن كانت بنفس التاريخ.')) return;
     settlements=settlements.filter(x=>x.id!==id);
+    { const t=employees.find(x=>String(x.id)===String(r.empId)); const d=String(r.endISO||'').slice(0,10); if(t){ const all=empStatusPeriods(t); if(all.some(p=>p.k==='settle'&&p.from===d)){ t.statusPeriods=all.filter(p=>!(p.k==='settle'&&p.from===d)); t.statuses=[]; settleRefreshAfterStatus(); } } }
     if(docSettleOpenId===id){ docSettleOpenId=null; docSettleFrozen=null; }
     persistCloud('تم حذف المخالصة'); renderDocSheet();
   }
