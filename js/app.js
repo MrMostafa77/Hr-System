@@ -4935,6 +4935,14 @@
     if(last.code && ATT_CODES.includes(last.code)) return last.code;
     return /انسحاب/.test(String(last.type||'')) ? 'س' : 'ج';
   }
+  // التعديل اليدوي مقدَّم على الإجراءات: الخانة يدوية إذا كانت محفوظة في الحضور وتختلف عمّا يحسبه النظام تلقائيًا (من الإجراءات/التغطيات)
+  function attManualAt(ym, empId, day){
+    const raw=(attendance[ym] && attendance[ym][empId]) ? attendance[ym][empId][day] : undefined;
+    if(raw===undefined || raw==='') return false;
+    const used=attCodeAt(ym, empId, day);
+    return used===raw && raw!==(autoAttendanceCode(ym, empId, day)||'');
+  }
+  function attManualCount(cols, empId){ let n=0; cols.forEach(c=>{ if(attManualAt(c.ym, empId, c.d)) n++; }); return n; }
   // الافتراضي: من تاريخ المباشرة حتى اليوم = ح ، إلا إذا وُجد إجراء في ذلك اليوم
   // التغطيات تُقرأ مباشرة من سجل التغطية: المغطّي = «ط» ، الغائب = الحالة المختارة (غ/...) — حتى لو لم تُخزَّن الخانة. الشهر المصروف راتبه لا يتأثر.
   function covIndex(){
@@ -5217,7 +5225,9 @@
       cols.forEach(c=>{
         const code = rel ? relRowCode(rel,c) : (gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || ''));
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
-        cells += `<td><select class="att-select code-${code}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" disabled>${opts}</select></td>`;
+        const man = (!rel && !gdays && !e.isCov) && attManualAt(c.ym, e.id, c.d);
+        const autoC = man ? (autoAttendanceCode(c.ym, e.id, c.d)||'—') : '';
+        cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:''} disabled>${opts}</select></td>`;
       });
       cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${rel?relRowWork(rel,cols):(gdays?gdays.size:attWorkDays(cols, e.id))}</td>
         <td class="sum-col" data-sum="ح" data-emp="${e.id}">${sum['ح']}</td>
@@ -5235,6 +5245,7 @@
         <button type="button" class="btn btn-sm att-daily-edit" data-emp="${e.id}" title="تعديل يومي" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>${attIcon('edit')}<span>تعديل</span></button>
         <button type="button" class="btn btn-sm btn-primary att-save-btn" data-emp="${e.id}" title="حفظ" disabled ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>${attIcon('save')}<span>حفظ</span></button>
         <button type="button" class="btn btn-sm att-payroll-btn" data-emp="${e.id}" title="معاينة كشف الحضور">${attIcon('doc')}<span>معاينة</span></button>
+        ${(()=>{ const mc=attManualCount(cols, e.id); return mc?`<button type="button" class="btn btn-sm att-undo-manual" data-emp="${e.id}" title="مسح التعديلات اليدوية لهذا الحارس في الفترة المعروضة والرجوع لما في الإجراءات والتغطيات">↺<span>تراجع عن اليدوي (${mc})</span></button>`:''; })()}
       </div></td>`;
       return `<tr data-att-row="${e.id}">${cells}</tr>`;
     }).join('');
@@ -5243,6 +5254,21 @@
     body.querySelectorAll('.att-payroll-btn').forEach(btn=>btn.addEventListener('click', ()=>{
       const emp=employees.find(x=>String(x.id)===String(btn.dataset.emp)); if(!emp) return;
       openAttendanceSheet({list:[emp], cols, single:true});
+    }));
+    body.querySelectorAll('.att-undo-manual').forEach(btn=>btn.addEventListener('click', ()=>{
+      const empId=btn.dataset.emp; if(hrSourceReadOnly&&String(hrSourceEmployeeId)===String(empId)) return;
+      const emp=employees.find(x=>String(x.id)===String(empId));
+      const days=cols.filter(c=>attManualAt(c.ym, empId, c.d));
+      if(!days.length) return;
+      if(!confirm(`مسح ${days.length} تعديل يدوي للحارس ${emp?.fullname||''} في الفترة المعروضة والرجوع لما هو مسجل في الإجراءات والتغطيات؟`)) return;
+      let locked=false, n=0;
+      days.forEach(c=>{
+        if(payPaidLock(c.ym, empId)){ locked=true; return; }
+        if(attendance[c.ym] && attendance[c.ym][empId]){ delete attendance[c.ym][empId][c.d]; n++; }
+      });
+      if(n) saveAttendance();
+      renderAttendance();
+      if(locked) payPaidLockToast(); else showToast('تم التراجع عن التعديلات اليدوية');
     }));
     body.querySelectorAll('.att-daily-edit').forEach(btn=>btn.addEventListener('click', ()=>{
       const row=body.querySelector(`tr[data-att-row="${btn.dataset.emp}"]`); if(!row) return;

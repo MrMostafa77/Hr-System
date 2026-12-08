@@ -3282,3 +3282,9 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .of-more .field{margin-top:8px}
 #docOfferFields textarea{box-sizing:border-box;width:100%;font-family:inherit;font-size:12.5px;line-height:1.6;padding:8px 10px;border-radius:8px;resize:vertical}
 .fj-doc-page.offer-page{background-image:url("../assets/offer-bg.jpg")}
+
+/* الحضور: خانة معدّلة يدويًا (مقدَّمة على الإجراءات) + زر التراجع */
+.att-select.att-manual{outline:2px dashed #d97706;outline-offset:-2px;}
+td.att-manual-td{position:relative;}
+td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;height:6px;border-radius:50%;background:#d97706;pointer-events:none;}
+.att-undo-manual{color:#b45309;border-color:#f59e0b;}
