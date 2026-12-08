@@ -1187,13 +1187,32 @@
             <div style="font-size:12px;margin-top:8px"><b>المخالصات المحفوظة</b><div id="docSettleSaved"></div></div>
           </div>
           <div class="doc-offer-fields no-print" id="docOfferFields" style="display:none">
-            <div class="field"><label>الجهة (السادة)</label><input type="text" id="offer_client"></div>
-            <div class="field"><label>اسم المشروع / الموقع</label><input type="text" id="offer_project"></div>
-            <div class="field"><label>عدد الحراس</label><input type="number" id="offer_guards" min="0" value="1"></div>
-            <div class="field"><label>سعر الحارس شهرياً (قبل الضريبة)</label><input type="number" id="offer_guard_price" min="0" step="0.01" value="0"></div>
-            <div class="field"><label>عدد المشرفين</label><input type="number" id="offer_sups" min="0" value="0"></div>
-            <div class="field"><label>سعر المشرف شهرياً (قبل الضريبة)</label><input type="number" id="offer_sup_price" min="0" step="0.01" value="0"></div>
-            <div class="field"><label>مدة العقد (أشهر)</label><input type="number" id="offer_months" min="1" value="12"></div>
+            <div style="font-size:12px;font-weight:800">بيانات العرض — أي تعديل ينعكس فوراً على الورقة</div>
+            <div class="field"><label>الجهة (السادة)</label><input type="text" id="of_client"></div>
+            <div class="field"><label>تاريخ العرض</label><input type="date" id="of_date"></div>
+            <div class="field"><label>رقم العرض (فارغ = ترقيم تلقائي من التاريخ)</label><input type="text" id="of_number" class="mono" placeholder="MAK-YY-MM-DD"></div>
+            <div style="font-size:12px;font-weight:800;margin-top:4px">جدول العرض المالي</div>
+            <div id="of_rows" class="of-rows"></div>
+            <button type="button" class="small-btn" id="of_addrow">＋ إضافة بند</button>
+            <div class="field"><label>نسبة الضريبة %</label><input type="number" id="of_vat" min="0" step="0.01"></div>
+            <div class="field"><label>الملاحظة تحت الجدول (فارغ = تُحذف)</label><input type="text" id="of_note"></div>
+            <div class="field"><label>مدة صلاحية العرض (أيام)</label><input type="number" id="of_validity" min="1"></div>
+            <label class="check-line"><input type="checkbox" id="of_stamp" checked> إظهار الختم والتوقيع</label>
+            <div class="field"><label>شكل الأرقام</label><select id="of_digits"><option value="ar">عربية (٠١٢)</option><option value="en">إنجليزية (012)</option></select></div>
+            <details class="of-more">
+              <summary>بيانات الشركة والنصوص</summary>
+              <div class="field"><label>اسم الشركة في العرض</label><input type="text" id="of_company"></div>
+              <div class="field"><label>الرقم الوطني الموحد</label><input type="text" id="of_unified" class="mono"></div>
+              <div class="field"><label>رقم الترخيص</label><input type="text" id="of_license" class="mono"></div>
+              <div class="field"><label>فئة الترخيص</label><input type="text" id="of_licclass"></div>
+              <div class="field"><label>الجوال</label><input type="text" id="of_phone" class="mono"></div>
+              <div class="field"><label>البريد الإلكتروني</label><input type="text" id="of_email" class="mono"></div>
+              <div class="field"><label>الإدارة (أسفل العرض)</label><input type="text" id="of_dept"></div>
+              <div class="field"><label>الشعار (أسفل اسم الشركة)</label><input type="text" id="of_slogan"></div>
+              <div class="field"><label>نقاط المنهجية (كل نقطة في سطر)</label><textarea id="of_methods" rows="6"></textarea></div>
+              <div class="field"><label>التزاماتنا تجاه العميل (كل نقطة في سطر — {validity} = أيام الصلاحية)</label><textarea id="of_duties" rows="8"></textarea></div>
+            </details>
+            <button type="button" class="small-btn" id="of_reset">↺ استرجاع القيم الافتراضية</button>
           </div>
           <div class="doc-offer-fields no-print" id="docKafalaFields" style="display:none">
             <label class="check-line"><input type="checkbox" id="kf_manual"> موظف غير مسجل في البرنامج (إدخال يدوي)</label>

@@ -3248,3 +3248,37 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
   .sch-table select{appearance:none;-webkit-appearance:none;border:0;padding:0;color:#000!important;font-weight:700}
   #schSection .table-wrap.sch-wrap{overflow:visible}
 }
+
+/* ===== عرض فني ومالي (نموذج SGS) ===== */
+.fj-doc-page.offer-page .fj-doc-content{box-sizing:border-box;height:100%;display:flex;flex-direction:column;padding:51mm 9mm 20mm;font-size:13.5px;line-height:1.5;position:relative}
+.offer-page .fj-doc-content p{margin:0 0 2px}
+.offer-page .of-meta{position:absolute;top:30mm;left:14mm;width:48mm;text-align:right;font-size:12.5px;line-height:1.5;font-weight:600}
+.offer-page .of-to{display:flex;justify-content:space-between;align-items:baseline;padding-left:40mm;margin-bottom:2px}
+.offer-page .of-intro{text-align:justify}
+.offer-page .of-list{margin:0 0 2px}
+.offer-page .of-li{display:flex;gap:5px;align-items:flex-start}
+.offer-page .of-n{flex:0 0 auto;min-width:1.1em;text-align:right}
+.offer-page .of-t{flex:1 1 auto}
+.offer-page .of-h{text-align:center;font-weight:800;margin:6px 0 4px}
+.offer-page .of-h2{margin-top:6px}
+.offer-page .of-table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;margin:0 0 6px;background:rgba(255,255,255,.88)}
+.offer-page .of-table th,.offer-page .of-table td{border:1px solid #222;padding:3px 4px;text-align:center;font-size:.95em;line-height:1.45;white-space:normal;word-break:break-word}
+.offer-page .of-table th{font-weight:800;background:rgba(255,255,255,.9)}
+.offer-page .of-note{color:#d11;font-weight:800;margin:0 0 4px}
+.offer-page .of-close{text-align:center;margin:0 0 2px}
+.offer-page .of-foot{position:relative;margin-top:auto;height:37mm;flex:0 0 auto}
+.offer-page .of-foot-co{position:absolute;right:4mm;top:0;display:flex;flex-direction:column;align-items:center;text-align:center;line-height:1.7}
+.offer-page .of-foot-co .of-co{color:#1f4f8b}
+.offer-page .of-foot-dept{position:absolute;left:4mm;top:0;font-weight:800}
+.offer-page .of-stamp{position:absolute;left:50%;top:5mm;width:28mm;transform:translateX(-50%);mix-blend-mode:multiply}
+.offer-page .of-sig{position:absolute;left:30%;top:5mm;width:20mm;transform:translateX(-50%);mix-blend-mode:multiply}
+.of-rows{display:grid;gap:8px}
+.of-row-ed{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px;border:1px solid var(--border);border-radius:8px}
+.of-row-ed .field{margin:0}
+.of-row-ed .field label{font-size:11px;margin-bottom:1px}
+.of-row-ed .of-del{grid-column:1 / -1;min-height:32px;padding:4px 10px;background:#7a2430}
+.of-more{border:1px solid var(--border);border-radius:8px;padding:6px 8px}
+.of-more summary{cursor:pointer;font-weight:800;font-size:12.5px}
+.of-more .field{margin-top:8px}
+#docOfferFields textarea{box-sizing:border-box;width:100%;font-family:inherit;font-size:12.5px;line-height:1.6;padding:8px 10px;border-radius:8px;resize:vertical}
+.fj-doc-page.offer-page{background-image:url("../assets/offer-bg.jpg")}

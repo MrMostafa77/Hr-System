@@ -8585,6 +8585,142 @@
     return h;
   }
   function docNum(n){ return (Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+  /* ===== عرض فني ومالي (نموذج شركة السعودية للخدمات الأرضية SGS): كل الحقول تُعدَّل من اللوحة الجانبية وتنعكس فوراً على الورقة ===== */
+  const OF_LS='fj_offer_v2';
+  const OF_METHODS_DEF=[
+    'توفير أفراد أمن مؤهلين ومناسبين لطبيعة المنشأة للتعامل مع الحالات الطارئة وإجراءات الإخلاء والسلامة ومبادئ الإسعافات الأولية وفقا لطبيعة الموقع',
+    'تعريف أفراد الأمن بمهام الموقع والتعليمات والإجراءات الأمنية والتنظيمية المعتمدة قبل المباشرة.',
+    'تنظيم ومراقبة حركة الدخول والخروج والتعامل مع الموظفين والزوار والمراجعين وفقا لتعليمات وإجراءات المنشأة.',
+    'الالتزام بالمظهر المهني وحسن التعامل والانضباط أثناء تأدية المهام الأمنية.'
+  ];
+  const OF_DUTIES_DEF=[
+    'توفير البديل عند الغياب بما يضمن استمرارية التغطية الأمنية وعدم تأثر الخدمة بالموقع',
+    'توفير الزي الرسمي والتجهيزات الأساسية اللازمة لأفراد الأمن وفقا لطبيعة العمل.',
+    'الإشراف والمتابعة الميدانية المستمرة والتأكد من التزام أفراد الأمن بالمهام والتعليمات الأمنية والتنظيمية المعتمدة للموقع.',
+    'متابعة الحالات والملاحظات الأمنية والتشغيلية والتنسيق مع ممثل المنشأة لمعالجتها وفق الإجراءات المتبعة.',
+    'أي زيادة في ساعات العمل أو تغيير في طبيعة الخدمة أو إضافة متطلبات أو تجهيزات خاصة بالموقع يتم احتسابها بشكل مستقل وفقا لما يتم الاتفاق عليه.',
+    'مدة صلاحية هذا العرض {validity} يوم من تاريخ إصداره، وتتم مباشرة الخدمة بعد اعتماد العرض واستكمال إجراءات التعاقد والتجهيز وتحديد تاريخ المباشرة.'
+  ];
+  const OF_ROWS_DEF=[
+    {ar:'حارس أمن',en:'Security Guard',count:'1',hours:'8',price:'3600'},
+    {ar:'مشرف أمن',en:'Security Supervisor',count:'1',hours:'8',price:'4000'},
+    {ar:'دوريات أمنية',en:'Patrol Vehicle',count:'1',hours:'24',price:'4000'}
+  ];
+  const OF_DEF={
+    of_client:'شركة السعودية للخدمات الأرضية (SGS)', of_date:'', of_number:'',
+    of_company:'شركة فخر الجزيرة الذهبية للحراسات الأمنية', of_unified:'7028377153', of_license:'2611000042', of_licclass:'الأولى',
+    of_vat:'15', of_validity:'30', of_phone:'0537030099', of_email:'info@fakar-security.com.sa',
+    of_dept:'إدارة المبيعات والتسويق', of_slogan:'أمن موثوق... وحماية مستمرة',
+    of_note:'الأسعار الموضحة أعلاه للفرد الواحد شهرياً.', of_digits:'ar',
+    of_methods:OF_METHODS_DEF.join('\n'), of_duties:OF_DUTIES_DEF.join('\n')
+  };
+  const OF_TEXT_IDS=Object.keys(OF_DEF);
+  function ofRowsEditor(rows){
+    const box=document.getElementById('of_rows'); if(!box) return;
+    const a=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+    box.innerHTML=rows.map((r,i)=>`<div class="of-row-ed" data-i="${i}">
+      <div class="field"><label>البيان (عربي)</label><input type="text" data-k="ar" value="${a(r.ar)}"></div>
+      <div class="field"><label>English</label><input type="text" dir="ltr" data-k="en" value="${a(r.en)}"></div>
+      <div class="field"><label>العدد</label><input type="number" min="0" data-k="count" value="${a(r.count)}"></div>
+      <div class="field"><label>ساعات العمل</label><input type="text" data-k="hours" value="${a(r.hours)}"></div>
+      <div class="field"><label>التكلفة شهرياً للفرد</label><input type="number" min="0" step="0.01" data-k="price" value="${a(r.price)}"></div>
+      <button type="button" class="small-btn of-del" data-del="${i}">🗑 حذف البند</button>
+    </div>`).join('');
+  }
+  function ofRowsRead(){
+    return [...document.querySelectorAll('#of_rows .of-row-ed')].map(r=>{
+      const f=k=>r.querySelector('[data-k="'+k+'"]')?.value||'';
+      return {ar:f('ar'),en:f('en'),count:f('count'),hours:f('hours'),price:f('price')};
+    });
+  }
+  function ofState(){
+    const g=id=>{ const el=document.getElementById(id); return el?el.value:(OF_DEF[id]||''); };
+    return {
+      client:g('of_client'), date:g('of_date'), number:g('of_number'), company:g('of_company'),
+      unified:g('of_unified'), license:g('of_license'), licClass:g('of_licclass'), vat:g('of_vat'),
+      validity:g('of_validity'), phone:g('of_phone'), email:g('of_email'), dept:g('of_dept'),
+      slogan:g('of_slogan'), note:g('of_note'), digits:g('of_digits'),
+      stamp:document.getElementById('of_stamp')?document.getElementById('of_stamp').checked:true,
+      methods:g('of_methods'), duties:g('of_duties'), rows:ofRowsRead()
+    };
+  }
+  function ofSave(){
+    try{
+      const S=ofState(), keep={};
+      OF_TEXT_IDS.forEach(id=>{ if(id!=='of_date'&&id!=='of_number') keep[id]=(document.getElementById(id)||{}).value; });
+      localStorage.setItem(OF_LS,JSON.stringify({f:keep,rows:S.rows,stamp:S.stamp}));
+    }catch(err){}
+  }
+  function ofApply(saved){
+    const f=Object.assign({},OF_DEF,(saved&&saved.f)||{});
+    OF_TEXT_IDS.forEach(id=>{ const el=document.getElementById(id); if(el) el.value=f[id]==null?'':f[id]; });
+    const st=document.getElementById('of_stamp'); if(st) st.checked=saved&&saved.stamp===false?false:true;
+    ofRowsEditor(saved&&Array.isArray(saved.rows)&&saved.rows.length?saved.rows:OF_ROWS_DEF.map(r=>Object.assign({},r)));
+  }
+  function ofInit(){
+    if(!document.getElementById('docOfferFields')) return;
+    let saved=null; try{ saved=JSON.parse(localStorage.getItem(OF_LS)||'null'); }catch(err){ saved=null; }
+    ofApply(saved);
+    const df=document.getElementById('of_date'); if(df&&!df.value) df.value=todayISO();
+    const box=document.getElementById('docOfferFields');
+    const upd=()=>{ ofSave(); renderDocSheet(); };
+    box.addEventListener('input',upd);
+    box.addEventListener('change',upd);
+    box.addEventListener('click',ev=>{
+      const del=ev.target.closest('[data-del]');
+      if(del){ const rows=ofRowsRead(); rows.splice(Number(del.dataset.del),1); ofRowsEditor(rows); upd(); return; }
+      if(ev.target.closest('#of_addrow')){ const rows=ofRowsRead(); rows.push({ar:'',en:'',count:'1',hours:'8',price:''}); ofRowsEditor(rows); upd(); return; }
+      if(ev.target.closest('#of_reset')){ if(!confirm('استرجاع كل بيانات العرض للقيم الافتراضية؟')) return; try{ localStorage.removeItem(OF_LS); }catch(err){} ofApply(null); const d=document.getElementById('of_date'); if(d) d.value=todayISO(); const n=document.getElementById('of_number'); if(n) n.value=''; renderDocSheet(); }
+    });
+  }
+  /* بناء ورقة العرض: S = قيم الحقول (دالة نقية لا تقرأ الصفحة، فيسهل اختبارها) */
+  function docOfferBuild(S){
+    const ar=S.digits!=='en';
+    const D=s=>ar?String(s).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[d]):String(s);
+    const esc=escapeHtml;
+    const N=n=>D(String(Math.round((Number(n)||0)*100)/100));
+    const iso=/^\d{4}-\d{2}-\d{2}$/.test(S.date||'')?S.date:todayISO();
+    const y=iso.slice(0,4), m=iso.slice(5,7), d=iso.slice(8,10);
+    const dateTxt=D(y+'/'+m+'/'+d);
+    const num=String(S.number||'').trim()||('MAK-'+y.slice(2)+'-'+m+'-'+d);
+    const vatN=parseFloat(S.vat); const vr=Number.isFinite(vatN)&&vatN>=0?vatN:15;
+    const hoursTxt=h=>{ const t=String(h==null?'':h).trim(); if(/^\d+(\.\d+)?$/.test(t)){ const n=Number(t); return D(t)+' '+(n>=3&&n<=10?'ساعات':'ساعة'); } return esc(D(t)); };
+    const ltr=s=>'<span dir="ltr" style="unicode-bidi:isolate">'+esc(s)+'</span>';
+    const co=esc(S.company||'');
+    const rows=(S.rows||[]).filter(r=>String(r.ar||'').trim()||String(r.en||'').trim()||Number(r.price));
+    const rowsHtml=rows.map((r,i)=>{
+      const p=Number(r.price)||0, tax=Math.round(p*vr)/100, tot=Math.round((p+tax)*100)/100;
+      const name=[String(r.ar||'').trim(),String(r.en||'').trim()].filter(Boolean).map(esc).join(' – ');
+      const cnt=String(r.count==null?'':r.count).trim()===''?'':N(r.count);
+      return `<tr><td>${D(i+1)}</td><td>${name}</td><td>${cnt}</td><td><b>${hoursTxt(r.hours)}</b></td><td>${N(p)}</td><td>${N(tax)}</td><td>${N(tot)}</td></tr>`;
+    }).join('');
+    const lines=s=>String(s||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+    const li=(i,t)=>`<div class="of-li"><span class="of-n">${D(i)}.</span><span class="of-t">${t}</span></div>`;
+    const methods=lines(S.methods).map((t,i)=>li(i+1,esc(t))).join('');
+    const duties=lines(S.duties).map((t,i)=>li(i+1,esc(t).replace(/\{validity\}/g,D(String(S.validity||'30'))))).join('');
+    return `<div class="fj-doc-page offer-page"><div class="fj-doc-content">
+      <div class="of-meta"><div>التاريخ: ${dateTxt}</div><div>رقم العرض: ${ltr(num)}</div></div>
+      <div class="of-to"><b>السادة/ ${esc(S.client||'')}</b><b>الموقرين</b></div>
+      <p>السلام عليكم ورحمة الله وبركاته، تحية طيبة وبعد:</p>
+      <p class="of-intro"><b>يسر ${co}، الرقم الوطني الموحد (${esc(S.unified||'')})، والمرخصة بمزاولة نشاط الحراسات الأمنية بموجب الترخيص رقم (${esc(S.license||'')}) من الفئة ${esc(S.licClass||'')}،</b> أن تتقدم لكم بعرضها لتقديم خدمات الحراسات الأمنية، واضعين خبراتنا وإمكانياتنا التشغيلية في خدمتكم، وحرصا منا على تقديم خدمات أمنية بمستوى عال من الكفاءة والانضباط، بما يتناسب مع طبيعة المنشأة ومتطلباتها الأمنية والتنظيمية.</p>
+      <p class="of-intro">وتقوم منهجية الشركة في تقديم خدماتها على اختيار وتأهيل أفراد الأمن ورفع مستوى الجاهزية والانضباط، مع الإشراف والمتابعة المستمرة لضمان جودة الأداء واستمرارية الخدمة، وذلك من خلال:</p>
+      <div class="of-list">${methods}</div>
+      <div class="of-h">العرض المالي</div>
+      <table class="of-table"><thead><tr><th style="width:5%">م</th><th style="width:27%">البيان</th><th style="width:7%">عدد</th><th style="width:13%">ساعات العمل</th><th style="width:14%">تكلفة الفرد شهريا</th><th style="width:9%">ضريبة</th><th style="width:25%">اجمالي تكلفة فرد شهري شامل الضريبة</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      ${String(S.note||'').trim()?`<p class="of-note">${esc(S.note)}</p>`:''}
+      <div class="of-h">التزاماتنا تجاه العميل</div>
+      <div class="of-list">${duties}</div>
+      <div class="of-h of-h2">ختاما</div>
+      <p class="of-close">نتطلع في <b>${co}</b> إلى التعاون معكم وتقديم خدمات الحراسات الأمنية بمستوى مهني يواكب متطلبات منشأتكم، ويسعدنا التنسيق معكم لاستكمال إجراءات التعاقد والتجهيز والمباشرة وفقا للمتطلبات الأمنية والتنظيمية المعتمدة للموقع،</p>
+      <p class="of-close"><b>وللتواصل والتنسيق: الجوال: (${ltr(S.phone||'')}) البريد الإلكتروني:(${ltr(S.email||'')})</b></p>
+      <p class="of-close"><b>وتفضلوا بقبول خالص التحية والتقدير.</b></p>
+      <div class="of-foot">
+        <div class="of-foot-co"><b class="of-co">${co}</b><b class="of-slogan">${esc(S.slogan||'')}</b></div>
+        <div class="of-foot-dept"><b>${esc(S.dept||'')}</b></div>
+        ${S.stamp?'<img class="of-sig" src="assets/offer-signature.png" alt=""><img class="of-stamp" src="assets/offer-stamp.png" alt="">':''}
+      </div>
+    </div></div>`;
+  }
   /* ===== المخالصة: الحساب بنفس قواعد «الآلة الحاسبة» (حاسبة الإجازات + مكافأة نهاية الخدمة) + حفظ ===== */
   const docSettle={};   // مسودة المدخلات لكل موظف: {date, leave, leaveDays, eosb, other, adv}
   let docSettleOpenId=null, docSettleFrozen=null;   // المخالصة المحفوظة المفتوحة + أرقامها المثبّتة
@@ -8768,43 +8904,7 @@
         ${docSign(['اسم الموظف: '+escapeHtml(e.fullname||'.................'),'التوقيع','البصمة'])}
         ${docSign(['اعتماد مشرف الموقع','مدير العمليات'])}`);
     }else if(T==='offers'){
-      const g=id=>document.getElementById(id)?.value||'';
-      const client=g('offer_client'), proj=g('offer_project');
-      const guards=Number(g('offer_guards'))||0, gp=Number(g('offer_guard_price'))||0, sups=Number(g('offer_sups'))||0, sp=Number(g('offer_sup_price'))||0, months=Number(g('offer_months'))||1;
-      const gTot=guards*gp*months, sTot=sups*sp*months, sub=gTot+sTot, vat=Math.round(sub*0.15*100)/100, total=sub+vat;
-      html=docPage('عرض فني',`
-        <p>السادة / ${blank(client)} المحترمين</p>
-        <p><b>الموضوع:</b> عرض فني لتقديم خدمات الحراسات الأمنية${proj?' — '+escapeHtml(proj):''}</p>
-        <p>السلام عليكم ورحمة الله وبركاته،</p>
-        <p>يسر ${blank(co)} أن تتقدم إليكم بعرضها الفني لتقديم خدمات الحراسات الأمنية وفق ما يلي:</p>
-        <ol>
-          <li>عدد الحراس: ${guards||'.....'} حارس${sups?`، وعدد المشرفين: ${sups}`:''}.</li>
-          <li>مدة التعاقد: ${months} شهراً من تاريخ المباشرة.</li>
-          <li>توفير حراس مؤهلين ومرخصين نظاماً، يرتدون الزي الرسمي ويحملون بطاقات التعريف.</li>
-          <li>الإشراف الميداني الدوري على الموقع ورفع تقارير دورية للجهة.</li>
-          <li>توفير بديل فوري عند غياب أي حارس أو انتهاء خدماته.</li>
-          <li>التزام الحراس بتعليمات الجهة وأنظمة الموقع وسجلات الدخول والخروج.</li>
-          <li>تحمل الشركة كامل التزامات العاملين من أجور وتأمينات اجتماعية وتأمين طبي.</li>
-        </ol>
-        <p>ونحن على أتم الاستعداد لتزويدكم بأي تفاصيل إضافية.</p>
-        ${docSign(['المدير العام<br>'+escapeHtml(docManager()),'الختم'])}`)
-      +docPage('عرض مالي',`
-        <p>السادة / ${blank(client)} المحترمين</p>
-        <p><b>الموضوع:</b> عرض مالي لخدمات الحراسات الأمنية${proj?' — '+escapeHtml(proj):''}</p>
-        <table class="doc-mini-table doc-offer-table"><thead><tr><th>البند</th><th>العدد</th><th>السعر الشهري للفرد</th><th>المدة (أشهر)</th><th>الإجمالي</th></tr></thead><tbody>
-          <tr><td>حارس أمن</td><td>${guards}</td><td>${docNum(gp)}</td><td>${months}</td><td>${docNum(gTot)}</td></tr>
-          ${sups?`<tr><td>مشرف</td><td>${sups}</td><td>${docNum(sp)}</td><td>${months}</td><td>${docNum(sTot)}</td></tr>`:''}
-          <tr><th colspan="4">الإجمالي قبل الضريبة</th><td>${docNum(sub)}</td></tr>
-          <tr><th colspan="4">ضريبة القيمة المضافة (15%)</th><td>${docNum(vat)}</td></tr>
-          <tr><th colspan="4">الإجمالي شامل الضريبة</th><td><b>${docNum(total)}</b></td></tr>
-        </tbody></table>
-        <p><b>ملاحظات:</b></p>
-        <ol>
-          <li>الأسعار بالريال السعودي.</li>
-          <li>مدة صلاحية العرض ثلاثون يوماً من تاريخه.</li>
-          <li>يتم السداد شهرياً وفق الفاتورة المعتمدة.</li>
-        </ol>
-        ${docSign(['المدير العام<br>'+escapeHtml(docManager()),'الختم'])}`,{noDate:true});
+      html=docOfferBuild(ofState());
     }else if(T==='medical'){
       html=docPage('استمارة كشف طبي',`
         ${docEmpTable(e)}
@@ -8890,10 +8990,11 @@
     document.querySelectorAll('#docSheet .fj-doc-page').forEach(pg=>{
       const c=pg.querySelector('.fj-doc-content'); if(!c) return;
       c.style.fontSize=''; c.style.lineHeight=''; c.style.paddingTop=''; c.style.paddingBottom='';
-      const limit=pg.clientHeight; let fs=13.5, guard=0;
-      while(c.scrollHeight>limit && fs>9 && guard++<40){
-        fs-=0.25; c.style.fontSize=fs+'px'; c.style.lineHeight=(fs>11?1.75:1.6);
-        if(fs<12.5){ c.style.paddingTop='38mm'; c.style.paddingBottom='20mm'; }
+      const isOf=pg.classList.contains('offer-page'); const limit=pg.clientHeight; let fs=isOf?(parseFloat(getComputedStyle(c).fontSize)||14):13.5, guard=0;
+      const ofOver=()=>{ const ft=pg.querySelector('.of-foot'); return !!ft && (ft.offsetTop+ft.offsetHeight)>(c.clientHeight-(parseFloat(getComputedStyle(c).paddingBottom)||0)+2); };
+      while((isOf?ofOver():c.scrollHeight>limit) && fs>9 && guard++<40){
+        fs-=0.25; c.style.fontSize=fs+'px'; c.style.lineHeight=(isOf?1.5:(fs>11?1.75:1.6));
+        if(fs<12.5 && !isOf){ c.style.paddingTop='38mm'; c.style.paddingBottom='20mm'; }
       }
     });
   }
@@ -8913,7 +9014,7 @@
   document.getElementById('doc_emp')?.addEventListener('change',()=>{ if(currentDocType==='kafala'){ kafalaFillFromEmp(); renderDocSheet(); } });
   document.getElementById('kf_manual')?.addEventListener('change',()=>{ kafalaFillFromEmp(true); renderDocSheet(); });
   [...KF_EMP_IDS,'kg_name','kg_nat','kg_idno','kg_idplace','kg_issue','kg_expiry','kg_city','kg_street','kg_district','kg_phone','kg_mobile','kg_workaddr','kg_workphone','kg_workmobile','kg_other'].forEach(id=>document.getElementById(id)?.addEventListener('input',renderDocSheet));
-  ['offer_client','offer_project','offer_guards','offer_guard_price','offer_sups','offer_sup_price','offer_months'].forEach(id=>document.getElementById(id)?.addEventListener('input',renderDocSheet));
+  ofInit();
 
   function refreshEmployeeDependencies(){
     try{
