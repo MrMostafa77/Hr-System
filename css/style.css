@@ -3288,3 +3288,6 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 td.att-manual-td{position:relative;}
 td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;height:6px;border-radius:50%;background:#d97706;pointer-events:none;}
 .att-undo-manual{color:#b45309;border-color:#f59e0b;}
+
+.att-diag-row td{background:rgba(245,158,11,.12);color:inherit;text-align:right;font-size:13px;padding:8px 10px;}
+.app-ver{opacity:.7;font-weight:400;}

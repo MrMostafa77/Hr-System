@@ -5128,6 +5128,32 @@
     return counts;
   }
   function relRowWork(r,cols){ let n=0; cols.forEach(c=>{ const k=relRowCode(r,c); if(k && k!=='-' && k!=='إجازة') n++; }); return n; }
+  // سبب عدم أهلية الموظف لمسير الرواتب (للرسائل)
+  function hrMissingText(e){ if(!e) return 'غير مضاف كموظف'; const a=[]; if(!employeeContractInfo(e.id).contract) a.push('بلا عقد'); if(!commencementForEmployee(e.id)) a.push('بلا مباشرة'); return a.join(' و') || ''; }
+  // تشخيص: لماذا لا يظهر موظف يطابق البحث في كشف الحضور؟
+  function attWhyHidden(e, cols, projectQ, regionQ, statusQ){
+    const id=String(e.id), first=cols[0]?.iso||'', last=cols[cols.length-1]?.iso||'';
+    if(cols.length && empStoppedForCols(e,cols)) return 'عليه حالة (إيقاف / استقالة / تغيب / مخالصة) تاريخها قبل الفترة المعروضة.';
+    const acts=(penalties||[]).filter(p=>String(p.empId)===id).map(p=>({d:String(p.date||'').slice(0,10),pr:p.project||'',c:penRecCode(p)}));
+    const covs=(coverage||[]).filter(c=>String(covGuardAttId(c)||'')===id||String(c.absentId||'')===id).map(c=>({d:String(c.date||'').slice(0,10),pr:c.location||'',c:String(c.absentId||'')===id?'غائب':'ط'}));
+    const all=[...acts,...covs].sort((a,b)=>b.d.localeCompare(a.d));
+    const inP=all.filter(x=>x.d>=first&&x.d<=last);
+    const listTxt=xs=>xs.slice(0,6).map(x=>`${fmtDMY(x.d)} (${x.c}${x.pr?' — '+x.pr:''})`).join('، ');
+    const dup=employees.filter(x=>String(x.fullname||'').trim()===String(e.fullname||'').trim()).length;
+    const dupTxt=dup>1?` — تنبيه: يوجد ${dup} سجلات موظفين بنفس الاسم، وقد يكون الإجراء مسجلًا على سجل آخر.`:'';
+    if(isReliefEmp(e)){
+      if(!all.length) return 'بديل راحات بدون أي إجراء أو تغطية مسجلة عليه.'+dupTxt;
+      if(!inP.length) return `بديل راحات: لا توجد له أيام داخل الفترة المعروضة. آخر ما سُجل عليه: ${listTxt(all)}`+dupTxt;
+      return `بديل راحات له أيام في الفترة (${listTxt(inP)}) لكنها خارج الفلتر المختار (المشروع / المنطقة / الحالة).`+dupTxt;
+    }
+    const miss=hrMissingText(e);
+    if(miss) return `غير مضاف على الحضور والرواتب: ${miss}. أضف له عقدًا ومباشرة.`+dupTxt;
+    if(projectQ==='__relief__') return 'ليس بديل راحات (المسمى الوظيفي: '+(e.jobtitle||'—')+').';
+    if(projectQ && String(e.project||'')!==projectQ) return `مشروعه «${e.project||'—'}» وليس المشروع المختار.`+dupTxt;
+    if(regionQ && String(e.region||'')!==regionQ) return `منطقته «${e.region||'—'}» وليست المنطقة المختارة.`;
+    if(statusQ) return 'لا يطابق فلتر الحالة المختار.';
+    return 'غير معروف.'+dupTxt;
+  }
   function attFilteredList(){
     const searchQ=(document.getElementById('attSearch')?.value||'').trim().toLowerCase();
     const regionQ=document.getElementById('attRegionFilter')?.value||'';
@@ -5216,7 +5242,14 @@
 
     const list = attFilteredList();
     const body = document.getElementById('attBody');
-    if(list.length===0){ body.innerHTML = '<tr><td colspan="60" class="empty-note">لا توجد نتائج مطابقة.</td></tr>'; return; }
+    let diagHtml='';
+    if(searchQ){
+      const shown=new Set(list.map(x=>String(x.id)));
+      const statusQd=document.getElementById('attStatusFilter')?.value||'';
+      const miss=employees.filter(e=>!shown.has(String(e.id)) && (String(e.fullname||'').toLowerCase().includes(searchQ)||String(e.empcode||'').toLowerCase().includes(searchQ))).slice(0,10);
+      diagHtml=miss.map(e=>`<tr class="att-diag-row"><td colspan="60">ⓘ <b>${escapeHtml(e.fullname||'')}</b>${e.empcode?` (${escapeHtml(e.empcode)})`:''} غير ظاهر: ${escapeHtml(attWhyHidden(e,cols,projectQ,regionQ,statusQd))}</td></tr>`).join('');
+    }
+    if(list.length===0){ body.innerHTML = (diagHtml||'<tr><td colspan="60" class="empty-note">لا توجد نتائج مطابقة.</td></tr>'); return; }
     const anchorYm = cols.length ? cols[0].ym : currentMonthStr();
     body.innerHTML = list.map(e=>{
       const gdays=e.__guestDays||null;
@@ -5252,7 +5285,7 @@
         ${attUndoBtnHtml(cols, e.id, null)}
       </div></td>`;
       return `<tr data-att-row="${e.id}">${cells}</tr>`;
-    }).join('');
+    }).join('') + diagHtml;
 
     body.querySelectorAll('.att-select').forEach(sel=>sel.addEventListener('change',()=>{ sel.className='att-select code-'+sel.value; }));
     body.querySelectorAll('.att-payroll-btn').forEach(btn=>btn.addEventListener('click', ()=>{
@@ -6312,7 +6345,7 @@
     const pay=document.getElementById('c_pay')?.value, gid=document.getElementById('c_guard')?.value, emp=employees.find(x=>String(x.id)===String(gid)), d=document.getElementById('c_date')?.value||'';
     if(pay==='transfer'){ h.textContent='حوالة بنكية: لا تنزل في رواتب الحارس المغطّي، وتُسجَّل في الحضور والانصراف («ط») فقط، ويُخصم يوم الغائب من راتبه.'; return; }
     if(pay==='cash'){ h.textContent='كاش: لا تنزل في رواتب الحارس المغطّي، وتُسجَّل في الحضور والانصراف («ط») فقط، ويُخصم يوم الغائب من راتبه.'; return; }
-    if(gid && (!emp || !employeeEligibleForHR(emp))){ h.textContent='⚠ الحارس المغطّي غير مضاف على مسير الرواتب (غير موظف أو بلا عقد/مباشرة) — اختر «كاش».'; return; }
+    if(gid && (!emp || !employeeEligibleForHR(emp))){ h.textContent=`⚠ الحارس المغطّي غير مضاف على مسير الرواتب (${hrMissingText(emp)}) — أضف له عقدًا ومباشرة${emp&&isReliefEmp(emp)?' (في المباشرة اختر «بديل راحات (متنقل — بدون مشروع)»)':''}، أو اختر «كاش» أو «حوالة».`; return; }
     h.textContent='في الرواتب: تُضاف للحارس المغطّي مع رواتب '+(d?monthLabel(d.slice(0,7)):'آخر الشهر')+'، ويُخصم يوم الغائب من راتبه.';
   }
   function resetCoverageForm(){
@@ -6403,7 +6436,7 @@
     if(!amount){showToast('يرجى إدخال المستحق أو اختيار المشروع لاحتسابه تلقائيًا');return;}
     const paystatus=document.getElementById('c_pay').value||'payroll', penaltyType=document.getElementById('c_penalty').value||'';
     if(paystatus==='payroll'){
-      if(!employee||!employeeEligibleForHR(employee)){showToast('⚠ الحارس المغطّي غير مضاف على مسير الرواتب — اختر السداد «كاش»');return;}
+      if(!employee||!employeeEligibleForHR(employee)){showToast(`⚠ الحارس المغطّي غير مضاف على مسير الرواتب (${hrMissingText(employee)}) — أضف له عقدًا ومباشرة، أو اختر السداد «كاش» أو «حوالة»`);return;}
       if(payPaidLock(String(document.getElementById('c_date').value||'').slice(0,7),employee.id)){showToast('⚠ تم صرف راتب الحارس المغطّي عن هذا الشهر — اختر «كاش» أو ألغِ الصرف من كشف البنك أولاً');return;}
     }
     const delegated=document.getElementById('c_delegate').checked, delegateHolder=document.getElementById('c_delegate_holder').value.trim();
