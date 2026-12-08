@@ -5114,7 +5114,7 @@
       let proj='';
       const acts=(penalties||[]).filter(p=>String(p.empId)===id && String(p.date||'').slice(0,10)===c.iso && String(p.project||'').trim());
       if(acts.length) proj=canon(acts[acts.length-1].project);
-      if(!proj){ const cv=(coverage||[]).filter(x=>String(covGuardAttId(x)||'')===id && String(x.date||'').slice(0,10)===c.iso && String(x.location||'').trim()); if(cv.length) proj=canon(cv[cv.length-1].location); }
+      if(!proj){ const cv=(coverage||[]).filter(x=>(String(covGuardAttId(x)||'')===id || String(x.absentId||'')===id) && String(x.date||'').slice(0,10)===c.iso && String(x.location||'').trim()); if(cv.length) proj=canon(cv[cv.length-1].location); }
       if(!proj) proj=REL_NOPROJ;
       if(!out.has(proj)) out.set(proj,new Set());
       out.get(proj).add(c.iso);
@@ -6151,8 +6151,10 @@
     const el=document.getElementById('c_absent'); if(!el)return;
     const loc=String(document.getElementById('c_location')?.value||'').trim();
     // عند اختيار المشروع: حراس/موظفو هذا المشروع فقط (مع إبقاء المختار سابقاً عند التعديل)
-    const list=employees.filter(e=>e?.id&&e?.fullname&&(!loc||String(e.project||'').trim()===loc||String(e.id)===String(selected)));
-    el.innerHTML=`<option value="">${loc&&!list.length?'لا يوجد حراس على هذا المشروع':'اختر الحارس الغائب'}</option>`+list.map(e=>`<option value="${escapeAttr(e.id)}">${escapeHtml(e.fullname)}${e.empcode?` — ${escapeHtml(e.empcode)}`:''}</option>`).join('');
+    // بدلاء الراحات (بدون مشروع ثابت) يظهرون مع أي مشروع يُختار
+    const list=employees.filter(e=>e?.id&&e?.fullname&&(!loc||String(e.project||'').trim()===loc||isReliefEmp(e)||String(e.id)===String(selected)))
+      .sort((a,b)=>(isReliefEmp(a)-isReliefEmp(b))||String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+    el.innerHTML=`<option value="">${loc&&!list.length?'لا يوجد حراس على هذا المشروع':'اختر الحارس الغائب'}</option>`+list.map(e=>`<option value="${escapeAttr(e.id)}">${escapeHtml(e.fullname)}${e.empcode?` — ${escapeHtml(e.empcode)}`:''}${isReliefEmp(e)?' — بديل راحات':''}</option>`).join('');
     el.value=selected||'';
   }
   /* حالات التغطية = نفس رموز الحضور والانصراف */
