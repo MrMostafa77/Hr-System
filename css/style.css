@@ -3320,6 +3320,11 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .ss-table td{background:rgba(255,255,255,.55)}
 .ss-sheet-table td{height:6.3mm}
 .ss-table tbody tr:last-child td{border-bottom:.3mm solid #000!important}
+.ss-sheet-table td.ss-nmcell{text-align:right;padding:0 1.2mm}
+.ss-sheet-table td.ss-mk{font-weight:800;font-size:10pt}
+.ss-cell-clip{max-height:5.8mm;overflow:hidden;font-size:7pt;line-height:1.2;font-weight:600}
+.ss-notes .ss-cell-clip{font-size:6pt;line-height:1.15;max-height:5.8mm}
+.ss-notes .ss-cell-clip b{font-weight:800}
 .ss-sheet-table td.ss-date{font-weight:800;white-space:nowrap;font-size:8.5pt}
 .ss-sheet-table td.ss-date small{font-weight:600;font-size:7.5pt;margin-inline-start:1mm}
 .ss-sheet-table tr.ss-fri td{background:rgba(205,210,220,.55)}

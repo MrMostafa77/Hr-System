@@ -7432,11 +7432,55 @@
     return `<div class="ss-docname"><b>${escapeHtml(p)}</b>${code?`<span>${escapeHtml(code)}</span>`:''}</div>`;
   }
   function ssSignHtml(){ return '<div class="ss-sign"><div>اعتماد العميل</div><div>مشرف الموقع</div><div>مدير المالي</div></div>'; }
-  function ssSheetHtml(p, ym, code){
-    const [y,m]=ym.split('-').map(Number), n=daysInMonth(ym);
+  // تعبئة تلقائية لورقة الحضور من سجلات الحضور والانصراف في النظام: حاضرون / غياب / راحة / تغطية لكل يوم (الأيام القادمة تبقى فارغة)
+  function ssAutoDays(p, ym){
+    const cols=monthCols(ym), today=todayISO(), out={}, base=attBaseList();
+    const nameSort=(a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar');
+    const guards=base.filter(e=>e && !isReliefEmp(e) && String(e.project||'').trim()===p && !empStoppedForCols(e,cols)).sort(nameSort);
+    const byId=new Map(base.map(e=>[String(e.id),e]));
+    const covAt=new Map(), guestAt=new Map();
+    const addGuest=(d,gid)=>{ if(!gid) return; if(!guestAt.has(d)) guestAt.set(d,new Set()); guestAt.get(d).add(gid); };
+    (coverage||[]).forEach(c=>{
+      const d=String(c.date||'').slice(0,10), gid=String(covGuardAttId(c)||''); if(!d||!gid) return;
+      covAt.set(d+'|'+gid,c.location);
+      if(sameProjectName(c.location,p)) addGuest(d,gid);
+    });
+    (penalties||[]).forEach(pn=>{
+      if(penRecCode(pn)!=='ط' || !sameProjectName(pn.project,p)) return;
+      addGuest(String(pn.date||'').slice(0,10), String(pn.empId||''));
+    });
+    const own=new Set(guards.map(e=>String(e.id)));
+    cols.forEach(c=>{
+      const r=out[c.iso]={present:[],absent:[],rest:[],cover:[]};
+      if(c.iso>today) return;
+      guards.forEach(e=>{
+        const code=attCodeAt(c.ym,e.id,c.d), nm=e.fullname||'—';
+        if(code==='غ') r.absent.push(nm);
+        else if(code==='راحة') r.rest.push(nm);
+        else if(code==='ح'||code==='ض') r.present.push(nm);
+        else if(code==='ط'){ const loc=covAt.get(c.iso+'|'+e.id); if(!(loc && !sameProjectName(loc,p))) r.present.push(nm); }
+      });
+      (guestAt.get(c.iso)||new Set()).forEach(gid=>{
+        if(own.has(gid)) return;
+        const e=byId.get(gid); if(!e) return;
+        r.present.push(e.fullname||'—'); r.cover.push(e.fullname||'—');
+      });
+    });
+    return out;
+  }
+  function ssTxt(list,prefix,max){
+    if(!list.length) return '';
+    return `${prefix?`<b>${prefix}</b> `:''}${list.slice(0,max).map(escapeHtml).join('، ')}${list.length>max?` +${list.length-max}`:''}`;
+  }
+  function ssShort(n){ return String(n).trim().split(/\s+/).slice(0,2).join(' '); }
+  function ssClip(list,prefix,max){ const t=ssTxt(list,prefix,max); return t?`<div class="ss-cell-clip">${t}</div>`:''; }
+  function ssSheetHtml(p, ym, code, auto){
+    const [y,m]=ym.split('-').map(Number), n=daysInMonth(ym), info=auto?ssAutoDays(p,ym):null;
     const rows=Array.from({length:n},(_,i)=>{
-      const d=i+1, wd=new Date(y,m-1,d).getDay();
-      return `<tr${wd===5?' class="ss-fri"':''}><td class="ss-date">${pad2(d)}/${pad2(m)}<small>${SS_WEEKDAYS[wd]}</small></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
+      const d=i+1, wd=new Date(y,m-1,d).getDay(), r=info&&info[`${ym}-${pad2(d)}`];
+      const mk=r&&r.present.length?'✓':'';
+      const nt=r?[ssTxt(r.absent,'غياب:',2),ssTxt(r.rest,'راحة:',2),ssTxt(r.cover,'تغطية:',2)].filter(Boolean).join(' · '):'', notes=nt?`<div class="ss-cell-clip">${nt}</div>`:'';
+      return `<tr${wd===5?' class="ss-fri"':''}><td class="ss-date">${pad2(d)}/${pad2(m)}<small>${SS_WEEKDAYS[wd]}</small></td><td class="ss-nmcell">${r?ssClip(r.present.length>2?r.present.map(ssShort):r.present,'',4):''}</td><td class="ss-mk">${mk}</td><td></td><td class="ss-mk">${mk}</td><td></td><td class="ss-nmcell ss-notes">${notes}</td></tr>`;
     }).join('');
     return `<div class="ss-wrap"><div class="ss-page"><div class="ss-inner">${ssHeaderHtml(p,code)}
       <div class="ss-titlebar"><span class="ss-title">حضور و انصراف</span><span class="ss-month">شهر ${ATT_MONTHS[m-1]} ${y}</span></div>
@@ -7466,6 +7510,7 @@
       });
       sumEl.addEventListener('change',renderSiteSheets);
       document.getElementById('ssShowManual').addEventListener('change',renderSiteSheets);
+      document.getElementById('ssAutoFill')?.addEventListener('change',renderSiteSheets);
       document.getElementById('ssPrint').addEventListener('click',ssPrint);
       window.addEventListener('resize',ssFit);
       if(window.ResizeObserver) new ResizeObserver(()=>ssFit()).observe(document.getElementById('ssStage'));
@@ -7475,7 +7520,7 @@
     const code=(schedules&&schedules[ssProject]&&schedules[ssProject].sheetCode)||'';
     stage.innerHTML='';   // نقيس العرض المتاح وهو فارغ حتى لا تؤثر الورقة على القياس
     ssFit();
-    stage.innerHTML=ssSheetHtml(ssProject,ssMonth,code)+(sumEl.checked?ssSummaryHtml(ssProject,ssMonth,code):'')+(document.getElementById('ssShowManual').checked?ssManualHtml(ssProject,ssMonth,code):'');
+    stage.innerHTML=ssSheetHtml(ssProject,ssMonth,code,!!document.getElementById('ssAutoFill')?.checked)+(sumEl.checked?ssSummaryHtml(ssProject,ssMonth,code):'')+(document.getElementById('ssShowManual').checked?ssManualHtml(ssProject,ssMonth,code):'');
     requestAnimationFrame(ssFit);
   }
   function ssPrint(){
