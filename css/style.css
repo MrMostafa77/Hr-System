@@ -3314,11 +3314,12 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .ss-titlebar{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:1.5mm}
 .ss-title{font-size:13pt;font-weight:800;text-decoration:underline}
 .ss-month{font-size:11pt;font-weight:700}
-.ss-table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}
+.ss-table{width:100%;min-width:0!important;max-width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}
 .ss-table th,.ss-table td{border:.3mm solid #000;padding:0 1mm;text-align:center;vertical-align:middle;overflow:hidden}
 .ss-table th{height:7mm;font-weight:800;text-decoration:underline;background:rgba(255,255,255,.75)}
 .ss-table td{background:rgba(255,255,255,.55)}
 .ss-sheet-table td{height:6.3mm}
+.ss-table tbody tr:last-child td{border-bottom:.3mm solid #000!important}
 .ss-sheet-table td.ss-date{font-weight:800;white-space:nowrap;font-size:8.5pt}
 .ss-sheet-table td.ss-date small{font-weight:600;font-size:7.5pt;margin-inline-start:1mm}
 .ss-sheet-table tr.ss-fri td{background:rgba(205,210,220,.55)}
