@@ -31,6 +31,7 @@
           <a class="navlink nav-child" data-view="projects"><span>المشاريع</span></a>
           <a class="navlink nav-child" data-view="departments"><span>الأقسام والوظائف</span></a>
           <a class="navlink nav-child" data-view="followup"><span>متابعة موظفين</span></a>
+          <a class="navlink nav-child" data-view="sitesheets"><span>جداول الموقع</span></a>
 <a class="navlink nav-child" data-view="schedules"><span>جداول الحضور</span></a>
         </div>
       </div>
@@ -581,6 +582,21 @@
         <p class="fu-hint">العلامة المسجّلة تلقائياً من النظام (عقد، مباشرة، ايبان، ملفات الموظف) تظهر بنقطة صغيرة، ويمكنك تغييرها يدوياً. مذكرة التفويض مطلوبة فقط لمن حسابه البنكي باسم شخص آخر. مربّع الاختيار أمام اسم الحارس و«تحديد الكل» و«إلغاء تحديد الكل» يحدّدون الحراس فقط (دون تغيير علامات المستندات)، ويطبّقون على الحراس المعروضين حسب الفلتر. عند تحديد حراس معيّنين يصدر «تقرير النواقص» لهم فقط، وإن لم تحدّد أحدًا يصدر لكل المعروضين. فلتر «الحالة» يعرض الحراس حسب حالتهم (إيقاف عن العمل، مخالصة، استقالة، إجازة...).</p>
       </div>
       <div class="fu-modal" id="fuModal" hidden><div class="fu-dialog" id="fuDialog"></div></div>
+    </section>
+
+    <section id="view-sitesheets" style="display:none">
+      <div class="topbar"><div class="pagetitle"><h1>جداول الموقع</h1><p>ورقة حضور وانصراف شهرية للموقع تُطبع وتُوقَّع يدويًا، وتحتها ملخص الدوامات والغيابات والتغطيات والراحات</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button></div></div>
+      <div class="card section-card" id="ssSection">
+        <div class="filters ss-filters">
+          <select id="ssProject"><option value="">اختر الموقع</option></select>
+          <input type="month" id="ssMonth" title="الشهر">
+          <input type="text" id="ssCode" placeholder="رمز النموذج (مثال: FJ-MAK-TYSR-12-0001)" title="رمز النموذج يظهر أعلى الورقة ويُحفظ لهذا الموقع">
+          <label class="ss-check"><input type="checkbox" id="ssShowSummary" checked> طباعة صفحة الملخص</label>
+          <button type="button" class="btn btn-primary btn-sm" id="ssPrint">🖨 طباعة</button>
+        </div>
+        <div class="ss-stage" id="ssStage"></div>
+        <p class="fu-hint">الخانات الفارغة (الاسم والحضور والانصراف والتوقيعات والملاحظات) تُعبّأ يدويًا في الموقع. الملخص يُحسب من سجلات الحضور والتغطيات في النظام للشهر المختار: «الدوام» = حضور + تغطية + إضافي.</p>
+      </div>
     </section>
 
     <section id="view-schedules" style="display:none">

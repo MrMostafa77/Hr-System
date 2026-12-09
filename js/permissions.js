@@ -6,7 +6,7 @@
   // شاشات ليس لها رابط في القائمة الجانبية وتتبع صلاحية شاشة أخرى
   // شاشات تعتمد كلياً على بيانات مالية: لا تُفتح إلا لمن لديه صلاحية المالية
   const FIN_ONLY = ['projectaccounts','reports:payroll','reports:bank','reports:delegations','reports:pnl','debtaging','inventory','sales','salesorder','allinvoices','salesorderreport','invoicereport'];
-  const ALIASES = { support:['support','coverage'], employees:['add','all-employees'], allprojects:['projects'], 'commencement-list':['commencements'] };
+  const ALIASES = { sitesheets:['sitesheets','followup'], support:['support','coverage'], employees:['add','all-employees'], allprojects:['projects'], 'commencement-list':['commencements'] };
 
   const HRAuth = {
     profile: null,   // {role:'admin'|'user', views:[...], disabled, legacy}
