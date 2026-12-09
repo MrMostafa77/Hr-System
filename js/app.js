@@ -7372,11 +7372,7 @@
     const guests=ssGuests(p,cols,new Set(guards.map(e=>String(e.id)))).map(g=>({e:g.e,duty:g.days,abs:[],rest:[],cover:g.days,other:0,guest:true}));
     const all=[...rows,...guests];
     const tot=all.reduce((t,r)=>({duty:t.duty+r.duty,abs:t.abs+r.abs.length,rest:t.rest+r.rest.length,cover:t.cover+r.cover,other:t.other+r.other}),{duty:0,abs:0,rest:0,cover:0,other:0});
-    const ids=new Set(guards.map(e=>String(e.id)));
-    const inRange=c=>{ const d=String(c.date||'').slice(0,10); return d>=first && d<=last; };
-    const covIn=(coverage||[]).filter(c=>sameProjectName(c.location,p) && inRange(c)).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
-    const covOut=(coverage||[]).filter(c=>!sameProjectName(c.location,p) && inRange(c) && ids.has(String(covGuardAttId(c)||''))).sort((x,y)=>String(x.date).localeCompare(String(y.date)));
-    return {all,tot,guardsN:all.length,covIn,covOut};
+    return {all,tot,guardsN:all.length};
   }
   function ssDateCell(iso){ const d=new Date(iso+'T00:00:00'); return `${pad2(d.getDate())}/${pad2(d.getMonth()+1)} <small>${SS_WEEKDAYS[d.getDay()]}</small>`; }
   function ssBlocks(p, ym){
@@ -7386,14 +7382,7 @@
     if(D.all.length) gRows.push(`<tr class="ss-total"><td colspan="2">الإجمالي</td><td>${t.duty}</td><td>${t.abs}</td><td></td><td>${t.rest}</td><td></td><td>${t.cover}</td><td>${t.other}</td></tr>`);
     else gRows.push('<tr><td colspan="9">لا يوجد حراس على هذا الموقع في هذا الشهر</td></tr>');
     B.push({table:true,title:'تفاصيل الحراس: الدوامات والغيابات والراحات',cols:'<colgroup><col style="width:8mm"><col style="width:46mm"><col style="width:15mm"><col style="width:15mm"><col style="width:26mm"><col style="width:15mm"><col style="width:26mm"><col style="width:16mm"><col style="width:15mm"></colgroup>',head:'<tr><th>م</th><th>اسم الحارس</th><th>الدوامات</th><th>الغيابات</th><th>أيام الغياب</th><th>الراحات</th><th>أيام الراحة</th><th>التغطيات</th><th>أخرى</th></tr>',rows:gRows,cls:'ss-sum-table'});
-    const cRows=D.covIn.length?D.covIn.map((c,i)=>`<tr><td>${i+1}</td><td>${ssDateCell(String(c.date).slice(0,10))}</td><td class="ss-nm">${escapeHtml(c.guardName||'—')}</td><td class="ss-nm">${escapeHtml(covAbsentText(c)||'—')}</td><td>${escapeHtml(covIsSupport(c)?'دعم إضافي':covStatusText(c.status)||'—')}</td><td>${escapeHtml(c.shift||'—')}</td></tr>`):['<tr><td colspan="6">لا توجد تغطيات مسجلة في هذا الشهر</td></tr>'];
-    if(D.covIn.length) cRows.push(`<tr class="ss-total"><td colspan="6">عدد التغطيات: ${D.covIn.length}</td></tr>`);
-    B.push({table:true,title:'جدول التغطيات في الموقع (الحارس المغطّي ومكانه: الغائب أو الراحة)',cols:'<colgroup><col style="width:8mm"><col style="width:30mm"><col style="width:46mm"><col style="width:46mm"><col style="width:28mm"><col style="width:24mm"></colgroup>',head:'<tr><th>م</th><th>التاريخ</th><th>الحارس المغطّي</th><th>الحارس الغائب / الراحة (مكان المغطّي)</th><th>الحالة</th><th>الوردية</th></tr>',rows:cRows,cls:'ss-sum-table'});
-    if(D.covOut.length){
-      const oRows=D.covOut.map((c,i)=>`<tr><td>${i+1}</td><td>${ssDateCell(String(c.date).slice(0,10))}</td><td class="ss-nm">${escapeHtml(c.guardName||'—')}</td><td class="ss-nm">${escapeHtml(c.location||'—')}</td><td class="ss-nm">${escapeHtml(covAbsentText(c)||'—')}</td></tr>`);
-      B.push({table:true,title:'تغطيات قام بها حراس هذا الموقع في مواقع أخرى',cols:'<colgroup><col style="width:8mm"><col style="width:30mm"><col style="width:48mm"><col style="width:48mm"><col style="width:48mm"></colgroup>',head:'<tr><th>م</th><th>التاريخ</th><th>الحارس</th><th>الموقع الذي غطّى فيه</th><th>مكان من غطّى</th></tr>',rows:oRows,cls:'ss-sum-table'});
-    }
-    B.push({html:'<p class="ss-note">الدوام = حضور + تغطية + إضافي. «أخرى» = بقية الحالات المسجلة (إجازات وغيرها). الأرقام من سجلات الحضور والتغطيات في النظام حتى تاريخ الطباعة.</p>'});
+    B.push({html:'<p class="ss-note">الدوام = حضور + تغطية + إضافي. «أخرى» = بقية الحالات المسجلة (إجازات وغيرها). الأرقام من سجلات الحضور في النظام حتى تاريخ الطباعة. جدول الراحات والتغطيات في الصفحة التالية يُعبّأ يدوياً من مشرف الموقع.</p>'});
     return B;
   }
   function ssPaginate(blocks){
@@ -7419,15 +7408,25 @@
   }
   function ssSummaryHtml(p, ym, code){
     const [y,m]=ym.split('-').map(Number), pages=ssPaginate(ssBlocks(p,ym));
-    return pages.map((items,pi)=>`<div class="ss-page"><div class="ss-inner">${ssHeaderHtml(p,code)}
+    return pages.map((items,pi)=>`<div class="ss-wrap"><div class="ss-page"><div class="ss-inner">${ssHeaderHtml(p,code)}
       <div class="ss-titlebar"><span class="ss-title">التقرير الشهري: الدوامات والغيابات والتغطيات والراحات${pi?' (تابع)':''}</span><span class="ss-month">شهر ${ATT_MONTHS[m-1]} ${y} — صفحة ${pi+1} من ${pages.length}</span></div>
       ${items.map(it=>it.html?it.html:`<div class="ss-sec">${escapeHtml(it.b.title)}${it.cont?' (تابع)':''}</div><table class="ss-table ${it.b.cls||''}">${it.b.cols}<thead>${it.b.head}</thead><tbody>${it.rows.join('')}</tbody></table>`).join('')}
-      ${ssSignHtml()}</div></div>`).join('');
+      ${ssSignHtml()}</div></div></div>`).join('');
+  }
+  function ssManualHtml(p, ym, code){
+    const [y,m]=ym.split('-').map(Number);
+    const rows=Array.from({length:22},(_,i)=>`<tr><td>${i+1}</td><td></td><td></td><td></td><td></td><td></td></tr>`).join('');
+    return `<div class="ss-wrap"><div class="ss-page"><div class="ss-inner">${ssHeaderHtml(p,code)}
+      <div class="ss-titlebar"><span class="ss-title">جدول الراحات والتغطيات</span><span class="ss-month">شهر ${ATT_MONTHS[m-1]} ${y}</span></div>
+      <table class="ss-table ss-man-table"><colgroup><col style="width:9mm"><col style="width:26mm"><col style="width:48mm"><col style="width:48mm"><col style="width:26mm"><col style="width:25mm"></colgroup>
+      <thead><tr><th>م</th><th>التاريخ</th><th>الحارس المغطّي</th><th>الحارس الغائب / الراحة (مكان المغطّي)</th><th>الحالة (غياب / راحة)</th><th>الوردية</th></tr></thead><tbody>${rows}</tbody></table>
+      <table class="ss-table ss-tot-table"><thead><tr><th>مجموع الدوامات</th><th>مجموع الغيابات</th><th>مجموع الراحات</th><th>مجموع التغطيات</th></tr></thead><tbody><tr><td></td><td></td><td></td><td></td></tr></tbody></table>
+      ${ssSignHtml()}</div></div></div>`;
   }
   function ssFit(){
     const st=document.getElementById('ssStage'); if(!st) return;
-    const w=st.clientWidth-6, pw=210*SS_MM;
-    st.style.setProperty('--ss-zoom', w>0?String(Math.min(1,Math.max(.3,w/pw))):'1');
+    const avail=Math.min(st.clientWidth, (document.documentElement.clientWidth||window.innerWidth||1000)-16)-4, pw=210*SS_MM;
+    st.style.setProperty('--ss-zoom', avail>0?String(Math.min(1,Math.max(.25,avail/pw))):'1');
   }
   function ssHeaderHtml(p,code){
     return `<div class="ss-docname"><b>${escapeHtml(p)}</b>${code?`<span>${escapeHtml(code)}</span>`:''}</div>`;
@@ -7439,11 +7438,11 @@
       const d=i+1, wd=new Date(y,m-1,d).getDay();
       return `<tr${wd===5?' class="ss-fri"':''}><td class="ss-date">${pad2(d)}/${pad2(m)}<small>${SS_WEEKDAYS[wd]}</small></td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`;
     }).join('');
-    return `<div class="ss-page"><div class="ss-inner">${ssHeaderHtml(p,code)}
+    return `<div class="ss-wrap"><div class="ss-page"><div class="ss-inner">${ssHeaderHtml(p,code)}
       <div class="ss-titlebar"><span class="ss-title">حضور و انصراف</span><span class="ss-month">شهر ${ATT_MONTHS[m-1]} ${y}</span></div>
       <table class="ss-table ss-sheet-table"><colgroup><col style="width:30mm"><col style="width:44mm"><col style="width:20mm"><col style="width:20mm"><col style="width:20mm"><col style="width:20mm"><col style="width:28mm"></colgroup>
       <thead><tr><th>التاريخ</th><th>اسم</th><th>حضور</th><th>توقيع</th><th>انصراف</th><th>توقيع</th><th>الملاحظات</th></tr></thead><tbody>${rows}</tbody></table>
-      ${ssSignHtml()}</div></div>`;
+      ${ssSignHtml()}</div></div></div>`;
   }
   function renderSiteSheets(){
     const sel=document.getElementById('ssProject'); if(!sel) return;
@@ -7466,20 +7465,24 @@
         persistCloud(''); renderSiteSheets();
       });
       sumEl.addEventListener('change',renderSiteSheets);
+      document.getElementById('ssShowManual').addEventListener('change',renderSiteSheets);
       document.getElementById('ssPrint').addEventListener('click',ssPrint);
       window.addEventListener('resize',ssFit);
+      if(window.ResizeObserver) new ResizeObserver(()=>ssFit()).observe(document.getElementById('ssStage'));
     }
     const stage=document.getElementById('ssStage');
     if(!ssProject){ stage.innerHTML='<div class="ss-empty">اختر الموقع والشهر لعرض ورقة الحضور والانصراف</div>'; return; }
     const code=(schedules&&schedules[ssProject]&&schedules[ssProject].sheetCode)||'';
-    stage.innerHTML=ssSheetHtml(ssProject,ssMonth,code)+(sumEl.checked?ssSummaryHtml(ssProject,ssMonth,code):'');
+    stage.innerHTML='';   // نقيس العرض المتاح وهو فارغ حتى لا تؤثر الورقة على القياس
     ssFit();
+    stage.innerHTML=ssSheetHtml(ssProject,ssMonth,code)+(sumEl.checked?ssSummaryHtml(ssProject,ssMonth,code):'')+(document.getElementById('ssShowManual').checked?ssManualHtml(ssProject,ssMonth,code):'');
+    requestAnimationFrame(ssFit);
   }
   function ssPrint(){
     if(!ssProject){ showToast('اختر الموقع أولاً'); return; }
     const id='ssPrintStyle'; document.getElementById(id)?.remove();
     const st=document.createElement('style'); st.id=id;
-    st.textContent='@media print{ @page{size:A4 portrait;margin:0!important} html,body{background:#fff!important;margin:0!important;padding:0!important} body *{visibility:hidden!important} #ssStage,#ssStage *{visibility:visible!important} .sidebar,#view-sitesheets .topbar,#view-sitesheets .ss-filters,#view-sitesheets .fu-hint{display:none!important} body .main > section:not(#view-sitesheets){display:none!important} #view-sitesheets,#ssSection{display:block!important;position:static!important;background:#fff!important;box-shadow:none!important;border:0!important;padding:0!important;margin:0!important;width:auto!important;max-width:none!important;backdrop-filter:none!important} #ssStage{overflow:visible!important;padding:0!important} .ss-page{margin:0!important;box-shadow:none!important;page-break-after:always;break-after:page} .ss-page:last-child{page-break-after:auto;break-after:auto} body .main{margin:0!important;padding:0!important;width:auto!important} }';
+    st.textContent='@media print{ @page{size:A4 portrait;margin:0!important} html,body{background:#fff!important;margin:0!important;padding:0!important} body *{visibility:hidden!important} #ssStage,#ssStage *{visibility:visible!important} .sidebar,#view-sitesheets .topbar,#view-sitesheets .ss-filters,#view-sitesheets .fu-hint{display:none!important} body .main > section:not(#view-sitesheets){display:none!important} #view-sitesheets,#ssSection{display:block!important;position:static!important;background:#fff!important;box-shadow:none!important;border:0!important;padding:0!important;margin:0!important;width:auto!important;max-width:none!important;backdrop-filter:none!important} #ssStage{overflow:visible!important;padding:0!important} .ss-wrap{display:block!important;margin:0!important;width:210mm!important;height:296mm!important;overflow:visible!important;page-break-after:always;break-after:page} .ss-wrap:last-child{page-break-after:auto;break-after:auto} .ss-page{position:relative!important;top:auto!important;right:auto!important;margin:0!important;box-shadow:none!important;transform:none!important} body .main{margin:0!important;padding:0!important;width:auto!important} }';
     document.head.appendChild(st);
     const cleanup=()=>{ document.getElementById(id)?.remove(); window.removeEventListener('afterprint',cleanup); };
     window.addEventListener('afterprint',cleanup);

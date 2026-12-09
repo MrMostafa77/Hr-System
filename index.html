@@ -585,17 +585,18 @@
     </section>
 
     <section id="view-sitesheets" style="display:none">
-      <div class="topbar"><div class="pagetitle"><h1>جداول الموقع</h1><p>ورقة حضور وانصراف شهرية للموقع تُطبع وتُوقَّع يدويًا، وتحتها ملخص الدوامات والغيابات والتغطيات والراحات</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button></div></div>
+      <div class="topbar"><div class="pagetitle"><h1>جداول الموقع</h1><p>ورقة حضور وانصراف شهرية للموقع تُطبع وتُوقَّع يدويًا، وتحتها ملخص الدوامات والغيابات، وجدول فارغ للراحات والتغطيات يعبّئه مشرف الموقع</p></div><div class="topbar-actions"><button class="btn mobile-menu-btn icon-btn" data-menu>☰</button></div></div>
       <div class="card section-card" id="ssSection">
         <div class="filters ss-filters">
           <select id="ssProject"><option value="">اختر الموقع</option></select>
           <input type="month" id="ssMonth" title="الشهر">
           <input type="text" id="ssCode" placeholder="رمز النموذج (مثال: FJ-MAK-TYSR-12-0001)" title="رمز النموذج يظهر أعلى الورقة ويُحفظ لهذا الموقع">
           <label class="ss-check"><input type="checkbox" id="ssShowSummary" checked> طباعة صفحة الملخص</label>
+          <label class="ss-check"><input type="checkbox" id="ssShowManual" checked> طباعة جدول الراحات والتغطيات (فارغ)</label>
           <button type="button" class="btn btn-primary btn-sm" id="ssPrint">🖨 طباعة</button>
         </div>
         <div class="ss-stage" id="ssStage"></div>
-        <p class="fu-hint">الخانات الفارغة (الاسم والحضور والانصراف والتوقيعات والملاحظات) تُعبّأ يدويًا في الموقع. الملخص يُحسب من سجلات الحضور والتغطيات في النظام للشهر المختار: «الدوام» = حضور + تغطية + إضافي.</p>
+        <p class="fu-hint">الخانات الفارغة (الاسم والحضور والانصراف والتوقيعات والملاحظات) تُعبّأ يدويًا في الموقع. الملخص يُحسب من سجلات الحضور في النظام للشهر المختار: «الدوام» = حضور + تغطية + إضافي. جدول الراحات والتغطيات فارغ يعبّئه المشرف بخط اليد.</p>
       </div>
     </section>
 
