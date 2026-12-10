@@ -670,6 +670,7 @@
         <h3>سجل الإجراءات والجزاءات</h3>
         <div class="act-layout">
           <form id="penaltyForm" class="field-grid">
+            <div class="field full act-bulk-top"><label class="act-bulk-toggle"><input type="checkbox" id="p_bulk"> إجراء مجمع — نفس الإجراء لأكثر من حارس في نفس المشروع</label></div>
             <div class="field"><label>بحث باسم المشروع</label><input type="search" id="p_projSearch" placeholder="اكتب اسم المشروع" autocomplete="off"></div>
             <div class="field"><label>المشروع</label><select id="p_project" required></select></div>
             <div class="field"><label>بحث باسم الحارس أو الرقم الوظيفي</label><input type="search" id="p_empSearch" placeholder="حراس المشروع المختار فقط" autocomplete="off"></div>
@@ -681,8 +682,9 @@
             <div class="field"><label id="p_daysLbl">عدد أيام الخصم</label><div class="act-plus-wrap"><input type="number" id="p_days" min="0" step="0.5" readonly><button type="button" class="act-plus-btn" id="p_daysPlus" title="تحديد عدد الأيام يدويًا">+</button></div></div>
             <div class="field"><label id="p_amountLbl">قيمة الخصم (ريال)</label><div class="act-plus-wrap"><input type="number" id="p_amount" min="0" step="0.01" readonly placeholder="—"><button type="button" class="act-plus-btn" id="p_amountPlus" title="تحديد المبلغ يدويًا">+</button></div></div>
             <div class="field full"><small id="p_calcNote" class="act-calc-note"></small></div>
+            <div class="field full" id="p_bulkWrap" hidden><div id="p_bulkBox" class="act-bulk-box"></div></div>
             <div class="field full"><label>ملاحظات</label><input type="text" id="p_notes"></div>
-            <div class="field full" style="flex-direction:row;gap:8px"><button type="submit" class="btn btn-primary btn-sm">إضافة إجراء</button><button type="button" class="btn btn-sm" id="viewActionBtn">عرض الإجراء</button></div>
+            <div class="field full" style="flex-direction:row;gap:8px"><button type="submit" class="btn btn-primary btn-sm" id="p_submitBtn">إضافة إجراء</button><button type="button" class="btn btn-sm" id="viewActionBtn">عرض الإجراء</button></div>
           </form>
           <aside class="act-policy" id="actPolicyPanel"></aside>
         </div>

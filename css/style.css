@@ -3353,3 +3353,21 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .ss-tot-table th{height:7mm}
 .ss-tot-table td{height:10mm}
 .ss-man-table th{height:10mm;line-height:1.25}
+
+/* ===== إجراء مجمع ===== */
+.act-bulk-toggle{display:flex;align-items:center;gap:8px;font-weight:700;cursor:pointer;padding:8px 10px;border:1px dashed var(--border,#cbd5e1);border-radius:10px}
+.act-bulk-toggle input{width:18px;height:18px}
+.act-bulk-box{border:1px solid var(--border,#cbd5e1);border-radius:10px;padding:10px}
+.act-bulk-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}
+.act-bulk-bar input[type=search]{flex:1;min-width:160px}
+.act-bulk-count{font-weight:700;margin-inline-start:auto}
+.act-bulk-scroll{max-height:360px;overflow:auto}
+.act-bulk-table{width:100%;border-collapse:collapse;font-size:13px}
+.act-bulk-table th,.act-bulk-table td{padding:5px 6px;border-bottom:1px solid var(--border,#e2e8f0);text-align:start;white-space:nowrap}
+.act-bulk-table th{position:sticky;top:0;background:var(--card,#fff);z-index:1}
+.act-bulk-table tr.is-sel{background:rgba(37,99,235,.07)}
+.act-bulk-table tr.is-off{opacity:.55}
+.act-bulk-table input[type=number]{width:96px}
+.act-bulk-warn{color:#b54708;font-size:12px}
+.act-bulk-total{margin-top:8px;font-weight:700}
+.pill-batch{background:#eef4ff;color:#3538cd;border-radius:999px;padding:1px 7px;font-size:11px;margin-inline-start:4px}

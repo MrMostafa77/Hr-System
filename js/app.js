@@ -5856,7 +5856,7 @@
     if(note){
       note.textContent = !proj ? '' : (actState.amountManual ? 'المبلغ محدد يدويًا' : (isAdd ? (codeNow==='ض' ? `إضافي: المبلغ = الأيام × أجر اليوم × ${OVERTIME_FACTOR} من راتب المشروع — يُضاف للراتب` : 'تطبيق: المبلغ = الأيام × أجر اليوم من راتب المشروع — يُضاف للراتب') : dEdit ? 'عدد الأيام محدد يدويًا — المبلغ = الأيام × أجر اليوم' : (item ? 'محسوب من لائحة مشروع '+proj : 'اختر الإجراء لتحديد أيام الخصم')))+(emp?` — أجر اليوم ${r2(empDayRateOn(emp,$a('p_date')?.value))} ريال (الراتب الإجمالي ÷ ${daysInMonth(String($a('p_date')?.value||currentMonthStr()).slice(0,7))} يوم)`:'');
     }
-    actSyncButtons(); actRenderPolicyPanel();
+    actSyncButtons(); actRenderPolicyPanel(); if(typeof actBulkRender==='function') actBulkRender();
   }
   function actSyncEmpSearch(){ const es=$a('p_empSearch'); if(es){ const emp=actEmp(); es.value=emp?(emp.fullname||''):''; } }
   function actOnProject(){ const ps=$a('p_projSearch'); if(ps) ps.value=$a('p_project')?.value||''; actRefreshEmps(); actRefreshTypes(); actUpdateCalc(); actSyncEmpSearch(); }
@@ -5870,6 +5870,127 @@
     if($a('p_type')) $a('p_type').value=''; if($a('p_code')) $a('p_code').value='ج'; if($a('p_days')) $a('p_days').value=''; if($a('p_amount')) $a('p_amount').value='';
     actState.daysManual=false; actState.amountManual=false; actUpdateCalc();
   }
+
+  /* ===== إجراء مجمع: نفس الإجراء لعدة حراس في مشروع واحد — يُسجَّل إجراء مستقل لكل حارس برقم دفعة واحد ===== */
+  const actBulk={sel:new Set(), amt:{}, proj:''};
+  function actBulkOn(){ return !!$a('p_bulk')?.checked; }
+  function actBulkStoppedOn(e,date){
+    if(!date) return false;
+    return empStatusPeriods(e).some(p=>['stop','resign','settle'].includes(p.k) && p.from && stEff(p)<=date);
+  }
+  function actBulkEmps(){
+    const proj=$a('p_project')?.value||'', date=$a('p_date')?.value||'';
+    if(!proj) return [];
+    return employees.filter(e=>String(e.project||'')===proj && !isReliefEmp(e) && !actBulkStoppedOn(e,date))
+      .sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+  }
+  function actBulkRecFor(emp, rec){
+    const r={...rec}; const ov=actBulk.amt[String(emp.id)];
+    if(ov!==undefined && ov!=='') r.manualAmount=Number(ov)||0;
+    return r;
+  }
+  function actBulkAmount(emp, rec){
+    const c=actionCalc(emp, actBulkRecFor(emp,rec));
+    return {calc:c, amount:c.isAdd?c.amount:(c.isDed?c.amount:0)};
+  }
+  function actBulkSyncMode(){
+    const on=actBulkOn();
+    ['p_empSearch','p_emp'].forEach(id=>{ const f=$a(id)?.closest('.field'); if(f) f.style.display=on?'none':''; });
+    const w=$a('p_bulkWrap'); if(w) w.hidden=!on;
+    const emp=$a('p_emp'); if(emp) emp.required=!on;
+    const b=$a('p_submitBtn'); if(b) b.textContent=on?'حفظ الإجراء المجمع':'إضافة إجراء';
+    const v=$a('viewActionBtn'); if(v) v.style.display=on?'none':'';
+    if(on) actBulkRender();
+  }
+  function actBulkRender(){
+    const box=$a('p_bulkBox'); if(!box||!actBulkOn()) return;
+    const proj=$a('p_project')?.value||'';
+    if(proj!==actBulk.proj){ actBulk.sel.clear(); actBulk.amt={}; actBulk.proj=proj; }
+    if(!proj){ box.innerHTML='<div class="act-calc-note">اختر المشروع لعرض حراسه.</div>'; return; }
+    const list=actBulkEmps(), date=$a('p_date')?.value||'', rec=actFormRec();
+    const ids=new Set(list.map(e=>String(e.id))); [...actBulk.sel].forEach(id=>{ if(!ids.has(id)) actBulk.sel.delete(id); });
+    const qRaw=$a('p_bulkSearch')?.value||'', q=normalizeArabicSearch(qRaw);
+    let total=0;
+    const rows=list.map(e=>{
+      const id=String(e.id), sel=actBulk.sel.has(id);
+      const locked=!!date && payPaidLock(date.slice(0,7),e.id);
+      const dup=!!date && (penalties||[]).some(p=>String(p.empId)===id && String(p.date||'').slice(0,10)===date);
+      const {calc,amount}=actBulkAmount(e,rec);
+      if(sel && !locked) total+=Number(amount)||0;
+      const ov=actBulk.amt[id];
+      const hide=q && !normalizeArabicSearch([e.fullname,e.empcode].join(' ')).includes(q);
+      const warn=locked?'راتب الشهر مصروف — سيُستبعد':(dup?'له إجراء في نفس اليوم':'');
+      return `<tr class="${sel?'is-sel':''}${locked?' is-off':''}" data-bulk-row="${escapeAttr(id)}"${hide?' style="display:none"':''}>
+        <td><input type="checkbox" data-bulk-ck="${escapeAttr(id)}"${sel?' checked':''}${locked?' disabled':''}></td>
+        <td><b>${escapeHtml(e.fullname||'')}</b></td><td class="mono">${escapeHtml(e.empcode||'—')}</td>
+        <td class="mono">${escapeHtml(fmt(r2(empDayRateOn(e,date))))}</td>
+        <td class="mono">${escapeHtml(String(calc.days===''||calc.days==null?'—':calc.days))}</td>
+        <td><input type="number" min="0" step="0.01" data-bulk-amt="${escapeAttr(id)}" value="${ov!==undefined?escapeAttr(String(ov)):''}" placeholder="${escapeAttr(String(amount||0))}" title="اتركه فارغًا للحساب التلقائي، أو اكتب مبلغًا لهذا الحارس فقط"></td>
+        <td class="act-bulk-warn">${escapeHtml(warn)}</td></tr>`;
+    }).join('');
+    const nSel=list.filter(e=>actBulk.sel.has(String(e.id))).length;
+    box.innerHTML=`<div class="act-bulk-bar"><input type="search" id="p_bulkSearch" placeholder="بحث بالاسم أو الرقم الوظيفي" value="${escapeAttr(qRaw)}"><button type="button" class="btn btn-sm" data-bulk-all="1">تحديد الكل</button><button type="button" class="btn btn-sm" data-bulk-all="0">إلغاء الكل</button><span class="act-bulk-count">المحدد ${nSel} من ${list.length}</span></div>
+      ${list.length?`<div class="act-bulk-scroll"><table class="act-bulk-table"><thead><tr><th></th><th>الحارس</th><th>الرقم</th><th>أجر اليوم</th><th>الأيام</th><th>المبلغ (ريال)</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="act-bulk-total">إجمالي المبالغ للمحددين: ${escapeHtml(fmt(r2(total)))} ريال</div>
+      <small class="act-calc-note">المبلغ يُحسب لكل حارس حسب راتبه. لتعديل مبلغ حارس واحد اكتبه في خانته، واتركها فارغة للحساب التلقائي. المخالَص/الموقوف/المستقيل قبل التاريخ لا يظهر.</small>`
+      :'<div class="act-calc-note">لا يوجد حراس على هذا المشروع في هذا التاريخ.</div>'}`;
+  }
+  $a('p_bulk')?.addEventListener('change', actBulkSyncMode);
+  $a('p_date')?.addEventListener('change', ()=>{ if(actBulkOn()) actBulkRender(); });
+  $a('p_bulkBox')?.addEventListener('click', ev=>{
+    const all=ev.target.closest('[data-bulk-all]'); if(!all) return;
+    const date=$a('p_date')?.value||'', q=normalizeArabicSearch($a('p_bulkSearch')?.value||'');
+    actBulkEmps().forEach(e=>{
+      if(q && !normalizeArabicSearch([e.fullname,e.empcode].join(' ')).includes(q)) return;
+      if(all.dataset.bulkAll==='1'){ if(!(date && payPaidLock(date.slice(0,7),e.id))) actBulk.sel.add(String(e.id)); } else actBulk.sel.delete(String(e.id));
+    });
+    actBulkRender();
+  });
+  $a('p_bulkBox')?.addEventListener('change', ev=>{
+    const ck=ev.target.closest('[data-bulk-ck]');
+    if(ck){ if(ck.checked) actBulk.sel.add(ck.dataset.bulkCk); else actBulk.sel.delete(ck.dataset.bulkCk); actBulkRender(); return; }
+    const am=ev.target.closest('[data-bulk-amt]');
+    if(am){ if(am.value==='') delete actBulk.amt[am.dataset.bulkAmt]; else { actBulk.amt[am.dataset.bulkAmt]=am.value; actBulk.sel.add(am.dataset.bulkAmt); } actBulkRender(); }
+  });
+  $a('p_bulkBox')?.addEventListener('input', ev=>{
+    if(ev.target.id!=='p_bulkSearch') return;
+    const q=normalizeArabicSearch(ev.target.value||'');
+    $a('p_bulkBox').querySelectorAll('tr[data-bulk-row]').forEach(tr=>{
+      const e=employees.find(x=>String(x.id)===tr.dataset.bulkRow);
+      tr.style.display=(!q || normalizeArabicSearch([e?.fullname,e?.empcode].join(' ')).includes(q))?'':'none';
+    });
+  });
+  function actBulkSubmit(){
+    const rec=actFormRec();
+    if(!rec.project){ showToast('اختر المشروع'); return; }
+    if(!rec.date){ showToast('اختر التاريخ'); return; }
+    if(!rec.type) rec.type=ATT_CODE_LABELS[rec.code]||'';
+    const list=actBulkEmps().filter(e=>actBulk.sel.has(String(e.id)));
+    if(!list.length){ showToast('حدد حارسًا واحدًا على الأقل'); return; }
+    const ym=rec.date.slice(0,7);
+    const ok=list.filter(e=>!payPaidLock(ym,e.id)), locked=list.length-ok.length;
+    if(!ok.length){ payPaidLockToast(); return; }
+    const bad=ok.filter(e=>{ const r=actBulkRecFor(e,rec);
+      if(ACT_ADD_CODES.includes(r.code)) return r.manualAmount==null && !(Number(r.days)>0);
+      if(['غ','س','ج'].includes(r.code)) return r.manualAmount==null && !(Number(r.days)>0) && !(policyItemByName(policyForProjectName(r.project),r.type)?.fixed && !r.manualDays);
+      return false; });
+    if(bad.length){ showToast(ACT_ADD_CODES.includes(rec.code)?'حدد عدد الأيام أو المبلغ':'حدد عدد أيام الخصم أو المبلغ'); return; }
+    const dups=ok.filter(e=>(penalties||[]).some(p=>String(p.empId)===String(e.id) && String(p.date||'').slice(0,10)===rec.date));
+    if(!confirm(`تسجيل «${rec.type}» بتاريخ ${fmtDMY(rec.date)} لعدد ${ok.length} حارس في مشروع ${rec.project}؟`+(dups.length?`\n\nتنبيه: ${dups.length} منهم لهم إجراء مسجل في نفس اليوم:\n${dups.map(e=>e.fullname||'').join('، ')}`:'')+(locked?`\n\nسيُستبعد ${locked} حارس لأن راتب الشهر مصروف.`:''))) return;
+    const batchId='b'+Date.now(), stamp=Date.now();
+    ok.forEach((emp,i)=>{
+      const r=actBulkRecFor(emp,rec);
+      const out={id:'p'+stamp+'_'+i, empId:emp.id, project:r.project, date:r.date, code:r.code, type:r.type, days:r.days, notes:r.notes, batchId};
+      if(r.manualDays) out.manualDays=true;
+      if(r.manualAmount!=null) out.manualAmount=r.manualAmount;
+      out.minuteNo=actMinuteNo(out,emp,true);
+      penalties.push(out);
+    });
+    savePenalties();
+    actBulk.sel.clear(); actBulk.amt={};
+    renderPenalties();
+    showToast(`تم تسجيل الإجراء لعدد ${ok.length} حارس`+(locked?` — استُبعد ${locked} (راتب مصروف)`:'')+' — اختر المشروع التالي إن أردت');
+  }
   $a('p_project')?.addEventListener('change', actOnProject);
   $a('p_emp')?.addEventListener('change', ()=>{ actSyncEmpSearch(); actUpdateCalc(); });
   $a('p_type')?.addEventListener('change', actOnType);
@@ -5878,6 +5999,7 @@
     actUpdateCalc();
   });
   $a('p_days')?.addEventListener('input', actUpdateCalc);
+  $a('p_amount')?.addEventListener('change', ()=>{ if(actBulkOn()) actBulkRender(); });
   $a('p_daysPlus')?.addEventListener('click', ()=>{ actState.daysManual=!actState.daysManual; actUpdateCalc(); if(actState.daysManual) $a('p_days').focus(); });
   $a('p_amountPlus')?.addEventListener('click', ()=>{ actState.amountManual=!actState.amountManual; if(!actState.amountManual) $a('p_amount').value=''; actUpdateCalc(); if(actState.amountManual) $a('p_amount').focus(); });
   $a('actPolicyPanel')?.addEventListener('click', ev=>{
@@ -6150,12 +6272,12 @@
         <td>${escapeHtml(emp ? emp.fullname : 'موظف محذوف')}</td>
         <td>${escapeHtml(p.project||emp?.project||'—')}</td>
         <td class="mono">${escapeHtml(p.date||'')}</td>
-        <td><b>${escapeHtml(penCodeText(p))}</b></td>
+        <td><b>${escapeHtml(penCodeText(p))}</b>${p.batchId?'<span class="pill-batch" title="ضمن إجراء مجمع">مجمع</span>':''}</td>
         <td>${escapeHtml(p.type||'')}</td>
         <td class="mono">${escapeHtml(String(daysText))}${manual?' <small>(يدوي)</small>':''}</td>
         <td class="mono">${penAmount?escapeHtml(fmt(penAmount)):(addAmt?`<span style="color:#067647;font-weight:700">+ ${escapeHtml(fmt(addAmt))}</span>`:'—')}</td>
         <td>${escapeHtml(p.notes||'')}</td>
-        <td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-show="${p.id}" title="عرض الإجراء">عرض</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${p.id}" title="حذف">✕</button></td>
+        <td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-show="${p.id}" title="عرض الإجراء">عرض</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${p.id}" title="حذف">✕</button>${p.batchId?` <button class="btn btn-sm btn-ghost btn-danger" data-delbatch="${escapeAttr(p.batchId)}" title="حذف كل إجراءات هذه الدفعة المجمعة">حذف الدفعة</button>`:''}</td>
       </tr>`;
     }).join('') || '<tr><td colspan="9" class="empty-note">لا توجد جزاءات مسجلة.</td></tr>';
     body.querySelectorAll('[data-show]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -6172,9 +6294,20 @@
         }
       });
     });
+    body.querySelectorAll('[data-delbatch]').forEach(btn=>btn.addEventListener('click', ()=>{
+      const bid=btn.dataset.delbatch, all=penalties.filter(x=>x.batchId===bid);
+      const keep=all.filter(x=>payPaidLock(String(x.date||'').slice(0,7),x.empId));
+      const del=all.length-keep.length;
+      if(!del){ payPaidLockToast(); return; }
+      if(!confirm(`حذف ${del} إجراء من هذه الدفعة المجمعة؟`+(keep.length?`\n(${keep.length} لن تُحذف لأن راتب شهرها مصروف)`:''))) return;
+      const keepIds=new Set(keep.map(x=>x.id));
+      penalties=penalties.filter(x=>x.batchId!==bid || keepIds.has(x.id));
+      savePenalties(); renderPenalties(); showToast(`تم حذف ${del} إجراء`);
+    }));
   }
   document.getElementById('penaltyForm').addEventListener('submit', (ev)=>{
     ev.preventDefault();
+    if(actBulkOn()){ actBulkSubmit(); return; }
     const emp=actEmp();
     if(!$a('p_project').value){ showToast('اختر المشروع'); return; }
     if(!emp){ showToast('اختر الموظف'); return; }
@@ -7165,10 +7298,11 @@
       return true;
     }).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
   }
+  const FU_ACK_CLAUSE='أقر أنا الموقع أدناه بأنني اطلعت على المستندات الناقصة الموضحة أعلاه، وأتعهد بإحضارها كاملة. وفي حال عدم إحضار جميع النواقص يحق للشركة الخصم من راتبي أو إيقاف صرف راتبي حتى استكمالها.';
   function followupReportText(e){
     const miss=followupMissing(e);
     const head=`طلب استكمال مستندات\nالاسم: ${e.fullname||''}\nرقم الهوية: ${e.idnum||''}\nالمشروع: ${e.project||''}\n`;
-    return head+(miss.length?'المطلوب تزويد الإدارة بالمستندات التالية:\n'+miss.map((m,i)=>`${i+1}- ${m}`).join('\n'):'كل المستندات المطلوبة مكتملة.');
+    return head+(miss.length?'المطلوب تزويد الإدارة بالمستندات التالية:\n'+miss.map((m,i)=>`${i+1}- ${m}`).join('\n')+'\n\nإقرار وتعهد: '+FU_ACK_CLAUSE+'\n\nاسم الحارس: ....................   التوقيع: ....................   التاريخ: ....................':'كل المستندات المطلوبة مكتملة.');
   }
   function followupShowReport(id){
     const e=employees.find(x=>x.id===id); if(!e) return;
@@ -7177,7 +7311,7 @@
     const box=document.getElementById('fuDialog'), modal=document.getElementById('fuModal'); if(!box||!modal) return;
     box.innerHTML=`<h3>طلب استكمال مستندات</h3>
       <div class="fu-rep-info"><div><span>الاسم</span><b>${escapeHtml(e.fullname||'—')}</b></div><div><span>رقم الهوية</span><b class="mono">${escapeHtml(e.idnum||'—')}</b></div><div><span>المشروع</span><b>${escapeHtml(e.project||'—')}</b></div><div><span>نسبة الاستكمال</span><b class="mono">${pr.pct}% (${pr.done}/${pr.total})</b></div></div>
-      ${miss.length?`<p class="fu-rep-lead">المطلوب تزويد الإدارة بالمستندات التالية (${miss.length}):</p><ol class="fu-rep-list">${miss.map(m=>`<li>${escapeHtml(m)}</li>`).join('')}</ol>`:'<p class="fu-ok">كل المستندات المطلوبة مكتملة ✓</p>'}
+      ${miss.length?`<p class="fu-rep-lead">المطلوب تزويد الإدارة بالمستندات التالية (${miss.length}):</p><ol class="fu-rep-list">${miss.map(m=>`<li>${escapeHtml(m)}</li>`).join('')}</ol><p class="fu-rep-lead" style="border:1px solid #f0b429;background:#fff8e6;padding:8px 10px;border-radius:8px;color:#7a4b00"><b>إقرار وتعهد:</b> ${escapeHtml(FU_ACK_CLAUSE)}</p>`:'<p class="fu-ok">كل المستندات المطلوبة مكتملة ✓</p>'}
       <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة</button><button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
     modal.hidden=false; box.scrollTop=0;
   }
@@ -7185,7 +7319,7 @@
     const e=employees.find(x=>x.id===followupRepId); if(!e) return;
     const miss=followupMissing(e);
     const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
-    w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>طلب استكمال مستندات</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2{text-align:center;margin:0 0 18px}table.i{width:100%;border-collapse:collapse;margin-bottom:16px}table.i th,table.i td{border:1px solid #999;padding:7px 10px;text-align:start;font-size:14px}table.i th{background:#e6edf7;width:22%}ol{font-size:16px;line-height:2.1}.ok{font-size:16px;color:#1b7a4b}.d{text-align:end;font-size:12px;color:#555;margin-top:30px}@page{size:A4 portrait;margin:14mm}</style></head><body><h2>طلب استكمال مستندات</h2><table class="i"><tr><th>الاسم</th><td>${escapeHtml(e.fullname||'')}</td><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||'')}</td><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr></table>${miss.length?'<p><b>المطلوب تزويد الإدارة بالمستندات التالية:</b></p><ol>'+miss.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')+'</ol>':'<p class="ok">كل المستندات المطلوبة مكتملة ✓</p>'}<div class="d">التاريخ: ${escapeHtml(fmtDMY(todayISO()))}</div></body></html>`);
+    w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>إقرار بالنواقص</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2{text-align:center;margin:0 0 18px}table.i{width:100%;border-collapse:collapse;margin-bottom:16px}table.i th,table.i td{border:1px solid #999;padding:7px 10px;text-align:start;font-size:14px}table.i th{background:#e6edf7;width:22%}ol{font-size:16px;line-height:2.1}.ack{border:1.5px solid #333;padding:10px 12px;font-size:15px;line-height:1.9;margin-top:14px}table.sg{width:100%;margin-top:34px;font-size:14px}table.sg td{padding:6px 4px}.ok{font-size:16px;color:#1b7a4b}.d{text-align:end;font-size:12px;color:#555;margin-top:30px}@page{size:A4 portrait;margin:14mm}</style></head><body><h2>${miss.length?'إقرار بالنواقص وتعهد باستكمال المستندات':'طلب استكمال مستندات'}</h2><table class="i"><tr><th>الاسم</th><td>${escapeHtml(e.fullname||'')}</td><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||'')}</td><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr></table>${miss.length?'<p><b>المطلوب تزويد الإدارة بالمستندات التالية:</b></p><ol>'+miss.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')+'</ol><div class="ack"><b>إقرار وتعهد:</b><br>'+escapeHtml(FU_ACK_CLAUSE)+'</div><table class="sg"><tr><td>اسم الحارس: ........................................</td><td>التوقيع: ............................</td><td>التاريخ: ......../......../............</td></tr></table>':'<p class="ok">كل المستندات المطلوبة مكتملة ✓</p>'}<div class="d">التاريخ: ${escapeHtml(fmtDMY(todayISO()))}</div></body></html>`);
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   }
   function followupTarget(){
