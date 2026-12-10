@@ -7315,11 +7315,19 @@
       <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة</button><button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
     modal.hidden=false; box.scrollTop=0;
   }
+  // صفحة «إقرار بالنواقص» لحارس واحد (تُستخدم للطباعة الفردية والمجمعة)
+  function followupAckPageHtml(e){
+    const miss=followupMissing(e);
+    return `<div class="pg"><h2>${miss.length?'إقرار بالنواقص وتعهد باستكمال المستندات':'طلب استكمال مستندات'}</h2><table class="i"><tr><th>الاسم</th><td>${escapeHtml(e.fullname||'')}</td><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||'')}</td><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr></table>${miss.length?'<p><b>المطلوب تزويد الإدارة بالمستندات التالية:</b></p><ol>'+miss.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')+'</ol><div class="ack"><b>إقرار وتعهد:</b><br>'+escapeHtml(FU_ACK_CLAUSE)+'</div><table class="sg"><tr><td>اسم الحارس: ........................................</td><td>التوقيع: ............................</td><td>التاريخ: ......../......../............</td></tr></table>':'<p class="ok">كل المستندات المطلوبة مكتملة ✓</p>'}<div class="d">التاريخ: ${escapeHtml(fmtDMY(todayISO()))}</div></div>`;
+  }
+  function followupAckDocHtml(list){
+    return `<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>إقرار بالنواقص</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2{text-align:center;margin:0 0 18px}table.i{width:100%;border-collapse:collapse;margin-bottom:16px}table.i th,table.i td{border:1px solid #999;padding:7px 10px;text-align:start;font-size:14px}table.i th{background:#e6edf7;width:22%}ol{font-size:16px;line-height:2.1}.ack{border:1.5px solid #333;padding:10px 12px;font-size:15px;line-height:1.9;margin-top:14px}table.sg{width:100%;margin-top:34px;font-size:14px}table.sg td{padding:6px 4px}.ok{font-size:16px;color:#1b7a4b}.d{text-align:end;font-size:12px;color:#555;margin-top:30px}@page{size:A4 portrait;margin:14mm}.pg{page-break-after:always}.pg:last-child{page-break-after:auto}</style></head><body>${list.map(followupAckPageHtml).join('')}</body></html>`;
+  }
   function followupPrintReport(){
     const e=employees.find(x=>x.id===followupRepId); if(!e) return;
     const miss=followupMissing(e);
     const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
-    w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>إقرار بالنواقص</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2{text-align:center;margin:0 0 18px}table.i{width:100%;border-collapse:collapse;margin-bottom:16px}table.i th,table.i td{border:1px solid #999;padding:7px 10px;text-align:start;font-size:14px}table.i th{background:#e6edf7;width:22%}ol{font-size:16px;line-height:2.1}.ack{border:1.5px solid #333;padding:10px 12px;font-size:15px;line-height:1.9;margin-top:14px}table.sg{width:100%;margin-top:34px;font-size:14px}table.sg td{padding:6px 4px}.ok{font-size:16px;color:#1b7a4b}.d{text-align:end;font-size:12px;color:#555;margin-top:30px}@page{size:A4 portrait;margin:14mm}</style></head><body><h2>${miss.length?'إقرار بالنواقص وتعهد باستكمال المستندات':'طلب استكمال مستندات'}</h2><table class="i"><tr><th>الاسم</th><td>${escapeHtml(e.fullname||'')}</td><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||'')}</td><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr></table>${miss.length?'<p><b>المطلوب تزويد الإدارة بالمستندات التالية:</b></p><ol>'+miss.map(m=>'<li>'+escapeHtml(m)+'</li>').join('')+'</ol><div class="ack"><b>إقرار وتعهد:</b><br>'+escapeHtml(FU_ACK_CLAUSE)+'</div><table class="sg"><tr><td>اسم الحارس: ........................................</td><td>التوقيع: ............................</td><td>التاريخ: ......../......../............</td></tr></table>':'<p class="ok">كل المستندات المطلوبة مكتملة ✓</p>'}<div class="d">التاريخ: ${escapeHtml(fmtDMY(todayISO()))}</div></body></html>`);
+    w.document.write(followupAckDocHtml([e]));
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   }
   function followupTarget(){
@@ -7341,8 +7349,15 @@
     box.innerHTML=`<h3>تقرير النواقص لجميع الحراس</h3>
       <div class="fu-rep-info"><div><span>${T.selected?'الحراس المحددون':'الحراس المعروضون'}</span><b class="mono">${total}</b></div><div><span>حراس لديهم نواقص</span><b class="mono">${rows.length}</b></div></div>
       ${rows.length?`<div class="fu-all-wrap"><table class="fu-all"><thead><tr><th>#</th><th>اسم الحارس</th><th>المشروع</th><th>عدد الناقص</th><th>المستندات الناقصة</th></tr></thead><tbody>${rows.map((r,i)=>`<tr><td class="mono">${i+1}</td><td class="fu-all-n"><b>${escapeHtml(r.e.fullname||'—')}</b></td><td>${escapeHtml(r.e.project||'—')}</td><td class="mono">${r.miss.length}</td><td class="fu-all-m">${r.miss.map(m=>`<span class="pill pill-gray">${escapeHtml(m)}</span>`).join(' ')}</td></tr>`).join('')}</tbody></table></div>`:'<p class="fu-ok">كل المستندات المطلوبة مكتملة لجميع الحراس المعروضين ✓</p>'}
-      <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة</button><button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
+      ${rows.length?`<p class="fu-rep-lead" style="border:1px solid #f0b429;background:#fff8e6;padding:8px 10px;border-radius:8px;color:#7a4b00"><b>إقرار وتعهد (يُطبع لكل حارس في صفحة مستقلة للتوقيع):</b> ${escapeHtml(FU_ACK_CLAUSE)}</p>`:''}
+      <div class="fu-rep-actions"><button type="button" class="btn btn-primary" data-fu-act="print">طباعة التقرير</button>${rows.length?`<button type="button" class="btn btn-primary" data-fu-act="acks">طباعة إقرارات النواقص (${rows.length})</button>`:''}<button type="button" class="btn" data-fu-act="copy">نسخ النص</button><button type="button" class="btn" data-fu-act="close">إغلاق</button></div>`;
     modal.hidden=false; box.scrollTop=0;
+  }
+  function followupPrintAcks(){
+    const list=followupAllRows().map(r=>r.e); if(!list.length){ showToast('لا توجد نواقص'); return; }
+    const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    w.document.write(followupAckDocHtml(list));
+    w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   }
   function followupPrintAll(){
     const rows=followupAllRows();
@@ -7738,6 +7753,7 @@
         const act=ev.target.closest('[data-fu-act]')?.dataset.fuAct; if(!act) return;
         if(act==='close') modal.hidden=true;
         else if(act==='print') (followupRepMode==='all'?followupPrintAll():followupPrintReport());
+        else if(act==='acks') followupPrintAcks();
         else if(act==='copy' && followupRepMode==='all'){ (navigator.clipboard?.writeText(followupAllText())||Promise.reject()).then(()=>showToast('تم نسخ التقرير')).catch(()=>showToast('تعذر النسخ')); }
         else if(act==='copy'){
           const e=employees.find(x=>x.id===followupRepId); if(!e) return;
