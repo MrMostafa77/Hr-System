@@ -33,7 +33,7 @@
     {k:'mgmt',label:'إيقاف الإدارة',hold:true,code:'',desc:'يُحتسب الحضور والانصراف عادي، لكن راتبه الإجمالي لا يدخل المسير ولا يمكن ترحيله إلا بعد إلغاء الإيقاف.'},
     {k:'resign',label:'استقالة',hold:false,code:'-',cap:true,single:true,force:true,dateLabel:'تاريخ الاستقالة',desc:'تاريخ واحد: قبل التاريخ حضوره وراتبه عادي، ومن التاريخ لا حضور ولا راتب (يظهر «-»). لا يظهر في الشهور التالية (حضور/مسير)، ولا يُحسب من سعة المشروع.'},
     {k:'absent',label:'تغيب عن العمل',hold:true,code:'غ',cap:true,single:true,dateLabel:'تاريخ التغيب',desc:'تاريخ واحد: من التاريخ يُكتب «غ» حتى نهاية الشهر ولا ينزل له راتب إجمالي (ولا يُرحَّل)، ولا يظهر في الشهور التالية، ولا يُحسب من سعة المشروع.'}
-    ,{k:'settle',label:'مخالصة',hold:false,code:'-',cap:true,single:true,force:true,dateLabel:'تاريخ المخالصة',desc:'تاريخ واحد: من التاريخ يتوقف كل شيء للحارس (لا حضور ولا راتب، يظهر «-»)، ولا يظهر في سجلات الشهور التالية (حضور/مسير)، ولا يُحسب من سعة المشروع. ينزل له راتبه المستحق وحضوره لشهر المخالصة فقط.'}
+    ,{k:'settle',label:'مخالصة',hold:false,code:'-',cap:true,single:true,force:true,dateLabel:'تاريخ المخالصة (آخر يوم عمل)',desc:'تاريخ واحد = آخر يوم عمل: يوم المخالصة نفسه يُحسب له حضور وراتب، ومن اليوم التالي يتوقف كل شيء للحارس (لا حضور ولا راتب، يظهر «-»)، ولا يظهر في سجلات الشهور التالية (حضور/مسير)، ولا يُحسب من سعة المشروع. ينزل له راتبه المستحق وحضوره لشهر المخالصة فقط.'}
   ];
   const EMP_STATUS_PRIORITY=['settle','resign','stop','mgmt','absent','annual','sick'];
   let employees = [];
@@ -2436,7 +2436,7 @@
   // الموظف الذي عليه (إيقاف عن العمل) أو (تغيب عن العمل) ساري اليوم لا يُحسب من سعة المشروع
   function empCountsInCapacity(e){
     const td=todayISO();
-    return !empStatusPeriods(e).some(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).cap && (!p.from||p.from<=td) && (!p.to||p.to>=td));
+    return !empStatusPeriods(e).some(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).cap && (!p.from||stEff(p)<=td) && (!p.to||p.to>=td));
   }
   function projectEmployeeCounts(projectName, excludeId){
     const counts={guards:0,guardsFemale:0,supervisors:0,managers:0,patrols:0};
@@ -2710,7 +2710,7 @@
     const pObj=projects.find(x=>sameProjectName(x.name,np)); if(!pObj) return 'المشروع غير موجود';
     if(empGroupMembers(src).some(m=>sameProjectName(m.project,pObj.name))) return 'الموظف مسجل على هذا المشروع بالفعل';
     if(o.endOld){
-      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(o.endOldDate||''))) return 'اختر تاريخ انتهاء العمل على المشروع القديم';
+      if(!/^\d{4}-\d{2}-\d{2}$/.test(String(o.endOldDate||''))) return 'اختر آخر يوم عمل على المشروع القديم';
     }
     src=employees.find(x=>String(x.id)===String(src.id))||src;   // نعدّل السجل الأصلي داخل القائمة (لا نسخة)
     const n=JSON.parse(JSON.stringify(src));
@@ -2747,7 +2747,7 @@
     if(!info) return;
     document.getElementById('empAddProjectDoneOverlay')?.remove();
     const ov=document.createElement('div'); ov.className='overlay open'; ov.id='empAddProjectDoneOverlay'; ov.style.cssText='align-items:center;justify-content:center';
-    ov.innerHTML=`<div class="card project-warning-box" role="dialog" aria-modal="true" dir="rtl"><h3>تم تعيين الموظف على المشروع الجديد</h3><div class="project-warning-text"><p>✓ أُنشئ سجل الموظف على «<b>${escapeHtml(info.newProject)}</b>» ومعه مباشرة جديدة.</p>${info.endOld?`<p>✓ أُوقف عمله على المشروع القديم «<b>${escapeHtml(info.oldProject||'—')}</b>» من تاريخ <b>${escapeHtml(fmtDMY(info.endOldDate))}</b>: لا حضور ولا انصراف ولا مسير بعد هذا التاريخ.</p>`:''}</div><div class="project-warning-actions"><button type="button" class="btn btn-primary" id="apd_comm">📄 فتح ورقة المباشرة الجديدة</button><button type="button" class="btn" id="apd_close">إغلاق</button></div></div>`;
+    ov.innerHTML=`<div class="card project-warning-box" role="dialog" aria-modal="true" dir="rtl"><h3>تم تعيين الموظف على المشروع الجديد</h3><div class="project-warning-text"><p>✓ أُنشئ سجل الموظف على «<b>${escapeHtml(info.newProject)}</b>» ومعه مباشرة جديدة.</p>${info.endOld?`<p>✓ أُوقف عمله على المشروع القديم «<b>${escapeHtml(info.oldProject||'—')}</b>» — آخر يوم عمل <b>${escapeHtml(fmtDMY(info.endOldDate))}</b> (يُحسب له): لا حضور ولا انصراف ولا مسير بعد هذا التاريخ.</p>`:''}</div><div class="project-warning-actions"><button type="button" class="btn btn-primary" id="apd_comm">📄 فتح ورقة المباشرة الجديدة</button><button type="button" class="btn" id="apd_close">إغلاق</button></div></div>`;
     document.body.appendChild(ov);
     const close=()=>ov.remove();
     ov.addEventListener('mousedown',ev=>{ if(ev.target===ov) close(); });
@@ -2763,7 +2763,7 @@
     const jobs=uniqueSorted([...employees.map(x=>x.jobtitle),e.jobtitle].filter(Boolean));
     const jopts=jobs.map(j=>`<option value="${escapeAttr(j)}"${j===e.jobtitle?' selected':''}>${escapeHtml(j)}</option>`).join('');
     const ov=document.createElement('div'); ov.className='overlay open'; ov.id='empAddProjectOverlay'; ov.style.cssText='align-items:center;justify-content:center';
-    ov.innerHTML=`<div class="card project-warning-box" role="dialog" aria-modal="true" dir="rtl" style="max-height:92vh;overflow:auto"><h3>إضافة الموظف على مشروع آخر</h3><div class="project-warning-text"><p><b>${escapeHtml(e.fullname||'')}</b> — مشروعه الحالي: <b>${escapeHtml(e.project||'—')}</b> — راتبه الحالي: <b>${money(lastWageTotal(e))}</b></p><div class="field"><label>المشروع الجديد</label><select id="ap_project"><option value="">اختر المشروع</option>${popts}</select></div><div class="field"><label>الوظيفة على المشروع الجديد</label><select id="ap_job">${jopts}</select></div><div class="field"><label>إجمالي الراتب على المشروع الجديد</label><input type="number" step="0.01" min="0" id="ap_total" placeholder="يُعبّأ تلقائياً من راتب فئة المشروع إن وُجد"><small id="ap_hint" style="display:block;opacity:.8"></small></div><div class="field"><label>تاريخ بداية العمل على المشروع الجديد</label><input type="date" id="ap_date" value="${todayISO()}"></div><div class="field"><label>العمل على المشروع القديم (${escapeHtml(e.project||'—')})</label><label style="display:block"><input type="radio" name="ap_old" value="keep" checked> يستمر (يعمل على المشروعين معاً)</label><label style="display:block"><input type="radio" name="ap_old" value="end"> ينتهي عمله عليه من تاريخ: <input type="date" id="ap_enddate" value="${todayISO()}"></label></div><p style="font-size:12px;opacity:.85">يُنشأ للموظف سجل مستقل على المشروع الجديد (كود وظيفي وراتب وحضور ومسير وحالات خاصة به)، ويبقى السجل القديم بحضوره ومسيره وراتبه كما هو. العقد نفسه لا يتغير، ويمكنك لاحقاً إيقاف الموظف أو إعطاؤه إجازة على مشروع دون الآخر من ملف كل سجل.</p></div><div class="project-warning-actions"><button type="button" class="btn btn-primary" id="ap_ok">إضافة على المشروع</button><button type="button" class="btn" id="ap_cancel">إلغاء</button></div></div>`;
+    ov.innerHTML=`<div class="card project-warning-box" role="dialog" aria-modal="true" dir="rtl" style="max-height:92vh;overflow:auto"><h3>إضافة الموظف على مشروع آخر</h3><div class="project-warning-text"><p><b>${escapeHtml(e.fullname||'')}</b> — مشروعه الحالي: <b>${escapeHtml(e.project||'—')}</b> — راتبه الحالي: <b>${money(lastWageTotal(e))}</b></p><div class="field"><label>المشروع الجديد</label><select id="ap_project"><option value="">اختر المشروع</option>${popts}</select></div><div class="field"><label>الوظيفة على المشروع الجديد</label><select id="ap_job">${jopts}</select></div><div class="field"><label>إجمالي الراتب على المشروع الجديد</label><input type="number" step="0.01" min="0" id="ap_total" placeholder="يُعبّأ تلقائياً من راتب فئة المشروع إن وُجد"><small id="ap_hint" style="display:block;opacity:.8"></small></div><div class="field"><label>تاريخ بداية العمل على المشروع الجديد</label><input type="date" id="ap_date" value="${todayISO()}"></div><div class="field"><label>العمل على المشروع القديم (${escapeHtml(e.project||'—')})</label><label style="display:block"><input type="radio" name="ap_old" value="keep" checked> يستمر (يعمل على المشروعين معاً)</label><label style="display:block"><input type="radio" name="ap_old" value="end"> ينتهي عمله عليه — آخر يوم عمل: <input type="date" id="ap_enddate" value="${todayISO()}"></label></div><p style="font-size:12px;opacity:.85">يُنشأ للموظف سجل مستقل على المشروع الجديد (كود وظيفي وراتب وحضور ومسير وحالات خاصة به)، ويبقى السجل القديم بحضوره ومسيره وراتبه كما هو. العقد نفسه لا يتغير، ويمكنك لاحقاً إيقاف الموظف أو إعطاؤه إجازة على مشروع دون الآخر من ملف كل سجل.</p></div><div class="project-warning-actions"><button type="button" class="btn btn-primary" id="ap_ok">إضافة على المشروع</button><button type="button" class="btn" id="ap_cancel">إلغاء</button></div></div>`;
     document.body.appendChild(ov);
     const close=()=>ov.remove();
     ov.addEventListener('mousedown',ev=>{ if(ev.target===ov) close(); });
@@ -3019,18 +3019,20 @@
     (Array.isArray(e.statuses)?e.statuses:[]).forEach(k=>{ if(EMP_STATUS_LIST.some(s=>s.k===k) && !out.some(x=>x.k===k)) out.push({k,from:'',to:''}); });
     return out;
   }
-  function empStatusRangeText(p){ return (p.from||p.to)?` (${p.from?'من '+fmtDMY(p.from):''}${p.to?' إلى '+fmtDMY(p.to):' — مفتوحة'})`:''; }
+  // بداية أثر الحالة: المخالصة تاريخها = آخر يوم عمل، فيبدأ أثرها من اليوم التالي؛ باقي الحالات من تاريخها نفسه
+  function stEff(p){ return (p&&p.k==='settle'&&p.from)?addDaysISO(p.from,1):(p?p.from:''); }
+  function empStatusRangeText(p){ if(p&&p.k==='settle'&&p.from) return ` (آخر يوم عمل ${fmtDMY(p.from)})`; return (p.from||p.to)?` (${p.from?'من '+fmtDMY(p.from):''}${p.to?' إلى '+fmtDMY(p.to):' — مفتوحة'})`:''; }
   function empStatusInfo(e,cols){
     const per=empStatusPeriods(e); if(!per.length) return {held:false,text:''};
     const a=cols&&cols.length?cols[0].iso:'', b=cols&&cols.length?cols[cols.length-1].iso:'';
-    const hit=per.filter(p=>!a || ((!p.to||p.to>=a) && (!p.from||p.from<=b)));
+    const hit=per.filter(p=>!a || ((!p.to||p.to>=a) && (!p.from||stEff(p)<=b)));
     const held=hit.some(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).hold);
     return {held, text:hit.length?((held?'راتب موقوف: ':'')+hit.map(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).label+empStatusRangeText(p)).join('، ')):''};
   }
   // رمز الحضور الذي تفرضه الحالة في يوم معيّن (للفترات المؤرّخة فقط): استقالة/إيقاف ← (-) ، تغيب ← (غ) ، إجازة ← (ق)
   function attStatusDefAt(empId,iso){
     const e=employees.find(x=>String(x.id)===String(empId)); if(!e) return null;
-    const hit=empStatusPeriods(e).filter(p=>p.from && iso>=p.from && (!p.to||iso<=p.to) && EMP_STATUS_LIST.find(s=>s.k===p.k).code); if(!hit.length) return null;
+    const hit=empStatusPeriods(e).filter(p=>p.from && iso>=stEff(p) && (!p.to||iso<=p.to) && EMP_STATUS_LIST.find(s=>s.k===p.k).code); if(!hit.length) return null;
     hit.sort((x,y)=>EMP_STATUS_PRIORITY.indexOf(x.k)-EMP_STATUS_PRIORITY.indexOf(y.k));
     return EMP_STATUS_LIST.find(s=>s.k===hit[0].k);
   }
@@ -3046,9 +3048,9 @@
   // الموظف المنتهي (إيقاف/استقالة/تغيب/مخالصة): لا يظهر في حضور ولا مسير أي فترة تبدأ من تاريخ الحالة أو بعده
   function empStoppedForCols(e,cols){
     if(!cols||!cols.length) return false;
-    if(empStatusPeriods(e).some(p=>(p.k==='stop'||p.k==='resign'||p.k==='settle'||p.k==='absent') && p.from && cols[0].iso>=p.from)) return true;
-    // مخالصة محفوظة من شاشة «المخالصة» (حتى لو لم تُضف حالة «مخالصة» في ملف الموظف): لا يظهر من تاريخ المخالصة فصاعدًا
-    return (Array.isArray(settlements)?settlements:[]).some(r=>r&&String(r.empId)===String(e.id)&&r.endISO&&cols[0].iso>=String(r.endISO).slice(0,10));
+    if(empStatusPeriods(e).some(p=>(p.k==='stop'||p.k==='resign'||p.k==='settle'||p.k==='absent') && p.from && cols[0].iso>=stEff(p))) return true;
+    // مخالصة محفوظة من شاشة «المخالصة» (حتى لو لم تُضف حالة «مخالصة» في ملف الموظف): تاريخها آخر يوم عمل، فلا يظهر من اليوم التالي له فصاعدًا
+    return (Array.isArray(settlements)?settlements:[]).some(r=>r&&String(r.empId)===String(e.id)&&r.endISO&&cols[0].iso>=addDaysISO(String(r.endISO).slice(0,10),1));
   }
   /* ===== ترقيات الحراس: راتب جديد من تاريخ معيّن (salaryHistory) =====
      كل عنصر: {from:'YYYY-MM-DD' ('' = الراتب الأصلي), basic, housing, transport, otherallow, at}
@@ -3137,7 +3139,7 @@
     const start=attStartDateFor(emp.id)||String(emp.startdate||'').slice(0,10), end=todayISO();
     if(!start)return [];
     const out=[]; let cursor=start.slice(0,7), last=end.slice(0,7);
-    const fr=k=>empStatusPeriods(emp).filter(p=>p.k===k&&p.from).map(p=>p.from).sort()[0]||'', endStop=[fr('stop'),fr('resign'),fr('settle')].filter(Boolean).sort()[0]||'', endAbs=fr('absent');
+    const fr=k=>empStatusPeriods(emp).filter(p=>p.k===k&&p.from).map(p=>stEff(p)).sort()[0]||'', endStop=[fr('stop'),fr('resign'),fr('settle')].filter(Boolean).sort()[0]||'', endAbs=fr('absent');
     while(cursor<=last){
       const rec=effectiveAttendanceRecord(cursor,emp.id), max=Math.min(daysInMonth(cursor),Number(cursor===last?end.slice(8,10):daysInMonth(cursor)));
       for(let d=1;d<=max;d++){
@@ -9170,7 +9172,7 @@
     let rec=docSettleOpenId?settlements.find(x=>x.id===docSettleOpenId&&x.empId===e.id):null;
     if(rec) Object.assign(rec,data); else { rec={id:'st'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),...data}; settlements.unshift(rec); }
     docSettleOpenId=rec.id; docSettleFrozen={...C,empId:e.id};
-    const statusChanged=settleSyncStatus(e.id,C.endISO);   // يعلّم الموظف بحالة «مخالصة» في تقرير الموظفين (يتوقف الحضور والمسير من التاريخ)
+    const statusChanged=settleSyncStatus(e.id,C.endISO);   // يعلّم الموظف بحالة «مخالصة» في تقرير الموظفين (يتوقف الحضور والمسير من اليوم التالي لآخر يوم عمل)
     persistCloud(statusChanged?'تم حفظ المخالصة وتسجيل حالة «مخالصة» في ملف الموظف (تقرير الموظفين)':'تم حفظ المخالصة');
     if(statusChanged) settleRefreshAfterStatus();
     renderDocSheet();
