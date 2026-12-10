@@ -4971,7 +4971,12 @@
     const raw=(attendance[ym] && attendance[ym][empId]) ? attendance[ym][empId][day] : undefined;
     if(raw===undefined || raw==='') return false;
     const used=attCodeAt(ym, empId, day);
-    return used===raw && raw!==(autoAttendanceCode(ym, empId, day)||'');
+    return used===raw && raw!==(attSystemCode(ym, empId, day)||'');
+  }
+  // ما يضعه النظام تلقائيًا في الخانة بدون أي تعديل يدوي: رمز الحالة (مخالصة/إيقاف/استقالة/إجازة...) إن وُجد، وإلا الإجراءات/التغطيات/الحضور الافتراضي
+  function attSystemCode(ym, empId, day){
+    const so=attStatusOverride(empId,`${ym}-${String(day).padStart(2,'0')}`,undefined);
+    return so || autoAttendanceCode(ym, empId, day) || '';
   }
   function attUndoBtnHtml(cols, empId, isoSet){
     const isos=cols.filter(c=>(!isoSet||isoSet.has(c.iso)) && attManualAt(c.ym, empId, c.d)).map(c=>c.iso);
@@ -5294,7 +5299,7 @@
         const code = rel ? relRowCode(rel,c) : (gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || ''));
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
         const man = (rel ? rel.__relDays.has(c.iso) : (!gdays && !e.isCov)) && attManualAt(c.ym, e.id, c.d);
-        const autoC = man ? (autoAttendanceCode(c.ym, e.id, c.d)||'—') : '';
+        const autoC = man ? (attSystemCode(c.ym, e.id, c.d)||'—') : '';
         cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:''} disabled>${opts}</select></td>`;
       });
       cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${rel?relRowWork(rel,cols):(gdays?gdays.size:attWorkDays(cols, e.id))}</td>
@@ -5352,7 +5357,7 @@
         const ymx=sel.dataset.ym, day=sel.dataset.day, code=sel.value;
         if(payPaidLock(ymx,empId)){ try{ sel.value=attCodeAt(ymx,empId,day)||''; }catch(_){} sel.disabled=true; lockedAtt=true; return; }
         attendance[ymx]=attendance[ymx]||{}; attendance[ymx][empId]=attendance[ymx][empId]||{};
-        if(code && code!==autoAttendanceCode(ymx,empId,day)) attendance[ymx][empId][day]=code; else delete attendance[ymx][empId][day];
+        if(code && code!==attSystemCode(ymx,empId,day)) attendance[ymx][empId][day]=code; else delete attendance[ymx][empId][day];
         sel.disabled=true;
       });
       saveAttendance(); btn.disabled=true;
@@ -6282,7 +6287,7 @@
     if(!empId||!k||!code) return false;
     if(payPaidLock(k.ym,empId)) return false;   // راتب هذا الشهر مصروف ومقفول
     attendance[k.ym]=attendance[k.ym]||{}; attendance[k.ym][empId]=attendance[k.ym][empId]||{};
-    if(code!==autoAttendanceCode(k.ym,empId,k.day)) attendance[k.ym][empId][k.day]=code; else delete attendance[k.ym][empId][k.day];
+    if(code && code!==attSystemCode(k.ym,empId,k.day)) attendance[k.ym][empId][k.day]=code; else delete attendance[k.ym][empId][k.day];
     return true;
   }
   function covClearCell(empId, k, code){
