@@ -1537,6 +1537,19 @@
     sel.innerHTML='<option value="">كل المشاريع</option>'+vals.map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
     sel.value=vals.includes(cur)?cur:'';
   }
+  // الحالات السارية اليوم للموظف (مفاتيح الحالات). لا شيء = على رأس العمل
+  function empActiveStatusKeys(e){
+    const td=todayISO();
+    return empStatusPeriods(e).filter(p=>(!p.from||stEff(p)<=td) && (!p.to||p.to>=td)).map(p=>p.k);
+  }
+  function renderAllEmployeeStatusFilter(){
+    const sel=document.getElementById('allEmployeesStatusFilter'); if(!sel) return;
+    const cur=sel.value, cnt={}; let onDuty=0;
+    employees.forEach(e=>{ const ks=empActiveStatusKeys(e); if(!ks.length) onDuty++; ks.forEach(k=>cnt[k]=(cnt[k]||0)+1); });
+    sel.innerHTML='<option value="">كل الحالات</option><option value="__duty">على رأس العمل ('+onDuty+')</option>'
+      +EMP_STATUS_LIST.map(s=>`<option value="${escapeAttr(s.k)}">${escapeHtml(s.label)} (${cnt[s.k]||0})</option>`).join('');
+    sel.value=[...sel.options].some(o=>o.value===cur)?cur:'';
+  }
   const allEmpIbanOpen=new Set();
   function allEmpIbanSubRow(e){
     const list=employeeIbanList(e), hist=employeeIbanHistory(e);
@@ -1582,15 +1595,17 @@
     setActiveIban(cb.dataset.emp, cb.dataset.iban);
   });
   function renderAllEmployees(){
-    renderAllEmployeeProjectFilter();
+    renderAllEmployeeProjectFilter(); renderAllEmployeeStatusFilter();
     const q=(document.getElementById('allEmployeesSearch')?.value||'').trim().toLowerCase();
     const project=document.getElementById('allEmployeesProjectFilter')?.value||'';
+    const stF=document.getElementById('allEmployeesStatusFilter')?.value||'';
     const list=employees.filter(e=>{
       if(project && String(e.project||'')!==project)return false;
+      if(stF){ const ks=empActiveStatusKeys(e); if(stF==='__duty'?ks.length:!ks.includes(stF)) return false; }
       if(q){const hay=[e.fullname,e.empcode,e.jobtitle,e.project,e.idnum].join(' ').toLowerCase();if(!hay.includes(q))return false;}
       return true;
     });
-    const count=document.getElementById('allEmpCount'); if(count) count.textContent=`${employees.length} موظف${q||project?' — '+list.length+' مطابق':''}`;
+    const count=document.getElementById('allEmpCount'); if(count) count.textContent=`${employees.length} موظف${q||project||stF?' — '+list.length+' مطابق':''}`;
     const body=document.getElementById('allEmployeesTableBody'); if(!body)return;
     document.getElementById('allEmployeesEmpty').style.display=list.length?'none':'';
     body.innerHTML=list.map(e=>{
@@ -1623,6 +1638,7 @@
   }
   document.getElementById('allEmployeesSearch')?.addEventListener('input',renderAllEmployees);
   document.getElementById('allEmployeesProjectFilter')?.addEventListener('change',renderAllEmployees);
+  document.getElementById('allEmployeesStatusFilter')?.addEventListener('change',renderAllEmployees);
   document.getElementById('allEmployeesTableBody')?.addEventListener('click',e=>{
     const row=e.target.closest('tr[data-id]'); if(!row)return; const id=row.dataset.id;
     if(e.target.closest('.all-employee-add-project')){ const emp=employees.find(x=>String(x.id)===String(id)); if(emp) openAddProjectDialog(emp); return; }
