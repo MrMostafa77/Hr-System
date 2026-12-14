@@ -3127,6 +3127,7 @@
     sel.value=months.includes(old)?old:(months[0]||'');
   }
   function refreshPayrollFilters(){
+    refreshPayrollStatusFilter();
     const pf=document.getElementById('payrollProjectFilter'),rf=document.getElementById('payrollRegionFilter'); if(!pf||!rf)return;
     const pv=pf.value,rv=rf.value,ps=[...new Set(employees.map(e=>String(e.project||'').trim()).filter(Boolean))].sort(),rs=[...new Set(employees.map(e=>String(e.region||'').trim()).filter(Boolean))].sort();
     pf.innerHTML='<option value="">كل المشاريع</option>'+ps.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
@@ -4357,7 +4358,7 @@
     const ym=document.getElementById('payrollMonth')?.value,body=document.getElementById('reportTableBody'); if(!body)return;
     if(!ym){document.getElementById('payrollCount').textContent='0 موظف';body.innerHTML='<tr><td colspan="27" class="empty-note">لا يوجد شهر حضور وانصراف متاح لإعداد مسير رواتب.</td></tr>';return;}
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(), pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym)&&payStatusOk(e,ym));
     { const np=list.filter(e=>payIsPosted(ym,e.id)).length; document.getElementById('payrollCount').textContent=`${list.length} موظف — مرحّل ${np} | غير مرحّل ${list.length-np}`; }
     let stmts; relPayScope=pf; try{ stmts=list.map(e=>payrollStatementForCols(e,monthCols(ym))); } finally { relPayScope=''; }
     body.innerHTML=list.map((e,i)=>{
@@ -4396,11 +4397,11 @@
     if(bar) bar.innerHTML=`<div class="bank-summary pay-totals-bar"><div><small>عدد الموظفين</small><b>${rows.length}</b></div><div class="main"><small>إجمالي المستحقات (إجمالي الراتب)</small><b>${ppNf(all[IE])}</b></div><div><small>إجمالي الخصومات</small><b>${ppNf(all[ID])}</b></div><div><small>صافي الرواتب</small><b>${ppNf(all[IN])}</b></div>${hc?`<div><small>موقوف (${hc}) — إجمالي الراتب</small><b>${ppNf(held[IE])}</b></div><div><small>الصافي بعد استبعاد الموقوفين</small><b>${ppNf(act[IN])}</b></div>`:''}</div>`;
   }
   const payrollMonth=document.getElementById('payrollMonth'); if(payrollMonth)payrollMonth.addEventListener('change',renderReports);
-  ['payrollSearch','payrollProjectFilter','payrollRegionFilter','payrollPostFilter'].forEach(id=>{document.getElementById(id)?.addEventListener('input',renderReports);document.getElementById(id)?.addEventListener('change',renderReports);});
+  ['payrollSearch','payrollProjectFilter','payrollRegionFilter','payrollPostFilter','payrollStatusFilter'].forEach(id=>{document.getElementById(id)?.addEventListener('input',renderReports);document.getElementById(id)?.addEventListener('change',renderReports);});
   document.getElementById('payrollPreviewAllBtn')?.addEventListener('click',()=>{
     const ym=document.getElementById('payrollMonth')?.value;if(!ym){showToast('لا يوجد شهر حضور وانصراف متاح');return;}
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(),pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym)&&payStatusOk(e,ym));
     openPayrollPreview({list,cols:monthCols(ym),single:false});
   });
   document.getElementById('payrollRecalcBtn')?.addEventListener('click',()=>{
@@ -4413,7 +4414,7 @@
     const ym=document.getElementById('payrollMonth')?.value;
     if(!ym){showToast('لا يوجد شهر حضور وانصراف متاح');return;}
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(),pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    const list=payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym)&&payStatusOk(e,ym));
     if(!list.length){showToast('لا يوجد موظفون مطابقون للطباعة');return;}
     const model=buildPayrollModel(list,monthCols(ym),false);
     ppPrint(model);
@@ -4421,6 +4422,20 @@
 
   /* ===== حالة الترحيل: فلتر + إلغاء ترحيل الكل / موظفين معينين ===== */
   function payIsPosted(ym,id){ const r=payrollRecords&&payrollRecords[ym]&&payrollRecords[ym][id]; return !!(r&&r.bank); }
+  // فلتر حالة الموظف في المسير: الحالات التي تمس شهر المسير (نفس منطق عمود الملاحظات)؛ لا حالة = على رأس العمل
+  function payStatusKeys(e,ym){
+    const cols=monthCols(ym), a=cols.length?cols[0].iso:'', b=cols.length?cols[cols.length-1].iso:'';
+    return empStatusPeriods(e).filter(p=>(!a||!p.to||p.to>=a) && (!p.from||!b||stEff(p)<=b)).map(p=>p.k);
+  }
+  function payStatusOk(e,ym){
+    const f=document.getElementById('payrollStatusFilter')?.value||''; if(!f) return true;
+    const ks=payStatusKeys(e,ym); return f==='__duty'?!ks.length:ks.includes(f);
+  }
+  function refreshPayrollStatusFilter(){
+    const sel=document.getElementById('payrollStatusFilter'); if(!sel||sel.dataset.ready) return;
+    sel.innerHTML='<option value="">كل الحالات</option><option value="__duty">على رأس العمل</option>'+EMP_STATUS_LIST.map(x=>`<option value="${escapeAttr(x.k)}">${escapeHtml(x.label)}</option>`).join('');
+    sel.dataset.ready='1';
+  }
   function payPostOk(e,ym){
     const f=document.getElementById('payrollPostFilter')?.value||''; if(!f) return true;
     const posted=payIsPosted(ym,e.id); return f==='posted'?posted:!posted;
@@ -4441,7 +4456,7 @@
   /* ===== ترحيل الرواتب على كشف البنك (Excel) ===== */
   function payrollFilteredList(ym){
     const q=(document.getElementById('payrollSearch')?.value||'').trim().toLowerCase(),pf=document.getElementById('payrollProjectFilter')?.value||'',rf=document.getElementById('payrollRegionFilter')?.value||'';
-    return payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym));
+    return payrollEmployees().filter(e=>employeeInPayrollMonth(e,ym)&&(!q||[e.fullname,e.empcode].some(v=>String(v||'').toLowerCase().includes(q)))&&payProjOk(e,ym,pf)&&(!rf||String(e.region||'')===rf)&&payPostOk(e,ym)&&payStatusOk(e,ym));
   }
   function paySelRefresh(){
     const tbl=document.querySelector('.payroll-statement-table'); if(tbl) tbl.classList.toggle('pay-select-mode',paySelMode);
