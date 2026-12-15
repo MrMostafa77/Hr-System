@@ -1542,7 +1542,9 @@
           <div class="payroll-filter-group"><label>المشروع</label><select id="bankProject"><option value="">كل المشاريع</option></select></div>
           <div class="payroll-filter-group"><label>المنطقة</label><select id="bankRegion"><option value="">كل المناطق</option></select></div>
           <div class="payroll-filter-group"><label>حالة الصرف</label><select id="bankPaidFilter"><option value="">الكل</option><option value="paid">تم الصرف فقط</option><option value="unpaid">مرحّل ولم يُصرف فقط</option><option value="returned">مرتد فقط</option><option value="pending">يحتاج صرف (مرتد + لم يُصرف)</option></select></div>
+          <div class="payroll-filter-group"><label>الدفعة</label><select id="bankBatchFilter"><option value="">كل الدفعات</option></select></div>
           <span class="pill pill-gray" id="bankCount">0 موظف</span>
+          <button type="button" class="btn" id="bankMergeBtn" title="تجميع كل من له اسم متشابه أو آيبان متشابه في سطر واحد (مجموع المبالغ)">تجميع الأسماء/الآيبانات: معطّل</button>
           <button class="btn btn-primary" id="bankDownloadBtn" title="تنزيل الكشف المعروض بصيغة ملف دفع الرواتب لمصرف الراجحي">تنزيل Excel (الراجحي)</button>
           <button class="btn" id="bankPrintBtn">طباعة</button>
         </div>
@@ -1687,7 +1689,7 @@
 <script src="js/access.js?v=20261109c" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261215c" defer></script>
+<script src="js/app.js?v=20261215d" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){

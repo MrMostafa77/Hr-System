@@ -4599,7 +4599,7 @@
     try{ renderReports(); }catch(_){}
   }
   /* ===== صفحة كشف البنك: المرحَّلون فقط + فلاتر + إجمالي متغير ===== */
-  const bankState={month:'',q:'',project:'',region:'',paid:''};   // paid: ''=الكل | 'paid'=تم الصرف | 'unpaid'=مرحّل ولم يُصرف
+  const bankState={month:'',q:'',project:'',region:'',paid:'',batch:'',merge:false};   // paid: ''=الكل | 'paid'=تم الصرف | 'unpaid'=مرحّل ولم يُصرف
   const bankSel={mode:'',ids:new Set()};   // mode: ''|'pay'|'unpay'
   const bankNum=n=>'SAR '+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   function bankMonths(){ return Object.keys(payrollRecords||{}).filter(ym=>/^\d{4}-\d{2}$/.test(ym)&&Object.values(payrollRecords[ym]||{}).some(r=>r&&r.bank)).sort().reverse(); }
@@ -4614,13 +4614,17 @@
     return out.sort((a,b)=>String(a.empno).localeCompare(String(b.empno),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar'));
   }
   function bankPaidMatch(x){ const f=bankState.paid; return !f||(f==='paid'?(x.paid&&!x.returned):f==='unpaid'?!x.paid:f==='returned'?x.returned:f==='pending'?(!x.paid||x.returned):true); }
+  function bankBatchMatch(x){ const f=bankState.batch; if(!f) return true; if(f==='__none') return !x.paid; return !!x.paid && String(x.batch||1)===f; }
+  function bankBatchCell(x){ if(x.mergedN){ return x.batchAll?escapeHtml(x.batchAll):'—'; } return x.paid?escapeHtml(String(x.batch||1)):'—'; }
   function bankStatusHtml(x){
+    if(x.partial&&!x.returned) return `<b class="bk-ret-tag" style="color:#b54708">جزئي</b><br><small>${x.partial}</small>`;
     const rc=x.retCount?`<br><small class="bk-ret-count">ارتد ${x.retCount} مرة</small>`:'';
     if(x.returned) return `<b class="bk-ret-tag">⚠ مرتد</b><br>${escapeHtml(fmtDMY(String(x.retAt).slice(0,10)))}${x.retReason?`<br><small>${escapeHtml(x.retReason)}</small>`:''}${rc}`;
     if(x.paid) return `<b class="bk-paid-tag">✓ تم الصرف</b> <small>(دفعة ${x.batch||1})</small><br>${escapeHtml(fmtDMY(String(x.paidAt).slice(0,10)))}${rc}`;
     return '—'+rc;
   }
   function bankActionsHtml(x){
+    if(x.mergedN) return '<small class="bk-small">مجمّع</small>';
     const id=escapeAttr(x.id), unpay=`<button type="button" class="btn btn-sm" data-bank-unpay="${id}" title="يفتح التعديل على مسير الموظف من جديد">إلغاء الصرف</button>`;
     if(x.returned) return `<button type="button" class="btn btn-sm btn-primary" data-bank-repay="${id}" title="تسجيل إعادة صرف الراتب في دفعة جديدة">تم إعادة الصرف</button> ${unpay}`;
     if(x.paid) return `<button type="button" class="btn btn-sm" data-bank-return="${id}" title="البنك رفض/أرجع هذا الراتب">مرتد</button> ${unpay}`;
@@ -4628,17 +4632,49 @@
   }
   function bankFilteredRows(){
     const q=bankState.q.trim().toLowerCase();
-    return bankPostedRows(bankState.month).filter(x=>(!bankState.project||x.project===bankState.project)&&(!bankState.region||x.region===bankState.region)&&bankPaidMatch(x)&&(!q||[x.name,x.guard,x.iban,x.idnum,x.empno].some(v=>String(v||'').toLowerCase().includes(q))));
+    return bankPostedRows(bankState.month).filter(x=>(!bankState.project||x.project===bankState.project)&&(!bankState.region||x.region===bankState.region)&&bankPaidMatch(x)&&bankBatchMatch(x)&&(!q||[x.name,x.guard,x.iban,x.idnum,x.empno].some(v=>String(v||'').toLowerCase().includes(q))));
   }
+  // تجميع الأسماء/الآيبانات: كل من يشترك في آيبان أو اسم المستفيد يُجمع في سطر واحد (المبالغ مجمّعة)
+  function bankMergeRows(rows){
+    const par=rows.map((_,i)=>i), find=i=>par[i]===i?i:(par[i]=find(par[i]));
+    const un=(a,b)=>{ a=find(a); b=find(b); if(a!==b) par[b]=a; };
+    const nk=v=>normalizeArabicSearch(String(v||'')).replace(/\s+/g,' ').trim();
+    const byKey=new Map();
+    rows.forEach((x,i)=>{
+      [x.iban?'i:'+x.iban:'', nk(x.name)?'n:'+nk(x.name):''].filter(Boolean).forEach(k=>{
+        if(byKey.has(k)) un(byKey.get(k),i); else byKey.set(k,i);
+      });
+    });
+    const groups=new Map(); rows.forEach((x,i)=>{ const r=find(i); if(!groups.has(r)) groups.set(r,[]); groups.get(r).push(x); });
+    const uniq=a=>[...new Set(a.filter(v=>String(v||'').trim()!==''))];
+    return [...groups.values()].map(g=>{
+      if(g.length===1) return g[0];
+      const f=g[0], paidN=g.filter(x=>x.paid&&!x.returned).length, retN=g.filter(x=>x.returned).length;
+      const sum=k=>r2(g.reduce((t,x)=>t+(Number(x[k])||0),0));
+      const batches=uniq(g.filter(x=>x.paid).map(x=>String(x.batch||1))).sort((a,b)=>Number(a)-Number(b));
+      return {...f,
+        id:g.map(x=>x.id).join(','), ids:g.map(x=>x.id), mergedN:g.length, delegated:false,
+        guard:uniq(g.map(x=>x.guard)).join('، '), name:f.name, iban:uniq(g.map(x=>x.iban))[0]||'',
+        empnoAll:uniq(g.map(x=>x.empno)).join('، '), idnum:uniq(g.map(x=>x.idnum))[0]||'',
+        job:uniq(g.map(x=>x.job)).join('، '), project:uniq(g.map(x=>x.project)).join('، '), region:uniq(g.map(x=>x.region)).join('، '),
+        total:sum('total'), basic:sum('basic'), housing:sum('housing'), other:sum('other'), ded:sum('ded'),
+        paid:g.every(x=>x.paid), paidAt:g.map(x=>x.paidAt).filter(Boolean).sort().pop()||'', returned:retN>0,
+        retAt:(g.find(x=>x.returned)||{}).retAt||'', retReason:(g.find(x=>x.returned)||{}).retReason||'',
+        batch:batches[batches.length-1]||'', batchAll:batches.join('، '), retCount:g.reduce((t,x)=>t+(Number(x.retCount)||0),0),
+        partial:(paidN>0&&paidN<g.length&&!retN)?`${paidN} من ${g.length} مصروف`:''
+      };
+    });
+  }
+  function bankDisplayRows(){ const raw=bankFilteredRows(); return bankState.merge?bankMergeRows(raw):raw; }
   function bankTotals(rows){ const t={total:0,basic:0,housing:0,other:0,ded:0}; rows.forEach(x=>{ Object.keys(t).forEach(k=>{ t[k]+=Number(x[k])||0; }); }); Object.keys(t).forEach(k=>{ t[k]=r2(t[k]); }); return t; }
   function bankSheetHtml(rows,forPrint){
     const t=bankTotals(rows), act=!forPrint&&pdrCanFinance(), selOn=act&&!!bankSel.mode;
     const heads=[['Employee IBAN','أيبان الموظف'],['Employee Name','إسم الموظف'],['Employee Number','الرقم الوظيفي'],['ID Number','رقم الهوية'],['Total Salary','الراتب الإجمالي'],['Basic Salary','الراتب الأساسي'],['Housing Allowance','بدل السكن'],['Other Earnings','بدلات أخرى'],['Deductions','الخصومات'],['Employee Remarks','ملاحظات الموظف'],['Employee Job Title','الوظيفة']];
-    const body=rows.map((x,i)=>{ const paid=!!x.paid, elig=bankEligible(x); return `<tr${x.returned?' class="bk-returned"':paid?' class="bk-paid"':''}>${selOn?(elig?`<td class="no-print"><input type="checkbox" data-bank-sel="${escapeAttr(x.id)}" ${bankSel.ids.has(String(x.id))?'checked':''}></td>`:'<td class="no-print"></td>'):''}<td class="bk-ltr">${x.iban?escapeHtml(x.iban):'<span class="bk-warn">بدون آيبان</span>'}</td><td class="bk-name">${escapeHtml(x.name||'—')}${x.delegated&&x.guard&&x.guard!==x.name?`<br><small class="bk-small">تفويض عن: ${escapeHtml(x.guard)}</small>`:''}</td><td class="bk-num">${escapeHtml(x.empno||String(i+1))}</td><td class="bk-num">${escapeHtml(x.idnum||'')}</td><td class="bk-num bk-total">${bankNum(x.total)}</td><td class="bk-num">${bankNum(x.basic)}</td><td class="bk-num">${bankNum(x.housing)}</td><td class="bk-num">${bankNum(x.other)}</td><td class="bk-num">${bankNum(x.ded)}</td><td>${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.job||'')}</td><td class="bk-small">${x.at?escapeHtml(fmtDMY(String(x.at).slice(0,10))):''}</td><td class="bk-small">${bankStatusHtml(x)}</td><td>${escapeHtml(x.project||'—')}</td>${act?`<td class="no-print">${bankActionsHtml(x)}</td>`:''}</tr>`}).join('');
+    const body=rows.map((x,i)=>{ const paid=!!x.paid, elig=bankEligible(x); return `<tr${x.returned?' class="bk-returned"':paid?' class="bk-paid"':''}>${selOn?(elig?`<td class="no-print"><input type="checkbox" data-bank-sel="${escapeAttr(x.id)}" ${bankSel.ids.has(String(x.id))?'checked':''}></td>`:'<td class="no-print"></td>'):''}<td class="bk-ltr">${x.iban?escapeHtml(x.iban):'<span class="bk-warn">بدون آيبان</span>'}</td><td class="bk-name">${escapeHtml(x.name||'—')}${x.delegated&&x.guard&&x.guard!==x.name?`<br><small class="bk-small">تفويض عن: ${escapeHtml(x.guard)}</small>`:''}${x.mergedN?`<br><small class="bk-small">مجمّع من ${x.mergedN}: ${escapeHtml(x.guard)}</small>`:''}</td><td class="bk-num">${escapeHtml(x.empnoAll||x.empno||String(i+1))}</td><td class="bk-num">${escapeHtml(x.idnum||'')}</td><td class="bk-num bk-total">${bankNum(x.total)}</td><td class="bk-num">${bankNum(x.basic)}</td><td class="bk-num">${bankNum(x.housing)}</td><td class="bk-num">${bankNum(x.other)}</td><td class="bk-num">${bankNum(x.ded)}</td><td>${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.job||'')}</td><td class="bk-small">${x.at?escapeHtml(fmtDMY(String(x.at).slice(0,10))):''}</td><td class="bk-small">${bankStatusHtml(x)}</td><td class="bk-num">${bankBatchCell(x)}</td><td>${escapeHtml(x.project||'—')}</td>${act?`<td class="no-print">${bankActionsHtml(x)}</td>`:''}</tr>`}).join('');
     return `<div class="bank-sheet"><div class="bank-banner"><b>ARB WPS Payroll Payments File</b><span>ملف دفع الرواتب لمصرف الراجحي</span></div>
-      <div class="table-wrap"><table class="bank-table"><thead><tr>${selOn?'<th class="no-print"></th>':''}${heads.map(h=>`<th><b>${h[0]}</b><span>${h[1]}</span></th>`).join('')}<th><b>Posted</b><span>تاريخ الترحيل</span></th><th><b>Payment</b><span>حالة الصرف</span></th><th><b>Project</b><span>المشروع</span></th>${act?'<th class="no-print"></th>':''}</tr></thead>
-      <tbody>${body||`<tr><td colspan="${(act?15:14)+(selOn?1:0)}" class="empty-note">لا يوجد موظفون مرحّلون مطابقون للفلاتر.</td></tr>`}</tbody>
-      <tfoot><tr class="bank-foot"><td colspan="${4+(selOn?1:0)}">الإجمالي — ${rows.length} موظف</td><td class="bk-num bk-total">${bankNum(t.total)}</td><td class="bk-num">${bankNum(t.basic)}</td><td class="bk-num">${bankNum(t.housing)}</td><td class="bk-num">${bankNum(t.other)}</td><td class="bk-num">${bankNum(t.ded)}</td><td colspan="${act?6:5}"></td></tr></tfoot></table></div></div>`;
+      <div class="table-wrap"><table class="bank-table"><thead><tr>${selOn?'<th class="no-print"></th>':''}${heads.map(h=>`<th><b>${h[0]}</b><span>${h[1]}</span></th>`).join('')}<th><b>Posted</b><span>تاريخ الترحيل</span></th><th><b>Payment</b><span>حالة الصرف</span></th><th><b>Batch</b><span>الدفعة</span></th><th><b>Project</b><span>المشروع</span></th>${act?'<th class="no-print"></th>':''}</tr></thead>
+      <tbody>${body||`<tr><td colspan="${(act?16:15)+(selOn?1:0)}" class="empty-note">لا يوجد موظفون مرحّلون مطابقون للفلاتر.</td></tr>`}</tbody>
+      <tfoot><tr class="bank-foot"><td colspan="${4+(selOn?1:0)}">الإجمالي — ${rows.length} ${bankState.merge?'سطر (مجمّع)':'موظف'}</td><td class="bk-num bk-total">${bankNum(t.total)}</td><td class="bk-num">${bankNum(t.basic)}</td><td class="bk-num">${bankNum(t.housing)}</td><td class="bk-num">${bankNum(t.other)}</td><td class="bk-num">${bankNum(t.ded)}</td><td colspan="${act?7:6}"></td></tr></tfoot></table></div></div>`;
   }
   function renderBankReport(){
     const out=document.getElementById('bankOutput'); if(!out) return;
@@ -4654,12 +4690,23 @@
     rsel.innerHTML='<option value="">كل المناطق</option>'+regs.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join(''); rsel.value=bankState.region;
     if(qin&&qin.value!==bankState.q) qin.value=bankState.q;
     { const ps=document.getElementById('bankPaidFilter'); if(ps&&ps.value!==bankState.paid) ps.value=bankState.paid; }
-    const rows=bankFilteredRows(), t=bankTotals(rows);
-    { const vis=new Set(rows.map(x=>String(x.id))); [...bankSel.ids].forEach(id=>{ if(!vis.has(id)) bankSel.ids.delete(id); }); }
-    const bSum=a=>r2(a.reduce((q,x)=>q+(Number(x.total)||0),0)), bOk=rows.filter(x=>x.paid&&!x.returned), bRt=rows.filter(x=>x.returned), bUn=rows.filter(x=>!x.paid);
-    const cnt=document.getElementById('bankCount'); if(cnt) cnt.textContent=`${rows.length} من ${all.length} موظف`;
+    { const bs=document.getElementById('bankBatchFilter');
+      if(bs){
+        const bm=new Map(); all.forEach(x=>{ if(x.paid){ const k=String(x.batch||1); const o=bm.get(k)||{n:0,at:''}; o.n++; if(!o.at||String(x.paidAt)<o.at) o.at=String(x.paidAt||''); bm.set(k,o); } });
+        const ks=[...bm.keys()].sort((a,b)=>Number(a)-Number(b));
+        if(bankState.batch&&bankState.batch!=='__none'&&!bm.has(bankState.batch)) bankState.batch='';
+        bs.innerHTML='<option value="">كل الدفعات</option>'+ks.map(k=>`<option value="${escapeAttr(k)}">دفعة ${escapeHtml(k)}${bm.get(k).at?' — '+escapeHtml(fmtDMY(bm.get(k).at.slice(0,10))):''} (${bm.get(k).n})</option>`).join('')+'<option value="__none">غير مصروف (بدون دفعة)</option>';
+        bs.value=bankState.batch;
+      }
+      const mb=document.getElementById('bankMergeBtn');
+      if(mb){ mb.textContent='تجميع الأسماء/الآيبانات: '+(bankState.merge?'مفعّل':'معطّل'); mb.classList.toggle('btn-primary',bankState.merge); }
+    }
+    const rawRows=bankFilteredRows(), t=bankTotals(rawRows), rows=bankState.merge?bankMergeRows(rawRows):rawRows;
+    { const vis=new Set(rawRows.map(x=>String(x.id))); [...bankSel.ids].forEach(id=>{ if(!vis.has(id)) bankSel.ids.delete(id); }); }
+    const bSum=a=>r2(a.reduce((q,x)=>q+(Number(x.total)||0),0)), bOk=rawRows.filter(x=>x.paid&&!x.returned), bRt=rawRows.filter(x=>x.returned), bUn=rawRows.filter(x=>!x.paid);
+    const cnt=document.getElementById('bankCount'); if(cnt) cnt.textContent=bankState.merge?`${rows.length} سطر مجمّع (${rawRows.length} موظف من ${all.length})`:`${rows.length} من ${all.length} موظف`;
     if(!months.length){ out.innerHTML='<div class="empty-note">لا توجد رواتب مرحّلة بعد. من «تقارير الرواتب» اضغط «ترحيل الرواتب كلها» أو «ترحيل موظفين معينين» وستظهر هنا.</div>'; return; }
-    out.innerHTML=`<div class="bank-summary"><div><small>عدد الموظفين</small><b>${rows.length}</b></div><div class="main"><small>إجمالي الرواتب (Total Salary)</small><b>${bankNum(t.total)}</b></div><div><small>الأساسي</small><b>${bankNum(t.basic)}</b></div><div><small>بدل السكن</small><b>${bankNum(t.housing)}</b></div><div><small>بدلات أخرى</small><b>${bankNum(t.other)}</b></div><div><small>الخصومات</small><b>${bankNum(t.ded)}</b></div><div class="bk-sum-ok"><small>مصروف فعلًا (${bOk.length})</small><b>${bankNum(bSum(bOk))}</b></div><div class="${bRt.length?'bk-sum-ret':''}"><small>مرتد — يحتاج إعادة صرف (${bRt.length})</small><b>${bankNum(bSum(bRt))}</b></div><div><small>لم يُصرف بعد (${bUn.length})</small><b>${bankNum(bSum(bUn))}</b></div></div>`+bankSheetHtml(rows,false);
+    out.innerHTML=`<div class="bank-summary"><div><small>عدد الموظفين</small><b>${rawRows.length}</b></div><div class="main"><small>إجمالي الرواتب (Total Salary)</small><b>${bankNum(t.total)}</b></div><div><small>الأساسي</small><b>${bankNum(t.basic)}</b></div><div><small>بدل السكن</small><b>${bankNum(t.housing)}</b></div><div><small>بدلات أخرى</small><b>${bankNum(t.other)}</b></div><div><small>الخصومات</small><b>${bankNum(t.ded)}</b></div><div class="bk-sum-ok"><small>مصروف فعلًا (${bOk.length})</small><b>${bankNum(bSum(bOk))}</b></div><div class="${bRt.length?'bk-sum-ret':''}"><small>مرتد — يحتاج إعادة صرف (${bRt.length})</small><b>${bankNum(bSum(bRt))}</b></div><div><small>لم يُصرف بعد (${bUn.length})</small><b>${bankNum(bSum(bUn))}</b></div></div>`+bankSheetHtml(rows,false);
     bankSelRefresh();
   }
   /* ===== الصرف على دفعات + الارتداد (المرتد يبقى مسيره مقفولًا حتى إعادة الصرف أو إلغاء الصرف) ===== */
@@ -4715,6 +4762,7 @@
   }
   function bankStartSel(mode){
     if(!pdrCanFinance()){ showToast('هذه العملية تحتاج صلاحية المالية'); return; }
+    if(bankState.merge){ showToast('أوقف «تجميع الأسماء/الآيبانات» أولًا لاختيار موظفين بعينهم'); return; }
     bankSel.mode=(bankSel.mode===mode)?'':mode; bankSel.ids.clear(); renderBankReport();
   }
   document.getElementById('bankPayAllBtn')?.addEventListener('click',()=>bankPayAll(true));
@@ -4770,16 +4818,18 @@
   document.getElementById('bankProject')?.addEventListener('change',e=>{ bankState.project=e.target.value; renderBankReport(); });
   document.getElementById('bankRegion')?.addEventListener('change',e=>{ bankState.region=e.target.value; renderBankReport(); });
   document.getElementById('bankPaidFilter')?.addEventListener('change',e=>{ bankState.paid=e.target.value; renderBankReport(); });
+  document.getElementById('bankBatchFilter')?.addEventListener('change',e=>{ bankState.batch=e.target.value; renderBankReport(); });
+  document.getElementById('bankMergeBtn')?.addEventListener('click',()=>{ bankState.merge=!bankState.merge; if(bankState.merge){ bankSel.mode=''; bankSel.ids.clear(); } renderBankReport(); });
   document.getElementById('bankSearch')?.addEventListener('input',e=>{ bankState.q=e.target.value; const pos=e.target.selectionStart; renderBankReport(); const el=document.getElementById('bankSearch'); if(el){ el.focus(); try{el.setSelectionRange(pos,pos);}catch(_){} } });
   document.getElementById('bankDownloadBtn')?.addEventListener('click',async()=>{
     if(!pdrCanFinance()){ showToast('تنزيل كشف البنك يحتاج صلاحية المالية'); return; }
-    const rows=bankFilteredRows(); if(!rows.length){ showToast('لا توجد بيانات لتنزيلها'); return; }
-    const filtered=bankState.project||bankState.region||bankState.paid||bankState.q.trim();
+    const rows=bankDisplayRows(); if(!rows.length){ showToast('لا توجد بيانات لتنزيلها'); return; }
+    const filtered=bankState.project||bankState.region||bankState.paid||bankState.batch||bankState.merge||bankState.q.trim();
     await bankDownloadRows(rows,`ملف_دفع_الرواتب_الراجحي_${monthLabel(bankState.month).replace(/\s+/g,'_')}${filtered?'_مفلتر':''}.xlsx`);
     showToast(`تم تنزيل ${rows.length} موظف`);
   });
   document.getElementById('bankPrintBtn')?.addEventListener('click',()=>{
-    const rows=bankFilteredRows(); if(!rows.length){ showToast('لا توجد بيانات للطباعة'); return; }
+    const rows=bankDisplayRows(); if(!rows.length){ showToast('لا توجد بيانات للطباعة'); return; }
     const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
     w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف البنك — ${escapeHtml(monthLabel(bankState.month))}</title><style>body{font-family:Arial,Tahoma,sans-serif;margin:14px;color:#111}.bank-banner{background:#0a3fcc;color:#fff;text-align:center;padding:12px;font-size:16px}.bank-banner b,.bank-banner span{display:block}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:0}th,td{border:1px solid #bbb;padding:5px 6px;text-align:center}th{background:#dce6f5}th b,th span{display:block}.bk-total{background:#e6e6e6;font-weight:700}.bank-foot td{font-weight:700;background:#f2f4f8}.no-print{display:none}@page{size:A4 landscape;margin:8mm}</style></head><body>${bankSheetHtml(rows,true)}</body></html>`);
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
