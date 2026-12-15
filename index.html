@@ -692,6 +692,8 @@
         <div class="att-toolbar payroll-toolbar" style="margin-bottom:10px">
           <div class="payroll-filter-group"><label>الشهر</label><select id="penFilterMonth"><option value="">كل الأشهر</option></select></div>
           <div class="payroll-filter-group"><label>المشروع</label><select id="penFilterProject"><option value="">كل المشاريع</option></select></div>
+          <div class="payroll-filter-group"><label>حالة الموظف</label><select id="penFilterStatus"><option value="">كل الحالات</option></select></div>
+          <div class="payroll-filter-group"><label>بحث بالاسم</label><input type="search" id="penFilterSearch" placeholder="اسم الموظف أو رقمه"></div>
           <span class="pill pill-gray" id="penFilterCount">0 إجراء</span>
         </div>
         <div class="table-wrap"><table><thead><tr><th>الموظف</th><th>المشروع</th><th>التاريخ</th><th>الإجراء</th><th>السبب</th><th>الأيام</th><th>المبلغ (ريال)</th><th>ملاحظات</th><th></th></tr></thead><tbody id="penaltyTableBody"></tbody></table></div>
@@ -722,7 +724,7 @@
           <div class="field full" style="flex-direction:row;gap:8px;flex-wrap:wrap;"><button type="submit" class="btn btn-primary btn-sm">حفظ التغطية</button><button type="button" class="btn btn-sm" id="covSaveNewBtn">حفظ وإضافة جديدة</button><button type="button" class="btn btn-sm" id="covResetBtn">إضافة جديدة</button></div>
         </form>
       </div>
-      <div class="filters"><select id="covFilterStatus"><option value="">كل الحالات</option></select><div style="margin-inline-start:auto;font-size:13px;color:var(--ink-soft);">إجمالي المستحقات: <b class="mono" id="covTotal">0</b> ﷼</div></div>
+      <div class="filters" style="flex-wrap:wrap;gap:8px"><select id="covFilterMonth"><option value="">كل الأشهر</option></select><select id="covFilterProject"><option value="">كل المشاريع</option></select><select id="covFilterStatus" title="حالة التغطية"><option value="">كل حالات التغطية</option></select><select id="covFilterEmpStatus" title="حالة الموظف القائم بالتغطية"><option value="">كل حالات الموظف</option></select><input type="search" id="covFilterSearch" placeholder="بحث باسم الحارس القائم أو الغائب"><div style="margin-inline-start:auto;font-size:13px;color:var(--ink-soft);">إجمالي المستحقات: <b class="mono" id="covTotal">0</b> ﷼</div></div>
       <div class="table-wrap"><table class="cov-table"><thead><tr><th>الحارس المغطّي</th><th>الوردية</th><th>الموقع</th><th>التاريخ</th><th>الحارس الغائب</th><th>الحالة</th><th>المخالفة والخصم على الغائب</th><th>المستحق</th><th>السداد</th><th>صاحب الحساب</th><th>البنك</th><th>رقم الحساب</th><th class="no-print"></th></tr></thead><tbody id="covTableBody"></tbody></table></div>
     </section>
 
@@ -1683,7 +1685,7 @@
 <script src="js/access.js?v=20261109c" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261214a" defer></script>
+<script src="js/app.js?v=20261215a" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){

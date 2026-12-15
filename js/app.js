@@ -4427,6 +4427,16 @@
     const cols=monthCols(ym), a=cols.length?cols[0].iso:'', b=cols.length?cols[cols.length-1].iso:'';
     return empStatusPeriods(e).filter(p=>(!a||!p.to||p.to>=a) && (!p.from||!b||stEff(p)<=b)).map(p=>p.k);
   }
+  // فلتر حالة الموظف لتبويبات أخرى: الحالات التي تمس شهر السجل؛ بلا موظف/بلا حالة = على رأس العمل
+  function recEmpStatusOk(emp,ym,f){
+    if(!f) return true;
+    const ks=emp?payStatusKeys(emp,ym):[]; return f==='__duty'?!ks.length:ks.includes(f);
+  }
+  function fillEmpStatusFilter(id){
+    const sel=document.getElementById(id); if(!sel||sel.dataset.ready) return;
+    sel.innerHTML='<option value="">'+(id==='covFilterEmpStatus'?'كل حالات الموظف':'كل الحالات')+'</option><option value="__duty">على رأس العمل</option>'+EMP_STATUS_LIST.map(x=>`<option value="${escapeAttr(x.k)}">${escapeHtml(x.label)}</option>`).join('');
+    sel.dataset.ready='1';
+  }
   function payStatusOk(e,ym){
     const f=document.getElementById('payrollStatusFilter')?.value||''; if(!f) return true;
     const ks=payStatusKeys(e,ym); return f==='__duty'?!ks.length:ks.includes(f);
@@ -6289,6 +6299,8 @@
 
   document.getElementById('penFilterMonth')?.addEventListener('change',()=>renderPenalties());
   document.getElementById('penFilterProject')?.addEventListener('change',()=>renderPenalties());
+  document.getElementById('penFilterStatus')?.addEventListener('change',()=>renderPenalties());
+  document.getElementById('penFilterSearch')?.addEventListener('input',()=>renderPenalties());
   function renderPenalties(){
     if($a('p_project')){ actRefreshProjects(); actRefreshEmps(); actRefreshTypes(); actUpdateCalc(); }
     const body = document.getElementById('penaltyTableBody');
@@ -6303,9 +6315,18 @@
       fpSel.innerHTML='<option value="">كل المشاريع</option>'+projs.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
       fmSel.value=months.includes(mv)?mv:''; fpSel.value=projs.includes(pv)?pv:'';
     }
-    const fM=fmSel?.value||'', fP=fpSel?.value||'';
-    const sorted = penalties.filter(p=>(!fM||String(p.date||'').slice(0,7)===fM)&&(!fP||penProj(p)===fP)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-    { const c=document.getElementById('penFilterCount'); if(c) c.textContent=(fM||fP)?`${sorted.length} من ${penalties.length} إجراء`:`${sorted.length} إجراء`; }
+    fillEmpStatusFilter('penFilterStatus');
+    const fM=fmSel?.value||'', fP=fpSel?.value||'', fS=document.getElementById('penFilterStatus')?.value||'';
+    const fQ=normalizeArabicSearch(document.getElementById('penFilterSearch')?.value||'');
+    const sorted = penalties.filter(p=>{
+      if(fM&&String(p.date||'').slice(0,7)!==fM) return false;
+      if(fP&&penProj(p)!==fP) return false;
+      const emp=employees.find(e=>e.id===p.empId);
+      if(fQ && !normalizeArabicSearch([emp?.fullname,emp?.empcode].join(' ')).includes(fQ)) return false;
+      if(fS && !recEmpStatusOk(emp,String(p.date||'').slice(0,7),fS)) return false;
+      return true;
+    }).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    { const c=document.getElementById('penFilterCount'); if(c) c.textContent=(fM||fP||fS||fQ)?`${sorted.length} من ${penalties.length} إجراء`:`${sorted.length} إجراء`; }
     body.innerHTML = sorted.map(p=>{
       const emp = employees.find(e=>e.id===p.empId);
       const pcode = penRecCode(p);
@@ -6325,7 +6346,7 @@
         <td>${escapeHtml(p.notes||'')}</td>
         <td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-show="${p.id}" title="عرض الإجراء">عرض</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${p.id}" title="حذف">✕</button>${p.batchId?` <button class="btn btn-sm btn-ghost btn-danger" data-delbatch="${escapeAttr(p.batchId)}" title="حذف كل إجراءات هذه الدفعة المجمعة">حذف الدفعة</button>`:''}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="9" class="empty-note">'+((fM||fP)?'لا توجد إجراءات مطابقة للفلتر.':'لا توجد جزاءات مسجلة.')+'</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="empty-note">'+((fM||fP||fS||fQ)?'لا توجد إجراءات مطابقة للفلتر.':'لا توجد جزاءات مسجلة.')+'</td></tr>';
     body.querySelectorAll('[data-show]').forEach(btn=>btn.addEventListener('click',()=>{
       const p=penalties.find(x=>x.id===btn.dataset.show); const emp=p&&employees.find(e=>e.id===p.empId);
       if(!emp){ showToast('الموظف غير موجود'); return; }
@@ -6422,7 +6443,7 @@
       sel.dataset.ready='1';
     }
     if(fil && !fil.dataset.ready){
-      fil.innerHTML='<option value="">كل الحالات</option>'+COV_STATUS_CODES.map(k=>`<option value="${escapeAttr(k)}">${escapeHtml(covStatusLabel(k))}</option>`).join('');
+      fil.innerHTML='<option value="">كل حالات التغطية</option>'+COV_STATUS_CODES.map(k=>`<option value="${escapeAttr(k)}">${escapeHtml(covStatusLabel(k))}</option>`).join('');
       fil.dataset.ready='1';
     }
   }
@@ -6591,7 +6612,29 @@
     settings.coverageShifts=coverageShifts().concat(value).filter((x,i,a)=>a.indexOf(x)===i);
     saveCoverageSettings(); renderCoverageShiftOptions(value); showToast('تمت إضافة الوردية');
   }
+  // فلاتر التغطيات الجديدة (شهر/مشروع/اسم/حالة الموظف القائم بالتغطية) — تُطبَّق على العرض والمحضر والتصدير
+  function covPassFilters(c){
+    const g=id=>document.getElementById(id)?.value||'';
+    const fM=g('covFilterMonth'), fP=g('covFilterProject'), fS=g('covFilterEmpStatus'), fQ=normalizeArabicSearch(g('covFilterSearch'));
+    const ym=String(c.date||'').slice(0,7);
+    if(fM&&ym!==fM) return false;
+    if(fP&&String(c.location||'').trim()!==fP) return false;
+    if(fQ && !normalizeArabicSearch([c.guardName,c.absentName,c.absent].join(' ')).includes(fQ)) return false;
+    if(fS){ const emp=c.guardType==='manual'?null:employees.find(e=>String(e.id)===String(c.guardId)); if(!recEmpStatusOk(emp,ym,fS)) return false; }
+    return true;
+  }
+  function renderCoverageFilterOptions(){
+    fillEmpStatusFilter('covFilterEmpStatus');
+    const fm=document.getElementById('covFilterMonth'), fp=document.getElementById('covFilterProject'); if(!fm||!fp) return;
+    const mv=fm.value, pv=fp.value, base=coverage.filter(c=>!covIsSupport(c));
+    const months=[...new Set(base.map(c=>String(c.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+    const projs=[...new Set(base.map(c=>String(c.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    fm.innerHTML='<option value="">كل الأشهر</option>'+months.map(m=>`<option value="${escapeAttr(m)}">${escapeHtml(monthLabel(m))}</option>`).join('');
+    fp.innerHTML='<option value="">كل المشاريع</option>'+projs.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
+    fm.value=months.includes(mv)?mv:''; fp.value=projs.includes(pv)?pv:'';
+  }
   function renderCoverage(){
+    renderCoverageFilterOptions();
     renderCoverageGuardOptions(document.getElementById('c_guard')?.value||'');
     renderCoverageAbsentOptions(document.getElementById('c_absent')?.value||'');
     renderCoverageShiftOptions(document.getElementById('c_shift')?.value||'');
@@ -6599,6 +6642,7 @@
     const fs=document.getElementById('covFilterStatus').value;
     let list=[...coverage].filter(c=>!covIsSupport(c)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
     if(fs)list=list.filter(c=>covStatusCode(c.status)===fs);
+    list=list.filter(covPassFilters);
     const body=document.getElementById('covTableBody');
     body.innerHTML=list.map(c=>`<tr><td>${escapeHtml(c.guardName||'')}</td><td>${escapeHtml(c.shift||'')}</td><td>${escapeHtml(c.location||'')}</td><td class="mono">${escapeHtml(c.date||'')}</td><td>${escapeHtml(covAbsentText(c))}</td><td>${escapeHtml(covStatusText(c.status))}</td>${(()=>{const pi=covPenaltyInfo(c);return `<td>${escapeHtml(pi.text)}${pi.sub?`<small class="cov-sub">${escapeHtml(pi.sub)}</small>`:''}</td>`;})()}<td class="mono">${fmt(c.amount)}</td><td><span class="pill ${c.paystatus==='payroll'?'pill-gray':'pill-amber'}">${covPayLabel(c)}</span></td><td>${escapeHtml(c.holder||'')}</td><td>${escapeHtml(c.bank||'')}</td><td class="mono">${escapeHtml(c.accountno||'')}</td><td class="no-print"><div class="cov-actions"><button class="btn btn-sm" data-cov-minute="${c.id}" title="محضر تغطية جاهز للطباعة">محضر</button> <button class="btn btn-sm" data-cov-edit="${c.id}">تعديل</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${c.id}" title="حذف">✕</button></div></td></tr>`).join('')||'<tr><td colspan="13" class="empty-note">لا توجد تغطيات مسجلة.</td></tr>';
     document.getElementById('covTotal').textContent=fmt(list.reduce((sum,c)=>sum+(Number(c.amount)||0),0));
@@ -6622,6 +6666,8 @@
     updateCoverageAmount(false); window.scrollTo({top:0,behavior:'smooth'}); showToast('تم فتح التغطية للتعديل');
   }
   document.getElementById('covFilterStatus').addEventListener('change',renderCoverage);
+  ['covFilterMonth','covFilterProject','covFilterEmpStatus'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderCoverage));
+  document.getElementById('covFilterSearch')?.addEventListener('input',renderCoverage);
   document.getElementById('c_location').addEventListener('change',()=>{renderCoveragePenaltyOptions('',true);});
   document.getElementById('c_status').addEventListener('change',()=>renderCoveragePenaltyOptions('',true));
   document.getElementById('c_penalty').addEventListener('change',updateCoveragePenaltyHint);
@@ -6666,7 +6712,7 @@
   });
   document.getElementById('covExportBtn').addEventListener('click',()=>{
     const headers=['اسم الحارس القائم بالتغطية','الوردية','الموقع','التاريخ','الحارس الغائب','الحالة','المخالفة / الخصم على الغائب','المستحق','السداد','اسم صاحب الحساب','الآيبان','البنك','رقم الحساب','ملاحظات'];
-    const rows=coverage.map(c=>[c.guardName,c.shift,c.location,c.date,c.absentName,covStatusText(c.status),(()=>{const pi=covPenaltyInfo(c);return pi.text+(pi.sub?' — '+pi.sub:'');})(),c.amount,covPayLabel(c),c.holder,c.iban,c.bank,c.accountno,c.notes]); downloadCsv('coverage_export.csv',headers,rows);
+    const rows=coverage.filter(covPassFilters).map(c=>[c.guardName,c.shift,c.location,c.date,c.absentName,covStatusText(c.status),(()=>{const pi=covPenaltyInfo(c);return pi.text+(pi.sub?' — '+pi.sub:'');})(),c.amount,covPayLabel(c),c.holder,c.iban,c.bank,c.accountno,c.notes]); downloadCsv('coverage_export.csv',headers,rows);
   });
   resetCoverageForm();
 
@@ -8189,7 +8235,7 @@
   document.getElementById('covRepSingleBtn')?.addEventListener('click',()=>covOpenMinutes(covReportList(),'single'));
   document.getElementById('covMinuteBtn')?.addEventListener('click',()=>{
     const fs=document.getElementById('covFilterStatus')?.value||'';
-    const list=[...coverage].filter(c=>!covIsSupport(c)&&(!fs||covStatusCode(c.status)===fs)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
+    const list=[...coverage].filter(c=>!covIsSupport(c)&&(!fs||covStatusCode(c.status)===fs)&&covPassFilters(c)).sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')));
     covOpenMinutes(list,'table');
   });
 
