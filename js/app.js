@@ -4427,16 +4427,6 @@
     const cols=monthCols(ym), a=cols.length?cols[0].iso:'', b=cols.length?cols[cols.length-1].iso:'';
     return empStatusPeriods(e).filter(p=>(!a||!p.to||p.to>=a) && (!p.from||!b||stEff(p)<=b)).map(p=>p.k);
   }
-  // فلتر حالة الموظف لتبويبات أخرى: الحالات التي تمس شهر السجل؛ بلا موظف/بلا حالة = على رأس العمل
-  function recEmpStatusOk(emp,ym,f){
-    if(!f) return true;
-    const ks=emp?payStatusKeys(emp,ym):[]; return f==='__duty'?!ks.length:ks.includes(f);
-  }
-  function fillEmpStatusFilter(id){
-    const sel=document.getElementById(id); if(!sel||sel.dataset.ready) return;
-    sel.innerHTML='<option value="">'+(id==='covFilterEmpStatus'?'كل حالات الموظف':'كل الحالات')+'</option><option value="__duty">على رأس العمل</option>'+EMP_STATUS_LIST.map(x=>`<option value="${escapeAttr(x.k)}">${escapeHtml(x.label)}</option>`).join('');
-    sel.dataset.ready='1';
-  }
   function payStatusOk(e,ym){
     const f=document.getElementById('payrollStatusFilter')?.value||''; if(!f) return true;
     const ks=payStatusKeys(e,ym); return f==='__duty'?!ks.length:ks.includes(f);
@@ -6299,7 +6289,7 @@
 
   document.getElementById('penFilterMonth')?.addEventListener('change',()=>renderPenalties());
   document.getElementById('penFilterProject')?.addEventListener('change',()=>renderPenalties());
-  document.getElementById('penFilterStatus')?.addEventListener('change',()=>renderPenalties());
+  ['penFilterStatus','penFilterType'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>renderPenalties()));
   document.getElementById('penFilterSearch')?.addEventListener('input',()=>renderPenalties());
   function renderPenalties(){
     if($a('p_project')){ actRefreshProjects(); actRefreshEmps(); actRefreshTypes(); actUpdateCalc(); }
@@ -6315,18 +6305,27 @@
       fpSel.innerHTML='<option value="">كل المشاريع</option>'+projs.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
       fmSel.value=months.includes(mv)?mv:''; fpSel.value=projs.includes(pv)?pv:'';
     }
-    fillEmpStatusFilter('penFilterStatus');
-    const fM=fmSel?.value||'', fP=fpSel?.value||'', fS=document.getElementById('penFilterStatus')?.value||'';
+    { const stSel=document.getElementById('penFilterStatus'), tySel=document.getElementById('penFilterType');
+      if(stSel&&tySel){
+        const sv=stSel.value, tv=tySel.value;
+        const codes=ATT_CODES.filter(k=>penalties.some(p=>penRecCode(p)===k));
+        const types=[...new Set(penalties.map(p=>String(p.type||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+        stSel.innerHTML='<option value="">كل الحالات</option>'+codes.map(k=>`<option value="${escapeAttr(k)}">${escapeHtml(ATT_CODE_LABELS[k]&&ATT_CODE_LABELS[k]!==k?k+' = '+ATT_CODE_LABELS[k]:k)}</option>`).join('');
+        tySel.innerHTML='<option value="">كل الأسباب</option>'+types.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
+        stSel.value=codes.includes(sv)?sv:''; tySel.value=types.includes(tv)?tv:'';
+      } }
+    const fM=fmSel?.value||'', fP=fpSel?.value||'', fS=document.getElementById('penFilterStatus')?.value||'', fT=document.getElementById('penFilterType')?.value||'';
     const fQ=normalizeArabicSearch(document.getElementById('penFilterSearch')?.value||'');
     const sorted = penalties.filter(p=>{
       if(fM&&String(p.date||'').slice(0,7)!==fM) return false;
       if(fP&&penProj(p)!==fP) return false;
       const emp=employees.find(e=>e.id===p.empId);
       if(fQ && !normalizeArabicSearch([emp?.fullname,emp?.empcode].join(' ')).includes(fQ)) return false;
-      if(fS && !recEmpStatusOk(emp,String(p.date||'').slice(0,7),fS)) return false;
+      if(fS && penRecCode(p)!==fS) return false;
+      if(fT && String(p.type||'').trim()!==fT) return false;
       return true;
     }).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
-    { const c=document.getElementById('penFilterCount'); if(c) c.textContent=(fM||fP||fS||fQ)?`${sorted.length} من ${penalties.length} إجراء`:`${sorted.length} إجراء`; }
+    { const c=document.getElementById('penFilterCount'); if(c) c.textContent=(fM||fP||fS||fT||fQ)?`${sorted.length} من ${penalties.length} إجراء`:`${sorted.length} إجراء`; }
     body.innerHTML = sorted.map(p=>{
       const emp = employees.find(e=>e.id===p.empId);
       const pcode = penRecCode(p);
@@ -6346,7 +6345,7 @@
         <td>${escapeHtml(p.notes||'')}</td>
         <td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-show="${p.id}" title="عرض الإجراء">عرض</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${p.id}" title="حذف">✕</button>${p.batchId?` <button class="btn btn-sm btn-ghost btn-danger" data-delbatch="${escapeAttr(p.batchId)}" title="حذف كل إجراءات هذه الدفعة المجمعة">حذف الدفعة</button>`:''}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="9" class="empty-note">'+((fM||fP||fS||fQ)?'لا توجد إجراءات مطابقة للفلتر.':'لا توجد جزاءات مسجلة.')+'</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="empty-note">'+((fM||fP||fS||fT||fQ)?'لا توجد إجراءات مطابقة للفلتر.':'لا توجد جزاءات مسجلة.')+'</td></tr>';
     body.querySelectorAll('[data-show]').forEach(btn=>btn.addEventListener('click',()=>{
       const p=penalties.find(x=>x.id===btn.dataset.show); const emp=p&&employees.find(e=>e.id===p.empId);
       if(!emp){ showToast('الموظف غير موجود'); return; }
@@ -6615,23 +6614,25 @@
   // فلاتر التغطيات الجديدة (شهر/مشروع/اسم/حالة الموظف القائم بالتغطية) — تُطبَّق على العرض والمحضر والتصدير
   function covPassFilters(c){
     const g=id=>document.getElementById(id)?.value||'';
-    const fM=g('covFilterMonth'), fP=g('covFilterProject'), fS=g('covFilterEmpStatus'), fQ=normalizeArabicSearch(g('covFilterSearch'));
+    const fM=g('covFilterMonth'), fP=g('covFilterProject'), fT=g('covFilterType'), fQ=normalizeArabicSearch(g('covFilterSearch'));
     const ym=String(c.date||'').slice(0,7);
     if(fM&&ym!==fM) return false;
     if(fP&&String(c.location||'').trim()!==fP) return false;
     if(fQ && !normalizeArabicSearch([c.guardName,c.absentName,c.absent].join(' ')).includes(fQ)) return false;
-    if(fS){ const emp=c.guardType==='manual'?null:employees.find(e=>String(e.id)===String(c.guardId)); if(!recEmpStatusOk(emp,ym,fS)) return false; }
+    if(fT && String(c.penaltyType||'').trim()!==fT) return false;
     return true;
   }
   function renderCoverageFilterOptions(){
-    fillEmpStatusFilter('covFilterEmpStatus');
-    const fm=document.getElementById('covFilterMonth'), fp=document.getElementById('covFilterProject'); if(!fm||!fp) return;
+    const fm=document.getElementById('covFilterMonth'), fp=document.getElementById('covFilterProject'), ft=document.getElementById('covFilterType'); if(!fm||!fp||!ft) return;
     const mv=fm.value, pv=fp.value, base=coverage.filter(c=>!covIsSupport(c));
     const months=[...new Set(base.map(c=>String(c.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().reverse();
     const projs=[...new Set(base.map(c=>String(c.location||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
     fm.innerHTML='<option value="">كل الأشهر</option>'+months.map(m=>`<option value="${escapeAttr(m)}">${escapeHtml(monthLabel(m))}</option>`).join('');
     fp.innerHTML='<option value="">كل المشاريع</option>'+projs.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
     fm.value=months.includes(mv)?mv:''; fp.value=projs.includes(pv)?pv:'';
+    const tv=ft.value, types=[...new Set(base.map(c=>String(c.penaltyType||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    ft.innerHTML='<option value="">كل الأسباب</option>'+types.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
+    ft.value=types.includes(tv)?tv:'';
   }
   function renderCoverage(){
     renderCoverageFilterOptions();
@@ -6666,7 +6667,7 @@
     updateCoverageAmount(false); window.scrollTo({top:0,behavior:'smooth'}); showToast('تم فتح التغطية للتعديل');
   }
   document.getElementById('covFilterStatus').addEventListener('change',renderCoverage);
-  ['covFilterMonth','covFilterProject','covFilterEmpStatus'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderCoverage));
+  ['covFilterMonth','covFilterProject','covFilterType'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderCoverage));
   document.getElementById('covFilterSearch')?.addEventListener('input',renderCoverage);
   document.getElementById('c_location').addEventListener('change',()=>{renderCoveragePenaltyOptions('',true);});
   document.getElementById('c_status').addEventListener('change',()=>renderCoveragePenaltyOptions('',true));
