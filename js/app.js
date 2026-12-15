@@ -6287,10 +6287,25 @@
   window.addEventListener('scroll', empCtxClose, true);
   window.addEventListener('resize', empCtxClose);
 
+  document.getElementById('penFilterMonth')?.addEventListener('change',()=>renderPenalties());
+  document.getElementById('penFilterProject')?.addEventListener('change',()=>renderPenalties());
   function renderPenalties(){
     if($a('p_project')){ actRefreshProjects(); actRefreshEmps(); actRefreshTypes(); actUpdateCalc(); }
     const body = document.getElementById('penaltyTableBody');
-    const sorted = [...penalties].sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    // فلاتر الشهر والمشروع (القيم المتاحة من الإجراءات المسجلة نفسها)
+    const fmSel=document.getElementById('penFilterMonth'), fpSel=document.getElementById('penFilterProject');
+    const penProj=p=>String(p.project||employees.find(e=>e.id===p.empId)?.project||'').trim();
+    if(fmSel&&fpSel){
+      const mv=fmSel.value, pv=fpSel.value;
+      const months=[...new Set(penalties.map(p=>String(p.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+      const projs=[...new Set(penalties.map(penProj).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+      fmSel.innerHTML='<option value="">كل الأشهر</option>'+months.map(m=>`<option value="${escapeAttr(m)}">${escapeHtml(monthLabel(m))}</option>`).join('');
+      fpSel.innerHTML='<option value="">كل المشاريع</option>'+projs.map(x=>`<option value="${escapeAttr(x)}">${escapeHtml(x)}</option>`).join('');
+      fmSel.value=months.includes(mv)?mv:''; fpSel.value=projs.includes(pv)?pv:'';
+    }
+    const fM=fmSel?.value||'', fP=fpSel?.value||'';
+    const sorted = penalties.filter(p=>(!fM||String(p.date||'').slice(0,7)===fM)&&(!fP||penProj(p)===fP)).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+    { const c=document.getElementById('penFilterCount'); if(c) c.textContent=(fM||fP)?`${sorted.length} من ${penalties.length} إجراء`:`${sorted.length} إجراء`; }
     body.innerHTML = sorted.map(p=>{
       const emp = employees.find(e=>e.id===p.empId);
       const pcode = penRecCode(p);
@@ -6310,7 +6325,7 @@
         <td>${escapeHtml(p.notes||'')}</td>
         <td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-show="${p.id}" title="عرض الإجراء">عرض</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${p.id}" title="حذف">✕</button>${p.batchId?` <button class="btn btn-sm btn-ghost btn-danger" data-delbatch="${escapeAttr(p.batchId)}" title="حذف كل إجراءات هذه الدفعة المجمعة">حذف الدفعة</button>`:''}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="9" class="empty-note">لا توجد جزاءات مسجلة.</td></tr>';
+    }).join('') || '<tr><td colspan="9" class="empty-note">'+((fM||fP)?'لا توجد إجراءات مطابقة للفلتر.':'لا توجد جزاءات مسجلة.')+'</td></tr>';
     body.querySelectorAll('[data-show]').forEach(btn=>btn.addEventListener('click',()=>{
       const p=penalties.find(x=>x.id===btn.dataset.show); const emp=p&&employees.find(e=>e.id===p.empId);
       if(!emp){ showToast('الموظف غير موجود'); return; }

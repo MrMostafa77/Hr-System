@@ -689,6 +689,11 @@
           </form>
           <aside class="act-policy" id="actPolicyPanel"></aside>
         </div>
+        <div class="att-toolbar payroll-toolbar" style="margin-bottom:10px">
+          <div class="payroll-filter-group"><label>الشهر</label><select id="penFilterMonth"><option value="">كل الأشهر</option></select></div>
+          <div class="payroll-filter-group"><label>المشروع</label><select id="penFilterProject"><option value="">كل المشاريع</option></select></div>
+          <span class="pill pill-gray" id="penFilterCount">0 إجراء</span>
+        </div>
         <div class="table-wrap"><table><thead><tr><th>الموظف</th><th>المشروع</th><th>التاريخ</th><th>الإجراء</th><th>السبب</th><th>الأيام</th><th>المبلغ (ريال)</th><th>ملاحظات</th><th></th></tr></thead><tbody id="penaltyTableBody"></tbody></table></div>
       </div>
     </section>
@@ -1678,7 +1683,7 @@
 <script src="js/access.js?v=20261109c" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261210e" defer></script>
+<script src="js/app.js?v=20261214a" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){
