@@ -497,6 +497,49 @@
       const row=body.lastElementChild; applyPenaltyRowState(row); row.querySelector('.pp-name')?.focus();
     });
   }
+  /* ===== طباعة لائحة الجزاءات والخصومات للتوقيع: ورق الشركة + إقرار الموظف قبل الجدول + توقيع الإدارة والختم ===== */
+  function policyPrintPages(projName, items){
+    const esc=escapeHtml, name=esc(projName||'');
+    const ack=`<div class="pol-ack"><b>إقرار:</b> أقر أنا الموقع أدناه بأنني اطلعت على لائحة الجزاءات والخصومات الخاصة بمشروع <b>(${name||'.................'})</b> الموضحة بالجدول أدناه وفهمت ما جاء فيها، وبتوقيعي عليها أُقرّ وأوافق على خصم المخالفات الواردة فيها من مستحقاتي (راتبي) متى ثبتت علي إحدى هذه المخالفات، وأتعهد بالالتزام بها.</div>`;
+    const rowTxt=x=>x.fixed?`مبلغ مقطوع: ${esc(docNum(Number(x.amount)||0))} ريال`:esc(policyDaysText(x));
+    const FIRST=14, REST=20, tbl=[];
+    let rest=[...items], first=true;
+    while(first||rest.length){
+      const n=first?FIRST:REST, chunk=rest.splice(0,n);
+      tbl.push({chunk,base:items.length-rest.length-chunk.length,first}); first=false;
+    }
+    const sigGuards=employees.filter(e=>String(e.project||'')===String(projName||'') && !isReliefEmp(e) && !actBulkStoppedOn(e,todayISO()))
+      .sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+    const sigRows=sigGuards.map(e=>({n:e.fullname||'',c:e.empcode||e.idnum||''}));
+    while(sigRows.length<8) sigRows.push({n:'',c:''});
+    const SIGN_PER=12, sigChunks=[]; for(let i=0;i<sigRows.length;i+=SIGN_PER) sigChunks.push(sigRows.slice(i,i+SIGN_PER));
+    const total=tbl.length+sigChunks.length, pages=[];
+    tbl.forEach((t,pi)=>{
+      const rows=t.chunk.map((x,i)=>`<tr><td>${t.base+i+1}</td><td style="text-align:right">${esc(x.name||'')}</td><td>${rowTxt(x)}</td></tr>`).join('');
+      const body=`${t.first?`<p>لائحة الجزاءات والخصومات المعتمدة لمشروع <b>${name}</b>:</p>${ack}`:''}
+        <table class="doc-mini-table doc-grid-table pol-table"><thead><tr><th style="width:7%">م</th><th style="width:61%">المخالفة</th><th style="width:32%">مقدار الخصم</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="cov-pageno">صفحة ${pi+1} من ${total}</div>`;
+      pages.push(covPageShell('لائحة الجزاءات والخصومات',body));
+    });
+    sigChunks.forEach((ch,ci)=>{
+      const last=ci===sigChunks.length-1, b=ci*SIGN_PER;
+      const rows=ch.map((r,i)=>`<tr><td>${b+i+1}</td><td style="text-align:right">${esc(r.n)}</td><td>${esc(r.c)}</td><td></td><td></td></tr>`).join('');
+      const body=`<p>إقرار الموظفين بالاطلاع على لائحة الجزاءات والخصومات لمشروع <b>${name}</b> والموافقة على خصم المخالفات الواردة فيها:</p>
+        <table class="doc-mini-table doc-grid-table pol-sign-table"><thead><tr><th style="width:6%">م</th><th style="width:34%">الاسم</th><th style="width:16%">الرقم الوظيفي</th><th style="width:26%">التوقيع</th><th style="width:18%">التاريخ</th></tr></thead><tbody>${rows}</tbody></table>
+        ${last?`<div class="cov-sign-row"><div class="cov-sign"><b>الإدارة</b><span>الاسم: ..............................</span><span class="pol-seal"><img class="pol-sig" src="assets/offer-signature.png" alt=""><img class="pol-stamp" src="assets/offer-stamp.png" alt=""></span></div></div>`:''}
+        <div class="cov-pageno">صفحة ${tbl.length+ci+1} من ${total}</div>`;
+      pages.push(covPageShell('إقرار الاطلاع على لائحة الجزاءات',body));
+    });
+    return {html:pages.join(''), count:pages.length};
+  }
+  document.getElementById('printProjectPenaltiesBtn')?.addEventListener('click',()=>{
+    const projName=(document.getElementById('projectName')?.value||'').trim();
+    const items=getProjectPenalties();
+    if(!items.length){ showToast('لا توجد مخالفات في اللائحة'); return; }
+    const r=policyPrintPages(projName,items);
+    covMinFile='لائحة_الجزاءات_'+(projName||'مشروع').replace(/[\\/:*?"<>|]/g,'_');
+    covMinOpen(r.html,r.count,'لائحة الجزاءات والخصومات — '+(projName||''));
+  });
   renderProjectPenalties();
   bindProjectPenalties();
   function updateProjectTotals(){
@@ -6844,6 +6887,7 @@
         t.innerHTML='<tr>'+boxes.map(b=>'<td>'+[...b.children].map(x=>x.tagName==='B'?'<p style="text-align:center"><b>'+x.innerHTML+'</b></p>':'<p>'+x.innerHTML+'</p>').join('')+'</td>').join('')+'</tr>';
         row.replaceWith(t);
       });
+      c.querySelectorAll('.pol-seal').forEach(x=>x.replaceWith(Object.assign(document.createElement('span'),{textContent:'التوقيع والختم: ..............................'})));
       c.querySelectorAll('[style]').forEach(el=>{ if(!/^(TABLE|TH|TD|COL)$/.test(el.tagName)) el.removeAttribute('style'); });
       return `<div dir="rtl" style="${i<pages.length-1?'page-break-after:always;':''}">${c.innerHTML}</div>`;
     }).join('');

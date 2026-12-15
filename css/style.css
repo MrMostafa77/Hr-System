@@ -3371,3 +3371,12 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .act-bulk-warn{color:#b54708;font-size:12px}
 .act-bulk-total{margin-top:8px;font-weight:700}
 .pill-batch{background:#eef4ff;color:#3538cd;border-radius:999px;padding:1px 7px;font-size:11px;margin-inline-start:4px}
+
+/* ===== طباعة لائحة الجزاءات للتوقيع ===== */
+.pol-ack{border:1px solid #333;background:rgba(255,255,255,.88);padding:6px 10px;margin:6px 0 8px;line-height:1.85;font-size:12.5px;border-radius:4px}
+.pol-seal{position:relative;display:block;height:26mm}
+.pol-seal img{position:absolute;top:0;mix-blend-mode:multiply}
+.pol-seal .pol-sig{left:12%;width:24mm}
+.pol-seal .pol-stamp{left:50%;width:30mm}
+.cov-page .pol-table td,.cov-page .pol-table th{font-size:12px;padding:4px 7px}
+.cov-page .pol-sign-table td{height:9mm}
