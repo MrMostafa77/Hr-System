@@ -3567,7 +3567,7 @@
 
   /* ===== المخزون: بدل الأمن (وارد / منصرف / حساب المورد / حساب الحراس) + الخصم التلقائي في الرواتب ===== */
   const INV_METHODS={payroll:'خصم من الراتب',cash:'كاش',transfer:'حوالة بنكية'};
-  const invUi={tab:'stock',supplier:'',outAmountDirty:false,formProject:'',outProject:'',outMonth:'',availNote:''};
+  const invUi={tab:'stock',supplier:'',outAmountDirty:false,formProject:'',outProject:'',outMonth:'',availNote:'',bkProject:'',bkSel:new Set(),bkQ:''};
   const invNum=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   function invData(){
     if(!inventory||typeof inventory!=='object'||Array.isArray(inventory)) inventory={};
@@ -3667,7 +3667,7 @@
     const dp=document.getElementById('invDefPrice'); if(dp&&document.activeElement!==dp) dp.value=Number(d.settings.defaultPrice)>=0&&d.settings.defaultPrice!=null?d.settings.defaultPrice:200;
     ['invInDate','invOutDate','invPayDate'].forEach(id=>{ const el=document.getElementById(id); if(el&&!el.value) el.value=todayISO(); });
     const om=document.getElementById('invOutMonth'); if(om&&!om.value) om.value=currentMonthStr();
-    invRenderStock(); invRenderIn(); invRenderOut(); invRenderSupplier(); invRenderGuards(); invRenderRcv(); invTabShow(invUi.tab);
+    invRenderStock(); invRenderIn(); invRenderOut(); invBulkRender(); invRenderSupplier(); invRenderGuards(); invRenderRcv(); invTabShow(invUi.tab);
   }
   function invRenderStock(){
     const d=invData(), st=invStock(), g=invGuardAccounts();
@@ -3734,13 +3734,120 @@
     const rows=invGuardAccounts().filter(g=>!q||[g.name,g.code].some(v=>String(v||'').toLowerCase().includes(q))).sort((a,b)=>b.remain-a.remain||String(a.name).localeCompare(String(b.name),'ar'));
     document.getElementById('invGuardBody').innerHTML=rows.length?rows.map((g,i)=>`<tr><td>${i+1}</td><td>${escapeHtml(g.name||'—')}</td><td>${escapeHtml(g.code)}</td><td>${escapeHtml(g.project||'—')}</td><td>${g.qty}</td><td dir="ltr">${invNum(g.due)}</td><td dir="ltr">${invNum(g.cashed)}</td><td dir="ltr">${invNum(g.deducted)}</td><td dir="ltr"><b>${invNum(g.remain)}</b></td></tr>`).join(''):'<tr><td colspan="9" class="empty-note">لا توجد أوامر صرف بعد.</td></tr>';
   }
-  function invPrintOrder(id){
-    const x=invData().issues.find(z=>z.id===id); if(!x) return;
-    const e=employees.find(z=>String(z.id)===String(x.empId))||{}, w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+  function invOrderBlock(x){
+    const e=employees.find(z=>String(z.id)===String(x.empId))||{};
     const detail=x.method==='payroll'?`${invInstallments(x).map(i=>`${monthLabel(i.ym)}: ${invNum(i.amount)} ر.س`).join(' — ')}`:(x.method==='transfer'&&x.ref?`مرجع الحوالة: ${x.ref}`:'');
-    w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>أمر صرف ${escapeHtml(x.no)}</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2,h3{text-align:center;margin:4px}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}th,td{border:1px solid #888;padding:8px;text-align:right}th{background:#eef2f8;width:28%}.sig{display:flex;justify-content:space-between;margin-top:60px}.sig div{width:30%;text-align:center;border-top:1px solid #111;padding-top:6px}@page{size:A4;margin:12mm}</style></head><body><h2>${escapeHtml(settings.company||'')}</h2><h3>أمر صرف بدلة أمن — ${escapeHtml(x.no)}</h3><table><tr><th>التاريخ</th><td>${escapeHtml(fmtDMY(x.date))}</td></tr><tr><th>اسم الحارس</th><td>${escapeHtml(e.fullname||x.empName||'')}</td></tr><tr><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr><tr><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||x.project||'')}</td></tr><tr><th>الصنف / الكمية</th><td>${escapeHtml(x.item)} — ${x.qty}</td></tr><tr><th>المبلغ على الحارس</th><td>${invNum(x.amount)} ر.س</td></tr><tr><th>طريقة السداد</th><td>${escapeHtml(INV_METHODS[x.method]||'')}${detail?'<br>'+escapeHtml(detail):''}</td></tr>${x.notes?`<tr><th>ملاحظات</th><td>${escapeHtml(x.notes)}</td></tr>`:''}</table><p>أقر أنا الموقع أدناه باستلام الصنف المذكور، وأوافق على السداد حسب الطريقة الموضحة أعلاه.</p><div class="sig"><div>توقيع الحارس</div><div>أمين المخزن</div><div>المدير المالي</div></div></body></html>`);
+    return `<section class="ord"><h2>${escapeHtml(settings.company||'')}</h2><h3>أمر صرف بدلة أمن — ${escapeHtml(x.no)}</h3><table><tr><th>التاريخ</th><td>${escapeHtml(fmtDMY(x.date))}</td></tr><tr><th>اسم الحارس</th><td>${escapeHtml(e.fullname||x.empName||'')}</td></tr><tr><th>الرقم الوظيفي</th><td>${escapeHtml(e.empcode||'')}</td></tr><tr><th>رقم الهوية</th><td>${escapeHtml(e.idnum||'')}</td></tr><tr><th>المشروع</th><td>${escapeHtml(e.project||x.project||'')}</td></tr><tr><th>الصنف / الكمية</th><td>${escapeHtml(x.item)} — ${x.qty}</td></tr><tr><th>المبلغ على الحارس</th><td>${invNum(x.amount)} ر.س</td></tr><tr><th>طريقة السداد</th><td>${escapeHtml(INV_METHODS[x.method]||'')}${detail?'<br>'+escapeHtml(detail):''}</td></tr>${x.notes?`<tr><th>ملاحظات</th><td>${escapeHtml(x.notes)}</td></tr>`:''}</table><p>أقر أنا الموقع أدناه باستلام الصنف المذكور، وأوافق على السداد حسب الطريقة الموضحة أعلاه.</p><div class="sig"><div>توقيع الحارس</div><div>أمين المخزن</div><div>المدير المالي</div></div></section>`;
+  }
+  function invPrintOrders(list,title){
+    if(!list||!list.length) return;
+    const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
+    w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>${escapeHtml(title||'أوامر صرف')}</title><style>body{font-family:Tahoma,Arial,sans-serif;margin:24px;color:#111}h2,h3{text-align:center;margin:4px}table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}th,td{border:1px solid #888;padding:8px;text-align:right}th{background:#eef2f8;width:28%}.sig{display:flex;justify-content:space-between;margin-top:60px}.sig div{width:30%;text-align:center;border-top:1px solid #111;padding-top:6px}@page{size:A4;margin:12mm}.ord{page-break-after:always;break-after:page}.ord:last-child{page-break-after:auto;break-after:auto}</style></head><body>${list.map(invOrderBlock).join('')}</body></html>`);
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   }
+  function invPrintOrder(id){
+    const x=invData().issues.find(z=>z.id===id); if(!x) return;
+    invPrintOrders([x],`أمر صرف ${x.no}`);
+  }
+  // ===== أمر صرف جماعي: يُنشأ لكل حارس أمر مستقل =====
+  function invBkPool(){ let pool=employees.filter(isGuardEmployee); if(!pool.length) pool=employees.slice(); return pool; }
+  function invBkGuards(){
+    const td=todayISO(), pj=invUi.bkProject; if(!pj) return [];
+    return invBkPool().filter(e=>String(e.project||'').trim()===pj&&!actBulkStoppedOn(e,td)).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+  }
+  function invBkAmount(){
+    const q=Number(document.getElementById('invBkQty').value)||0, p=Number(document.getElementById('invBkPrice').value)||0;
+    document.getElementById('invBkAmount').value=invNum(r2(q*p));
+  }
+  function invBkCountUpdate(){
+    const all=invBkGuards(), cnt=document.getElementById('invBkCount'), av=document.getElementById('invBkAvail'); if(!cnt||!av) return;
+    const fresh=all.filter(e=>!invIssuesOf(e.id).length).length, n=invUi.bkSel.size;
+    cnt.textContent=invUi.bkProject?`المحدد: ${n} من ${all.length} حارس في المشروع — لم يستلموا بدلة بعد: ${fresh}`:'';
+    const it=document.getElementById('invBkItem').value, q=Math.floor(Number(document.getElementById('invBkQty').value))||0;
+    av.textContent=it?`المتاح في المخزون: ${invBalance(it)} — المطلوب للمحدد: ${q*n}`:'';
+    const bal=it?invBalance(it):0; av.style.color=(it&&q*n>bal)?'#b91c1c':'';
+  }
+  function invBulkRenderList(){
+    const box=document.getElementById('invBkList'); if(!box) return;
+    if(!invUi.bkProject){ box.innerHTML='<div class="empty-note" style="padding:12px">اختر المشروع لعرض الحراس.</div>'; invBkCountUpdate(); return; }
+    const all=invBkGuards(), q=invNormName(invUi.bkQ||'');
+    invUi.bkSel=new Set([...invUi.bkSel].filter(id=>all.some(e=>String(e.id)===id)));
+    const shown=all.filter(e=>!q||[e.fullname,e.empcode].some(v=>invNormName(v).includes(q)));
+    box.innerHTML=shown.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">`+shown.map(e=>{
+      const prev=invIssuesOf(e.id), id=String(e.id);
+      return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(128,128,128,.25);cursor:pointer"><input type="checkbox" data-inv-bk="${escapeAttr(id)}" ${invUi.bkSel.has(id)?'checked':''}><span>${escapeHtml(e.fullname||'—')}${e.empcode?`<small class="pay-code">${escapeHtml(e.empcode)}</small>`:''}</span>${prev.length?`<span style="margin-inline-start:auto;font-size:12px;color:#b45309">⚠ استلم سابقًا</span>`:''}</label>`;
+    }).join('')+`</div>`:'<div class="empty-note" style="padding:12px">لا يوجد حراس مطابقين.</div>';
+    invBkCountUpdate();
+  }
+  function invBulkRender(){
+    const pj=document.getElementById('invBkProject'); if(!pj) return;
+    const d=invData(), projs=[...new Set(invBkPool().map(e=>String(e.project||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    if(!projs.includes(invUi.bkProject)){ invUi.bkProject=''; invUi.bkSel=new Set(); }
+    pj.innerHTML='<option value="">— اختر المشروع —</option>'+projs.map(p=>`<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join(''); pj.value=invUi.bkProject;
+    const sel=document.getElementById('invBkItem'), prev=sel.value, st=invStock();
+    sel.innerHTML=st.length?st.map(x=>`<option value="${escapeAttr(x.item)}">${escapeHtml(x.item)} (المتاح ${x.bal})</option>`).join(''):'<option value="">لا يوجد صنف</option>';
+    if(st.some(x=>x.item===prev)) sel.value=prev;
+    const dt=document.getElementById('invBkDate'); if(dt&&!dt.value) dt.value=todayISO();
+    const mo=document.getElementById('invBkMonth'); if(mo&&!mo.value) mo.value=currentMonthStr();
+    const pr=document.getElementById('invBkPrice'); if(pr&&pr.value==='') pr.value=(d.settings.defaultPrice!=null&&Number(d.settings.defaultPrice)>=0)?d.settings.defaultPrice:200;
+    invBkAmount(); invBulkRenderList();
+  }
+  document.getElementById('invBkProject')?.addEventListener('change',e=>{ invUi.bkProject=e.target.value; invUi.bkSel=new Set(); invBulkRenderList(); });
+  document.getElementById('invBkSearch')?.addEventListener('input',e=>{ invUi.bkQ=e.target.value; invBulkRenderList(); });
+  document.getElementById('invBkItem')?.addEventListener('change',invBkCountUpdate);
+  ['invBkQty','invBkPrice'].forEach(id=>document.getElementById(id)?.addEventListener('input',()=>{ invBkAmount(); invBkCountUpdate(); }));
+  document.getElementById('invBkList')?.addEventListener('change',e=>{
+    const c=e.target.closest('[data-inv-bk]'); if(!c) return;
+    if(c.checked) invUi.bkSel.add(c.dataset.invBk); else invUi.bkSel.delete(c.dataset.invBk);
+    invBkCountUpdate();
+  });
+  document.getElementById('invBkAll')?.addEventListener('click',()=>{
+    const q=invNormName(invUi.bkQ||'');
+    invBkGuards().filter(e=>(!q||[e.fullname,e.empcode].some(v=>invNormName(v).includes(q)))&&!invIssuesOf(e.id).length).forEach(e=>invUi.bkSel.add(String(e.id)));
+    invBulkRenderList();
+  });
+  document.getElementById('invBkNone')?.addEventListener('click',()=>{ invUi.bkSel=new Set(); invBulkRenderList(); });
+  document.getElementById('invBkMethod')?.addEventListener('change',()=>{
+    const m=document.getElementById('invBkMethod').value;
+    document.querySelectorAll('#invBkForm .inv-bk-pay').forEach(el=>el.style.display=m==='payroll'?'':'none');
+    document.querySelectorAll('#invBkForm .inv-bk-tr').forEach(el=>el.style.display=m==='transfer'?'':'none');
+  });
+  document.getElementById('invBkForm')?.addEventListener('submit',ev=>{
+    ev.preventDefault(); if(!invCanWrite()) return;
+    const d=invData(), g=id=>document.getElementById(id).value;
+    let list=[...invUi.bkSel].map(id=>employees.find(e=>String(e.id)===id)).filter(Boolean);
+    if(!list.length){ showToast('حدد حارسًا واحدًا على الأقل'); return; }
+    const item=g('invBkItem'), qty=Math.floor(Number(g('invBkQty'))), method=g('invBkMethod'), date=g('invBkDate');
+    if(!date){ showToast('اختر التاريخ'); return; }
+    if(!item){ showToast('لا يوجد صنف في المخزون — سجّل وارد أولًا'); return; }
+    if(!(qty>0)){ showToast('الكمية غير صحيحة'); return; }
+    if(g('invBkPrice')===''||!(Number(g('invBkPrice'))>=0)){ showToast('اكتب سعر الوحدة'); return; }
+    const amount=r2(Number(g('invBkPrice'))*qty);
+    let month='',inst=1;
+    if(method==='payroll'){
+      month=g('invBkMonth'); inst=Math.max(1,Math.min(24,Math.floor(Number(g('invBkInst'))||1)));
+      if(!/^\d{4}-\d{2}$/.test(month)){ showToast('اختر شهر بداية الخصم'); return; }
+      const probe={month,inst,amount}, locked=list.filter(e=>invInstallments(probe).some(i=>payIsPaid(i.ym,e.id)));
+      if(locked.length){
+        if(!confirm(`⚠ تم صرف راتب ${locked.length} حارس عن شهر من أشهر الخصم:\n${locked.map(e=>e.fullname||'').join('\n')}\n\nموافق = تخطّيهم وحفظ الباقي، إلغاء = الرجوع لتغيير الشهر.`)) return;
+        list=list.filter(e=>!locked.includes(e));
+        if(!list.length){ showToast('لا يوجد حراس متبقين للحفظ'); return; }
+      }
+    }
+    if(qty*list.length>invBalance(item)){ showToast(`الرصيد المتاح (${invBalance(item)}) أقل من المطلوب (${qty*list.length}) لعدد ${list.length} حارس`); return; }
+    const again=list.filter(e=>invIssuesOf(e.id).length);
+    if(again.length&&!confirm(`⚠ تنبيه: ${again.length} حارس استلموا بدلة سابقًا:\n${again.map(e=>e.fullname||'').join('\n')}\n\nهل تريد صرف بدلة أخرى لهم؟ (إلغاء = الرجوع لإلغاء تحديدهم)`)) return;
+    const notes=g('invBkNotes').trim(), ref=g('invBkRef').trim(), created=[];
+    list.forEach((emp,idx)=>{
+      const issue={id:'i'+Date.now().toString(36)+idx.toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('ص-',d.issues),date,empId:emp.id,empName:emp.fullname||'',project:emp.project||'',item,qty,amount,method,notes};
+      if(method==='payroll'){ issue.month=month; issue.inst=inst; } else if(method==='transfer') issue.ref=ref;
+      d.issues.push(issue); created.push(issue);
+    });
+    persistCloud(`تم حفظ ${created.length} أمر صرف`+(method==='payroll'?' — ستظهر خصوماتها في مسير الرواتب':''));
+    invUi.bkSel=new Set(); document.getElementById('invBkNotes').value=''; document.getElementById('invBkRef').value='';
+    renderInventory(); try{ renderReports(); }catch(_){}
+    if(document.getElementById('invBkPrint').checked) invPrintOrders(created,`أوامر صرف (${created.length})`);
+  });
   function invRecalcInForm(){
     const q=Number(document.getElementById('invInQty').value)||0, p=Number(document.getElementById('invInPrice').value)||0, v=Number(document.getElementById('invInVatRate').value)||0;
     const sub=r2(q*p), vat=r2(sub*v/100);

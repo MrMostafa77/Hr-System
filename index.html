@@ -1098,6 +1098,35 @@
           </form>
           <small class="field-note">«خصم من الراتب» يظهر تلقائيًا في خانة «البدلة» بمسير الرواتب لشهر الخصم. الكاش والحوالة تُسجَّل كمحصّلة ولا تدخل في الرواتب.</small>
         </div>
+        <div class="card section-card" style="margin-bottom:16px">
+          <h3>أمر صرف جماعي (لعدة حراس)</h3>
+          <p style="margin:0 0 12px;opacity:.8">اختر المشروع وعلّم الحراس بالـ checkbox — يُنشأ لكل حارس أمر صرف مستقل برقمه، ويمكن طباعة كل أمر في صفحة لوحده.</p>
+          <form id="invBkForm" autocomplete="off">
+            <div class="field-grid">
+              <div class="field"><label>التاريخ</label><input type="date" id="invBkDate" required></div>
+              <div class="field"><label>المشروع</label><select id="invBkProject"><option value="">— اختر المشروع —</option></select></div>
+              <div class="field"><label>الصنف</label><select id="invBkItem"></select><small class="field-note" id="invBkAvail"></small></div>
+              <div class="field"><label>الكمية لكل حارس</label><input type="number" id="invBkQty" min="1" step="1" value="1" required></div>
+              <div class="field"><label>سعر الوحدة (على الحارس)</label><input type="number" id="invBkPrice" min="0" step=".01" required></div>
+              <div class="field"><label>المبلغ على كل حارس</label><input id="invBkAmount" readonly></div>
+              <div class="field"><label>طريقة السداد</label>
+                <select id="invBkMethod"><option value="payroll">خصم من الراتب</option><option value="cash">كاش</option><option value="transfer">حوالة بنكية</option></select></div>
+              <div class="field inv-bk-pay"><label>شهر بداية الخصم</label><input type="month" id="invBkMonth"></div>
+              <div class="field inv-bk-pay"><label>عدد الأقساط (شهور)</label><input type="number" id="invBkInst" min="1" max="24" step="1" value="1"></div>
+              <div class="field inv-bk-tr" style="display:none"><label>رقم / مرجع الحوالة</label><input id="invBkRef"></div>
+              <div class="field full"><label>ملاحظات</label><input id="invBkNotes"></div>
+            </div>
+            <div class="att-toolbar payroll-toolbar" style="margin:10px 0 6px">
+              <div class="payroll-filter-group payroll-search-wide"><label>بحث بالاسم أو الكود</label><input type="search" id="invBkSearch" placeholder="بحث"></div>
+              <button type="button" class="btn btn-sm" id="invBkAll">تحديد كل المتاحين</button>
+              <button type="button" class="btn btn-sm" id="invBkNone">إلغاء التحديد</button>
+            </div>
+            <small class="field-note" id="invBkCount" style="display:block;margin:0 0 6px"></small>
+            <div id="invBkList" style="max-height:340px;overflow:auto;border:1px solid rgba(128,128,128,.35);border-radius:8px;margin-bottom:12px"></div>
+            <label style="display:flex;align-items:center;gap:8px;margin-bottom:12px"><input type="checkbox" id="invBkPrint" checked> طباعة الأوامر بعد الحفظ (كل أمر في صفحة مستقلة)</label>
+            <button class="btn btn-primary" type="submit">حفظ أوامر الصرف للحراس المحددين</button>
+          </form>
+        </div>
         <div class="card section-card"><h3>أوامر الصرف</h3>
           <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group payroll-search-wide"><label>بحث بالحارس</label><input type="search" id="invOutSearch" placeholder="بحث"></div><div class="payroll-filter-group"><label>المشروع</label><select id="invOutFProject"><option value="">كل المشاريع</option></select></div><div class="payroll-filter-group"><label>الشهر</label><select id="invOutFMonth"><option value="">كل الشهور</option></select></div></div><small class="field-note" id="invOutSummary" style="display:block;margin:0 0 10px"></small>
           <div class="table-wrap"><table class="payroll-table"><thead><tr><th>رقم الأمر</th><th>التاريخ</th><th>الحارس</th><th>المشروع</th><th>الصنف</th><th>الكمية</th><th>المبلغ</th><th>طريقة السداد</th><th>التفاصيل</th><th></th></tr></thead><tbody id="invOutBody"></tbody></table></div>
