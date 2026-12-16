@@ -1083,7 +1083,7 @@
           <h3>أمر صرف لحارس</h3>
           <form id="invOutForm" class="field-grid" autocomplete="off">
             <div class="field"><label>التاريخ</label><input type="date" id="invOutDate" required></div>
-            <div class="field"><label>الحارس</label><input id="invOutEmp" list="invEmpList" placeholder="اكتب الاسم أو الكود" required></div>
+            <div class="field"><label>المشروع (لتصفية قائمة الحراس)</label><select id="invOutProjSel"><option value="">كل المشاريع</option></select></div><div class="field"><label>الحارس</label><input id="invOutEmp" list="invEmpList" placeholder="اكتب الاسم أو الكود" autocomplete="off" required><small class="field-note" id="invOutWarn"></small></div>
             <div class="field"><label>الصنف</label><select id="invOutItem"></select><small class="field-note" id="invOutAvail"></small></div>
             <div class="field"><label>الكمية</label><input type="number" id="invOutQty" min="1" step="1" value="1" required></div>
             <div class="field"><label>سعر البدلة الافتراضي</label><input type="number" id="invDefPrice" min="0" step=".01" value="200"></div>
@@ -1099,8 +1099,8 @@
           <small class="field-note">«خصم من الراتب» يظهر تلقائيًا في خانة «البدلة» بمسير الرواتب لشهر الخصم. الكاش والحوالة تُسجَّل كمحصّلة ولا تدخل في الرواتب.</small>
         </div>
         <div class="card section-card"><h3>أوامر الصرف</h3>
-          <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group payroll-search-wide"><label>بحث بالحارس</label><input type="search" id="invOutSearch" placeholder="بحث"></div></div>
-          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>رقم الأمر</th><th>التاريخ</th><th>الحارس</th><th>الصنف</th><th>الكمية</th><th>المبلغ</th><th>طريقة السداد</th><th>التفاصيل</th><th></th></tr></thead><tbody id="invOutBody"></tbody></table></div>
+          <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group payroll-search-wide"><label>بحث بالحارس</label><input type="search" id="invOutSearch" placeholder="بحث"></div><div class="payroll-filter-group"><label>المشروع</label><select id="invOutFProject"><option value="">كل المشاريع</option></select></div><div class="payroll-filter-group"><label>الشهر</label><select id="invOutFMonth"><option value="">كل الشهور</option></select></div></div><small class="field-note" id="invOutSummary" style="display:block;margin:0 0 10px"></small>
+          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>رقم الأمر</th><th>التاريخ</th><th>الحارس</th><th>المشروع</th><th>الصنف</th><th>الكمية</th><th>المبلغ</th><th>طريقة السداد</th><th>التفاصيل</th><th></th></tr></thead><tbody id="invOutBody"></tbody></table></div>
         </div>
       </div>
 

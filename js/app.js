@@ -3567,7 +3567,7 @@
 
   /* ===== المخزون: بدل الأمن (وارد / منصرف / حساب المورد / حساب الحراس) + الخصم التلقائي في الرواتب ===== */
   const INV_METHODS={payroll:'خصم من الراتب',cash:'كاش',transfer:'حوالة بنكية'};
-  const invUi={tab:'stock',supplier:'',outAmountDirty:false};
+  const invUi={tab:'stock',supplier:'',outAmountDirty:false,formProject:'',outProject:'',outMonth:'',availNote:''};
   const invNum=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   function invData(){
     if(!inventory||typeof inventory!=='object'||Array.isArray(inventory)) inventory={};
@@ -3608,6 +3608,32 @@
     const part=employees.filter(e=>invNormName(e.fullname).includes(t));
     return part.length===1?part[0]:null;
   }
+  // أوامر الصرف السابقة لموظف (من استلم بدلة قبل كده)
+  function invIssuesOf(empId){ return invData().issues.filter(x=>String(x.empId)===String(empId)); }
+  function invIssueProject(x){ const e=employees.find(z=>String(z.id)===String(x.empId)); return String((e&&e.project)||x.project||'').trim(); }
+  // قائمة الأسماء: الحراس المتاحين فقط (على رأس العمل ولم يستلموا بدلة من قبل) — ويمكن تصفيتها بالمشروع
+  function invFillEmpList(){
+    const d=invData(), td=todayISO();
+    let pool=employees.filter(isGuardEmployee); if(!pool.length) pool=employees.slice();
+    const projs=[...new Set(pool.map(e=>String(e.project||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    if(!projs.includes(invUi.formProject)) invUi.formProject='';
+    const ps=document.getElementById('invOutProjSel');
+    if(ps){ ps.innerHTML='<option value="">كل المشاريع</option>'+projs.map(p=>`<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join(''); ps.value=invUi.formProject; }
+    const taken=new Set(d.issues.map(x=>String(x.empId)));
+    const list=pool.filter(e=>!actBulkStoppedOn(e,td)&&(!invUi.formProject||String(e.project||'').trim()===invUi.formProject));
+    const avail=list.filter(e=>!taken.has(String(e.id))).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+    document.getElementById('invEmpList').innerHTML=avail.map(e=>`<option value="${escapeAttr(invEmpLabel(e))}" label="${escapeAttr(e.project||'')}"></option>`).join('');
+    invUi.availNote=`الحراس المتاحين للصرف: ${avail.length} — استلموا بدلة سابقًا (غير ظاهرين بالقائمة): ${list.length-avail.length}`;
+    invOutEmpCheck();
+  }
+  function invPrevIssuesText(prev){ return prev.map(x=>`${x.no} — ${fmtDMY(x.date)} — ${x.qty} ${x.item}`).join('\n'); }
+  // تنبيه فوري تحت خانة الحارس لو كتب اسم حارس استلم بدلة قبل كده
+  function invOutEmpCheck(){
+    const el=document.getElementById('invOutWarn'), inp=document.getElementById('invOutEmp'); if(!el||!inp) return;
+    const emp=invResolveEmp(inp.value);
+    if(emp){ const prev=invIssuesOf(emp.id); if(prev.length){ el.style.color='#b45309'; el.textContent=`⚠ ${emp.fullname||'الحارس'} استلم بدلة سابقًا (${prev.map(x=>x.no+' بتاريخ '+fmtDMY(x.date)).join('، ')}) — سيُطلب تأكيدك عند الحفظ`; return; } }
+    el.style.color=''; el.textContent=invUi.availNote||'';
+  }
   function invSupplierByName(name,create){
     const d=invData(), n=String(name||'').trim(); if(!n) return null;
     let s=d.suppliers.find(x=>x.name===n);
@@ -3637,7 +3663,7 @@
     const d=invData();
     document.getElementById('invSupplierList').innerHTML=d.suppliers.map(s=>`<option value="${escapeAttr(s.name)}">`).join('');
     document.getElementById('invItemList').innerHTML=[...new Set(d.receipts.map(r=>r.item))].map(x=>`<option value="${escapeAttr(x)}">`).join('');
-    document.getElementById('invEmpList').innerHTML=employees.map(e=>`<option value="${escapeAttr(invEmpLabel(e))}">`).join('');
+    invFillEmpList();
     const dp=document.getElementById('invDefPrice'); if(dp&&document.activeElement!==dp) dp.value=Number(d.settings.defaultPrice)>=0&&d.settings.defaultPrice!=null?d.settings.defaultPrice:200;
     ['invInDate','invOutDate','invPayDate'].forEach(id=>{ const el=document.getElementById(id); if(el&&!el.value) el.value=todayISO(); });
     const om=document.getElementById('invOutMonth'); if(om&&!om.value) om.value=currentMonthStr();
@@ -3670,8 +3696,15 @@
     sel.innerHTML=st.length?st.map(x=>`<option value="${escapeAttr(x.item)}">${escapeHtml(x.item)} (المتاح ${x.bal})</option>`).join(''):'<option value="">لا يوجد صنف</option>';
     if(st.some(x=>x.item===prev)) sel.value=prev;
     invUpdateAvail();
-    const rows=[...d.issues].filter(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); const nm=(e?e.fullname:x.empName)||''; return !q||[nm,e&&e.empcode,x.no].some(v=>String(v||'').toLowerCase().includes(q)); }).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no)));
-    document.getElementById('invOutBody').innerHTML=rows.length?rows.map(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); return `<tr><td>${escapeHtml(x.no)}</td><td>${escapeHtml(fmtDMY(x.date))}</td><td>${escapeHtml((e?e.fullname:x.empName)||'—')}<small class="pay-code">${escapeHtml(e&&e.empcode||'')}</small></td><td>${escapeHtml(x.item)}</td><td>${x.qty}</td><td dir="ltr"><b>${invNum(x.amount)}</b></td><td>${escapeHtml(INV_METHODS[x.method]||x.method)}</td><td>${invOutDetails(x)}</td><td><button type="button" class="btn btn-sm" data-inv-print="${escapeAttr(x.id)}">طباعة</button> <button type="button" class="btn btn-sm" data-inv-rcv="${escapeAttr(x.id)}">أمر استلام</button> <button type="button" class="btn btn-sm" data-inv-del-out="${escapeAttr(x.id)}">إلغاء الأمر</button></td></tr>`; }).join(''):'<tr><td colspan="9" class="empty-note">لا توجد أوامر صرف.</td></tr>';
+    const fp=document.getElementById('invOutFProject'), fm=document.getElementById('invOutFMonth');
+    const projList=[...new Set(d.issues.map(invIssueProject).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
+    const monList=[...new Set(d.issues.map(x=>String(x.date||'').slice(0,7)).filter(m=>/^\d{4}-\d{2}$/.test(m)))].sort().reverse();
+    if(!projList.includes(invUi.outProject)) invUi.outProject=''; if(!monList.includes(invUi.outMonth)) invUi.outMonth='';
+    if(fp){ fp.innerHTML='<option value="">كل المشاريع</option>'+projList.map(p=>`<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join(''); fp.value=invUi.outProject; }
+    if(fm){ fm.innerHTML='<option value="">كل الشهور</option>'+monList.map(m=>`<option value="${escapeAttr(m)}">${escapeHtml(monthLabel(m))}</option>`).join(''); fm.value=invUi.outMonth; }
+    const rows=[...d.issues].filter(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); const nm=(e?e.fullname:x.empName)||''; if(invUi.outProject&&invIssueProject(x)!==invUi.outProject) return false; if(invUi.outMonth&&String(x.date||'').slice(0,7)!==invUi.outMonth) return false; return !q||[nm,e&&e.empcode,x.no].some(v=>String(v||'').toLowerCase().includes(q)); }).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no)));
+    document.getElementById('invOutBody').innerHTML=rows.length?rows.map(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); return `<tr><td>${escapeHtml(x.no)}</td><td>${escapeHtml(fmtDMY(x.date))}</td><td>${escapeHtml((e?e.fullname:x.empName)||'—')}<small class="pay-code">${escapeHtml(e&&e.empcode||'')}</small></td><td>${escapeHtml(invIssueProject(x)||'—')}</td><td>${escapeHtml(x.item)}</td><td>${x.qty}</td><td dir="ltr"><b>${invNum(x.amount)}</b></td><td>${escapeHtml(INV_METHODS[x.method]||x.method)}</td><td>${invOutDetails(x)}</td><td><button type="button" class="btn btn-sm" data-inv-print="${escapeAttr(x.id)}">طباعة</button> <button type="button" class="btn btn-sm" data-inv-rcv="${escapeAttr(x.id)}">أمر استلام</button> <button type="button" class="btn btn-sm" data-inv-del-out="${escapeAttr(x.id)}">إلغاء الأمر</button></td></tr>`; }).join(''):'<tr><td colspan="10" class="empty-note">لا توجد أوامر صرف.</td></tr>';
+    const sm=document.getElementById('invOutSummary'); if(sm) sm.textContent=`${rows.length} أمر صرف · ${rows.reduce((a,x)=>a+(Number(x.qty)||0),0)} قطعة · إجمالي ${invNum(rows.reduce((a,x)=>a+(Number(x.amount)||0),0))} ر.س`;
   }
   function invUpdateAvail(){
     const it=document.getElementById('invOutItem')?.value, el=document.getElementById('invOutAvail'); if(!el) return;
@@ -3742,6 +3775,10 @@
   document.getElementById('invOutAmount')?.addEventListener('input',()=>{ invUi.outAmountDirty=true; });
   document.getElementById('invOutItem')?.addEventListener('change',invUpdateAvail);
   document.getElementById('invOutSearch')?.addEventListener('input',()=>{ invRenderOut(); });
+  document.getElementById('invOutFProject')?.addEventListener('change',e=>{ invUi.outProject=e.target.value; invRenderOut(); });
+  document.getElementById('invOutFMonth')?.addEventListener('change',e=>{ invUi.outMonth=e.target.value; invRenderOut(); });
+  document.getElementById('invOutProjSel')?.addEventListener('change',e=>{ invUi.formProject=e.target.value; document.getElementById('invOutEmp').value=''; invFillEmpList(); });
+  ['input','change'].forEach(ev=>document.getElementById('invOutEmp')?.addEventListener(ev,invOutEmpCheck));
   document.getElementById('invRcvOpenOrder')?.addEventListener('click',()=>{ const v=document.getElementById('invRcvOrder').value; if(!v){ showToast('اختر أمر صرف أولًا'); return; } invRcvOpen(v); });
   document.getElementById('invRcvOpenEmp')?.addEventListener('click',()=>{ const v=document.getElementById('invRcvEmp').value.trim(); if(!v){ showToast('اكتب اسم الحارس أو كوده'); return; } invRcvOpen('',v); });
   document.getElementById('invRcvOpenBlank')?.addEventListener('click',()=>invRcvOpen('',''));
@@ -3755,6 +3792,8 @@
     ev.preventDefault(); if(!invCanWrite()) return;
     const d=invData(), g=id=>document.getElementById(id).value;
     const emp=invResolveEmp(g('invOutEmp')); if(!emp){ showToast('اختر الحارس من القائمة (الاسم أو الكود)'); return; }
+    const prevIss=invIssuesOf(emp.id);
+    if(prevIss.length&&!confirm(`⚠ تنبيه: ${emp.fullname||'هذا الحارس'} استلم بدلة سابقًا:\n${invPrevIssuesText(prevIss)}\n\nهل تريد صرف بدلة أخرى له؟`)) return;
     const item=g('invOutItem'), qty=Math.floor(Number(g('invOutQty'))), amount=r2(Number(g('invOutAmount'))), method=g('invOutMethod');
     if(!item){ showToast('لا يوجد صنف في المخزون — سجّل وارد أولًا'); return; }
     if(!(qty>0)){ showToast('الكمية غير صحيحة'); return; }
