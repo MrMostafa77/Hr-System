@@ -3380,3 +3380,16 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .pol-seal .pol-stamp{left:50%;width:30mm}
 .cov-page .pol-table td,.cov-page .pol-table th{font-size:12px;padding:4px 7px}
 .cov-page .pol-sign-table td{height:9mm}
+
+/* ===== قائمة اختيار الحارس (أمر الصرف) — بألوان الثيم ===== */
+.inv-combo{position:relative}
+.inv-combo-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:60;max-height:290px;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 14px 30px rgba(0,0,0,.38);padding:4px}
+.inv-combo-menu[hidden]{display:none}
+.inv-combo-item{display:block;width:100%;text-align:right;padding:8px 10px;margin:0;border:0;border-radius:7px;background:transparent;color:var(--ink);font:inherit;cursor:pointer}
+.inv-combo-item b{display:block;font-weight:700;font-size:13px;line-height:1.5}
+.inv-combo-item small{display:block;color:var(--ink-soft);font-size:11.5px;margin-top:1px}
+.inv-combo-item:hover,.inv-combo-item.active{background:var(--teal-soft)}
+.inv-combo-item.active b,.inv-combo-item:hover b{color:var(--teal)}
+.inv-combo-empty{padding:12px;color:var(--ink-soft);font-size:12.5px;text-align:center}
+.inv-combo-menu::-webkit-scrollbar{width:8px}
+.inv-combo-menu::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px}

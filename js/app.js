@@ -3622,7 +3622,7 @@
     const taken=new Set(d.issues.map(x=>String(x.empId)));
     const list=pool.filter(e=>!actBulkStoppedOn(e,td)&&(!invUi.formProject||String(e.project||'').trim()===invUi.formProject));
     const avail=list.filter(e=>!taken.has(String(e.id))).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
-    document.getElementById('invEmpList').innerHTML=avail.map(e=>`<option value="${escapeAttr(invEmpLabel(e))}" label="${escapeAttr(e.project||'')}"></option>`).join('');
+    invUi.empAvail=avail; { const m=document.getElementById('invOutEmpMenu'); if(m&&!m.hidden) invEmpMenuRender(); }
     invUi.availNote=`الحراس المتاحين للصرف: ${avail.length} — استلموا بدلة سابقًا (غير ظاهرين بالقائمة): ${list.length-avail.length}`;
     invOutEmpCheck();
   }
@@ -3663,6 +3663,7 @@
     const d=invData();
     document.getElementById('invSupplierList').innerHTML=d.suppliers.map(s=>`<option value="${escapeAttr(s.name)}">`).join('');
     document.getElementById('invItemList').innerHTML=[...new Set(d.receipts.map(r=>r.item))].map(x=>`<option value="${escapeAttr(x)}">`).join('');
+    document.getElementById('invEmpList').innerHTML=employees.map(e=>`<option value="${escapeAttr(invEmpLabel(e))}">`).join('');
     invFillEmpList();
     const dp=document.getElementById('invDefPrice'); if(dp&&document.activeElement!==dp) dp.value=Number(d.settings.defaultPrice)>=0&&d.settings.defaultPrice!=null?d.settings.defaultPrice:200;
     ['invInDate','invOutDate','invPayDate'].forEach(id=>{ const el=document.getElementById(id); if(el&&!el.value) el.value=todayISO(); });
@@ -3886,6 +3887,36 @@
   document.getElementById('invOutFMonth')?.addEventListener('change',e=>{ invUi.outMonth=e.target.value; invRenderOut(); });
   document.getElementById('invOutProjSel')?.addEventListener('change',e=>{ invUi.formProject=e.target.value; document.getElementById('invOutEmp').value=''; invFillEmpList(); });
   ['input','change'].forEach(ev=>document.getElementById('invOutEmp')?.addEventListener(ev,invOutEmpCheck));
+  // قائمة الحراس المتاحين (مخصصة بألوان الثيم بدل قائمة المتصفح)
+  function invEmpMenuRender(){
+    const menu=document.getElementById('invOutEmpMenu'), inp=document.getElementById('invOutEmp'); if(!menu||!inp) return;
+    const q=invNormName(inp.value), items=(invUi.empAvail||[]).filter(e=>!q||[invEmpLabel(e),e.project].some(v=>invNormName(v).includes(q))).slice(0,80);
+    menu.innerHTML=items.length?items.map(e=>`<button type="button" class="inv-combo-item" data-emp="${escapeAttr(String(e.id))}"><b>${escapeHtml(invEmpLabel(e))}</b><small>${escapeHtml(e.project||'بدون مشروع')}</small></button>`).join(''):'<div class="inv-combo-empty">لا يوجد حراس متاحين مطابقين</div>';
+  }
+  function invEmpMenuOpen(){ const m=document.getElementById('invOutEmpMenu'); if(!m) return; invEmpMenuRender(); m.hidden=false; }
+  function invEmpPick(id){
+    const emp=employees.find(e=>String(e.id)===String(id)), inp=document.getElementById('invOutEmp'); if(!emp||!inp) return;
+    inp.value=invEmpLabel(emp); document.getElementById('invOutEmpMenu').hidden=true; invOutEmpCheck();
+  }
+  (function(){
+    const inp=document.getElementById('invOutEmp'), menu=document.getElementById('invOutEmpMenu'); if(!inp||!menu) return;
+    inp.addEventListener('focus',invEmpMenuOpen);
+    inp.addEventListener('click',()=>{ if(menu.hidden) invEmpMenuOpen(); });
+    inp.addEventListener('input',invEmpMenuOpen);
+    inp.addEventListener('keydown',ev=>{
+      const its=[...menu.querySelectorAll('.inv-combo-item')];
+      if(ev.key==='ArrowDown'||ev.key==='ArrowUp'){
+        ev.preventDefault(); if(menu.hidden) invEmpMenuOpen();
+        const cur=its.findIndex(x=>x.classList.contains('active')), n=its.length; if(!n) return;
+        const nx=ev.key==='ArrowDown'?(cur+1)%n:(cur<=0?n-1:cur-1);
+        its.forEach(x=>x.classList.remove('active')); its[nx].classList.add('active'); its[nx].scrollIntoView({block:'nearest'});
+      } else if(ev.key==='Enter'){
+        const a=menu.querySelector('.inv-combo-item.active'); if(a&&!menu.hidden){ ev.preventDefault(); invEmpPick(a.dataset.emp); }
+      } else if(ev.key==='Escape'||ev.key==='Tab'){ menu.hidden=true; }
+    });
+    menu.addEventListener('mousedown',ev=>{ const b=ev.target.closest('[data-emp]'); if(!b) return; ev.preventDefault(); invEmpPick(b.dataset.emp); });
+    document.addEventListener('click',ev=>{ if(!ev.target.closest('.inv-combo')) menu.hidden=true; });
+  })();
   document.getElementById('invRcvOpenOrder')?.addEventListener('click',()=>{ const v=document.getElementById('invRcvOrder').value; if(!v){ showToast('اختر أمر صرف أولًا'); return; } invRcvOpen(v); });
   document.getElementById('invRcvOpenEmp')?.addEventListener('click',()=>{ const v=document.getElementById('invRcvEmp').value.trim(); if(!v){ showToast('اكتب اسم الحارس أو كوده'); return; } invRcvOpen('',v); });
   document.getElementById('invRcvOpenBlank')?.addEventListener('click',()=>invRcvOpen('',''));
