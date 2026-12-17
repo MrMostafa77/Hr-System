@@ -3668,7 +3668,7 @@
     const dp=document.getElementById('invDefPrice'); if(dp&&document.activeElement!==dp) dp.value=Number(d.settings.defaultPrice)>=0&&d.settings.defaultPrice!=null?d.settings.defaultPrice:200;
     ['invInDate','invOutDate','invPayDate'].forEach(id=>{ const el=document.getElementById(id); if(el&&!el.value) el.value=todayISO(); });
     const om=document.getElementById('invOutMonth'); if(om&&!om.value) om.value=currentMonthStr();
-    invRenderStock(); invRenderIn(); invRenderOut(); invBulkRender(); invRenderSupplier(); invRenderGuards(); invRenderRcv(); invRenderDefs(); invApplyPrice('invOutItem','invDefPrice'); invTabShow(invUi.tab);
+    invRenderStock(); invRenderIn(); invRenderOut(); invBulkRender(); invRenderSupplier(); invRenderGuards(); invRenderRcv(); invRenderDefs(); invApplyPrice('invOutItem','invDefPrice'); invSizeFill('invInItem','invInSize'); invSizeFill('invOutItem','invOutSize'); invTabShow(invUi.tab);
   }
   function invRenderStock(){
     const d=invData(), st=invStock(), g=invGuardAccounts();
@@ -3676,12 +3676,12 @@
     const purchases=d.receipts.reduce((a,r)=>a+(Number(r.total)||0),0), paid=d.payments.reduce((a,p)=>a+(Number(p.amount)||0),0);
     const guardRemain=g.reduce((a,x)=>a+Math.max(0,x.remain),0);
     document.getElementById('invCards').innerHTML=`<div class="main"><small>الرصيد الحالي (قطعة)</small><b>${bal}</b></div><div><small>قيمة المخزون (بدون ضريبة)</small><b>${invNum(val)}</b></div><div><small>إجمالي المشتريات (شامل الضريبة)</small><b>${invNum(purchases)}</b></div><div><small>المستحق للموردين</small><b>${invNum(purchases-paid)}</b></div><div><small>متبقي خصمه من الحراس</small><b>${invNum(guardRemain)}</b></div>`;
-    document.getElementById('invStockBody').innerHTML=st.length?st.map(x=>`<tr><td>${escapeHtml(x.item)}</td><td>${x.inQty}</td><td>${x.outQty}</td><td><b>${x.bal}</b></td><td dir="ltr">${invNum(x.avg)}</td><td dir="ltr">${invNum(x.value)}</td></tr>`).join(''):'<tr><td colspan="6" class="empty-note">لا يوجد مخزون بعد — سجّل أول فاتورة وارد من تبويب «الوارد».</td></tr>';
+    document.getElementById('invStockBody').innerHTML=st.length?st.map(x=>`<tr><td>${escapeHtml(x.item)}${invSizeText(x.item)}</td><td>${x.inQty}</td><td>${x.outQty}</td><td><b>${x.bal}</b></td><td dir="ltr">${invNum(x.avg)}</td><td dir="ltr">${invNum(x.value)}</td></tr>`).join(''):'<tr><td colspan="6" class="empty-note">لا يوجد مخزون بعد — سجّل أول فاتورة وارد من تبويب «الوارد».</td></tr>';
   }
   function invRenderIn(){
     const d=invData();
     const rows=[...d.receipts].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no)));
-    document.getElementById('invInBody').innerHTML=rows.length?rows.map(r=>{ const s=d.suppliers.find(x=>x.id===r.supplierId); return `<tr><td>${escapeHtml(r.no)}</td><td>${escapeHtml(fmtDMY(r.date))}</td><td>${escapeHtml(s?s.name:'—')}</td><td>${escapeHtml(r.invoiceNo||'')}</td><td>${escapeHtml(r.item)}</td><td>${r.qty}</td><td dir="ltr">${invNum(r.unitPrice)}</td><td dir="ltr">${invNum(r.sub)}</td><td dir="ltr">${invNum(r.vat)}</td><td dir="ltr"><b>${invNum(r.total)}</b></td><td><button type="button" class="btn btn-sm" data-inv-del-in="${escapeAttr(r.id)}">حذف</button></td></tr>`; }).join(''):'<tr><td colspan="11" class="empty-note">لا يوجد وارد.</td></tr>';
+    document.getElementById('invInBody').innerHTML=rows.length?rows.map(r=>{ const s=d.suppliers.find(x=>x.id===r.supplierId); return `<tr><td>${escapeHtml(r.no)}</td><td>${escapeHtml(fmtDMY(r.date))}</td><td>${escapeHtml(s?s.name:'—')}</td><td>${escapeHtml(r.invoiceNo||'')}</td><td>${escapeHtml(r.item+(r.size?' - '+r.size:''))}</td><td>${r.qty}</td><td dir="ltr">${invNum(r.unitPrice)}</td><td dir="ltr">${invNum(r.sub)}</td><td dir="ltr">${invNum(r.vat)}</td><td dir="ltr"><b>${invNum(r.total)}</b></td><td><button type="button" class="btn btn-sm" data-inv-del-in="${escapeAttr(r.id)}">حذف</button></td></tr>`; }).join(''):'<tr><td colspan="11" class="empty-note">لا يوجد وارد.</td></tr>';
   }
   function invOutDetails(x){
     if(x.method==='payroll'){
@@ -3704,7 +3704,7 @@
     if(fp){ fp.innerHTML='<option value="">كل المشاريع</option>'+projList.map(p=>`<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join(''); fp.value=invUi.outProject; }
     if(fm){ fm.innerHTML='<option value="">كل الشهور</option>'+monList.map(m=>`<option value="${escapeAttr(m)}">${escapeHtml(monthLabel(m))}</option>`).join(''); fm.value=invUi.outMonth; }
     const rows=[...d.issues].filter(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); const nm=(e?e.fullname:x.empName)||''; if(invUi.outProject&&invIssueProject(x)!==invUi.outProject) return false; if(invUi.outMonth&&String(x.date||'').slice(0,7)!==invUi.outMonth) return false; return !q||[nm,e&&e.empcode,x.no].some(v=>String(v||'').toLowerCase().includes(q)); }).sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no)));
-    document.getElementById('invOutBody').innerHTML=rows.length?rows.map(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); return `<tr><td>${escapeHtml(x.no)}</td><td>${escapeHtml(fmtDMY(x.date))}</td><td>${escapeHtml((e?e.fullname:x.empName)||'—')}<small class="pay-code">${escapeHtml(e&&e.empcode||'')}</small></td><td>${escapeHtml(invIssueProject(x)||'—')}</td><td>${escapeHtml(x.item)}</td><td>${x.qty}</td><td dir="ltr"><b>${invNum(x.amount)}</b></td><td>${escapeHtml(INV_METHODS[x.method]||x.method)}</td><td>${invOutDetails(x)}</td><td><button type="button" class="btn btn-sm" data-inv-print="${escapeAttr(x.id)}">طباعة</button> <button type="button" class="btn btn-sm" data-inv-rcv="${escapeAttr(x.id)}">أمر استلام</button> <button type="button" class="btn btn-sm" data-inv-del-out="${escapeAttr(x.id)}">إلغاء الأمر</button></td></tr>`; }).join(''):'<tr><td colspan="10" class="empty-note">لا توجد أوامر صرف.</td></tr>';
+    document.getElementById('invOutBody').innerHTML=rows.length?rows.map(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); return `<tr><td>${escapeHtml(x.no)}</td><td>${escapeHtml(fmtDMY(x.date))}</td><td>${escapeHtml((e?e.fullname:x.empName)||'—')}<small class="pay-code">${escapeHtml(e&&e.empcode||'')}</small></td><td>${escapeHtml(invIssueProject(x)||'—')}</td><td>${escapeHtml(x.item+(x.size?' - '+x.size:''))}</td><td>${x.qty}</td><td dir="ltr"><b>${invNum(x.amount)}</b></td><td>${escapeHtml(INV_METHODS[x.method]||x.method)}</td><td>${invOutDetails(x)}</td><td><button type="button" class="btn btn-sm" data-inv-print="${escapeAttr(x.id)}">طباعة</button> <button type="button" class="btn btn-sm" data-inv-rcv="${escapeAttr(x.id)}">أمر استلام</button> <button type="button" class="btn btn-sm" data-inv-del-out="${escapeAttr(x.id)}">إلغاء الأمر</button></td></tr>`; }).join(''):'<tr><td colspan="10" class="empty-note">لا توجد أوامر صرف.</td></tr>';
     const sm=document.getElementById('invOutSummary'); if(sm) sm.textContent=`${rows.length} أمر صرف · ${rows.reduce((a,x)=>a+(Number(x.qty)||0),0)} قطعة · إجمالي ${invNum(rows.reduce((a,x)=>a+(Number(x.amount)||0),0))} ر.س`;
   }
   function invUpdateAvail(){
@@ -3786,7 +3786,7 @@
     box.innerHTML=shown.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">`+shown.map(e=>{
       const prev=invIssuesOf(e.id), id=String(e.id), st=invGuardState(e);
       const tag=(t,col)=>`<small style="display:block;color:${col};font-weight:700">${escapeHtml(t)}</small>`;
-      return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(128,128,128,.25);cursor:${st.blocked?'not-allowed':'pointer'}"><input type="checkbox" data-inv-bk="${escapeAttr(id)}" ${invUi.bkSel.has(id)?'checked':''} ${st.blocked?'disabled':''}><span>${escapeHtml(e.fullname||'—')}${e.empcode?` <small>${escapeHtml(e.empcode)}</small>`:''}${prev.length?tag('✔ واخد بدلة: '+prev.map(x=>x.no+' ('+fmtDMY(x.date)+')').join('، '),'#d97706'):''}${st.text?tag('⛔ '+st.text,'#dc2626'):''}</span></label>`;
+      return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(128,128,128,.25);cursor:${st.blocked?'not-allowed':'pointer'}"><input type="checkbox" data-inv-bk="${escapeAttr(id)}" ${invUi.bkSel.has(id)?'checked':''} ${st.blocked?'disabled':''}><span>${escapeHtml(e.fullname||'—')}${e.empcode?` <small>${escapeHtml(e.empcode)}</small>`:''}${prev.length?tag('✔ واخد بدلة: '+prev.map(x=>x.no+' ('+fmtDMY(x.date)+')').join('، '),'#d97706'):''}${st.text?tag('⛔ '+st.text,'#dc2626'):''}</span>${(()=>{ const z=invItemDef(document.getElementById('invBkItem').value)?.sizes||[], cur=invUi.bkSize?.[id]||''; return z.length&&!st.blocked?`<select data-inv-size="${escapeAttr(id)}" style="margin-inline-start:auto;width:auto"><option value="">المقاس</option>${z.map(v=>`<option ${v===cur?'selected':''}>${escapeHtml(v)}</option>`).join('')}</select>`:''; })()}</label>`;
     }).join('')+`</div>`:'<div class="empty-note" style="padding:12px">لا يوجد حراس مطابقين.</div>';
     invBkCountUpdate();
   }
@@ -3814,6 +3814,7 @@
   document.getElementById('invBkItem')?.addEventListener('change',invBkCountUpdate);
   ['invBkQty','invBkPrice'].forEach(id=>document.getElementById(id)?.addEventListener('input',()=>{ invBkAmount(); invBkCountUpdate(); }));
   document.getElementById('invBkList')?.addEventListener('change',e=>{
+    const sz=e.target.closest('[data-inv-size]'); if(sz){ (invUi.bkSize=invUi.bkSize||{})[sz.dataset.invSize]=sz.value; return; }
     const c=e.target.closest('[data-inv-bk]'); if(!c) return;
     if(c.checked) invUi.bkSel.add(c.dataset.invBk); else invUi.bkSel.delete(c.dataset.invBk);
     invBkCountUpdate();
@@ -3856,7 +3857,7 @@
     if(again.length&&!confirm(`⚠ تنبيه: ${again.length} حارس استلموا بدلة سابقًا:\n${again.map(e=>e.fullname||'').join('\n')}\n\nهل تريد صرف بدلة أخرى لهم؟ (إلغاء = الرجوع لإلغاء تحديدهم)`)) return;
     const notes=g('invBkNotes').trim(), ref=g('invBkRef').trim(), created=[];
     list.forEach((emp,idx)=>{
-      const issue={id:'i'+Date.now().toString(36)+idx.toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('ص-',d.issues),date,empId:emp.id,empName:emp.fullname||'',project:emp.project||'',item,qty,amount,method,notes};
+      const issue={size:invUi.bkSize?.[emp.id]||'',id:'i'+Date.now().toString(36)+idx.toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('ص-',d.issues),date,empId:emp.id,empName:emp.fullname||'',project:emp.project||'',item,qty,amount,method,notes};
       if(method==='payroll'){ issue.month=month; issue.inst=inst; } else if(method==='transfer') issue.ref=ref;
       { const k=invItemDef(issue.item); if(k&&k.parts) issue.parts=k.parts.map(p=>({...p})); } d.issues.push(issue); created.push(issue);
     });
@@ -3881,7 +3882,7 @@
     if(!(qty>0)){ showToast('الكمية غير صحيحة'); return; }
     if(!(price>=0)||g('invInPrice')===''){ showToast('اكتب سعر الوحدة'); return; }
     const sub=r2(qty*price), vat=r2(sub*rate/100), s=invSupplierByName(supName,true);
-    d.receipts.push({id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('و-',d.receipts),date:g('invInDate'),supplierId:s.id,invoiceNo:g('invInNo').trim(),item,qty,unitPrice:price,vatRate:rate,sub,vat,total:r2(sub+vat),notes:g('invInNotes').trim()});
+    d.receipts.push({size:g('invInSize'),id:'r'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('و-',d.receipts),date:g('invInDate'),supplierId:s.id,invoiceNo:g('invInNo').trim(),item,qty,unitPrice:price,vatRate:rate,sub,vat,total:r2(sub+vat),notes:g('invInNotes').trim()});
     persistCloud('تم حفظ الوارد'); ev.target.reset(); document.getElementById('invInDate').value=todayISO(); document.getElementById('invInItem').value=item; document.getElementById('invInVatRate').value=rate; invRecalcInForm();
     invUi.supplier=s.id; renderInventory();
   });
@@ -3952,7 +3953,7 @@
     if(!(qty>0)){ showToast('الكمية غير صحيحة'); return; }
     if(qty>invBalance(item)){ showToast(`الرصيد المتاح (${invBalance(item)}) أقل من الكمية المطلوبة`); return; }
     if(!(amount>=0)||g('invOutAmount')===''){ showToast('اكتب المبلغ على الحارس'); return; }
-    const issue={id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('ص-',d.issues),date:g('invOutDate'),empId:emp.id,empName:emp.fullname||'',project:emp.project||'',item,qty,amount,method,notes:g('invOutNotes').trim()};
+    const issue={size:g('invOutSize'),id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('ص-',d.issues),date:g('invOutDate'),empId:emp.id,empName:emp.fullname||'',project:emp.project||'',item,qty,amount,method,notes:g('invOutNotes').trim()};
     if(method==='payroll'){
       issue.month=g('invOutMonth'); issue.inst=Math.max(1,Math.min(24,Math.floor(Number(g('invOutInst'))||1)));
       if(!/^\d{4}-\d{2}$/.test(issue.month)){ showToast('اختر شهر بداية الخصم'); return; }
@@ -4002,13 +4003,31 @@
     if(sel==='invOutItem'){ const s=invStock().find(x=>x.item===n), cost=k?.parts?k.parts.reduce((a,p)=>a+p.qty*(invStock().find(x=>x.item===p.name)?.avg||0),0):(s?.avg||k?.buy||0); invEl('invCostNote').textContent=`سعر تكلفة البدلة: ${invNum(cost)} ر.س`; invAutoAmount(); }
     else { invBkAmount(); invBkCountUpdate(); }
   }
-  function invItemRow(){ invEl('itRows').insertAdjacentHTML('beforeend','<div class="field-grid it-row"><div class="field"><label>اسم العنصر</label><input class="n"></div><div class="field"><label>النوع</label><select class="t"><option>بدلة</option><option>شعار</option><option>أخرى</option></select></div><div class="field"><label>سعر الشراء</label><input class="b" type="number" min="0" step=".01"></div><div class="field"><label>السعر على الحارس</label><input class="s" type="number" min="0" step=".01"></div></div>'); }
+  function invItemRow(){ invEl('itRows').insertAdjacentHTML('beforeend','<div class="field-grid it-row"><div class="field"><label>العنصر</label><input class="n" placeholder="مثال: جاكيت"></div><div class="field"><label>التكلفة عليّا</label><input class="b" type="number" min="0" step=".01"></div><div class="field"><label>التكلفة على الحارس</label><input class="s" type="number" min="0" step=".01"></div><div class="field"><label>المقاسات (اختياري)</label><input class="z" placeholder="S, M, L, XL"></div></div>'); }
+  function invSeedItems(){
+    const d=invData(); if(d.settings.seeded) return;
+    ['بدلة أمن','كاب','شعار','بنطلون'].forEach((name,i)=>{ if(!invItemDef(name)) d.items.push({id:'t-def'+i,name,buy:0,sell:null,sizes:[]}); });
+    d.settings.seeded=true;
+  }
+  function invSizeFill(itemSel,sizeSel){
+    const s=invEl(sizeSel), list=invItemDef(invEl(itemSel).value)?.sizes||[], prev=s.value;
+    s.innerHTML='<option value="">بدون مقاس</option>'+list.map(z=>`<option>${escapeHtml(z)}</option>`).join(''); if(list.includes(prev)) s.value=prev;
+    s.closest('.field').style.display=list.length?'':'none';
+  }
+  // رصيد كل مقاس (للحركات المسجلة بمقاس فقط)
+  function invSizeText(item){
+    const d=invData(), m={};
+    d.receipts.forEach(r=>{ if(r.item===item&&r.size) m[r.size]=(m[r.size]||0)+(Number(r.qty)||0); });
+    d.issues.forEach(x=>{ if(x.item===item&&x.size) m[x.size]=(m[x.size]||0)-(Number(x.qty)||0); });
+    const t=Object.entries(m).map(([k,v])=>`${k}: ${v}`).join(' · ');
+    return t?`<small style="display:block;opacity:.75">${escapeHtml(t)}</small>`:'';
+  }
   function invKitRow(){ invEl('kitRows').insertAdjacentHTML('beforeend',`<div class="field-grid kit-row"><div class="field"><label>المكوّن</label><select class="n">${invOptions(invBaseNames())}</select></div><div class="field"><label>الكمية</label><input class="q" type="number" min="1" step="1" value="1"></div></div>`); }
   function invRenderDefs(){
-    const d=invData(), esc=v=>escapeHtml(String(v??'')), btn=(a,id,t)=>`<button type="button" class="btn btn-sm" data-${a}="${escapeAttr(id)}">${t}</button>`;
+    invSeedItems(); const d=invData(), esc=v=>escapeHtml(String(v??'')), btn=(a,id,t)=>`<button type="button" class="btn btn-sm" data-${a}="${escapeAttr(id)}">${t}</button>`;
     invEl('isBody').innerHTML=d.suppliers.map(s=>`<tr>${['name','vat','cr','contact','phone','iban'].map(f=>`<td>${esc(s[f])}</td>`).join('')}<td>${btn('es',s.id,'تعديل')} ${btn('ds',s.id,'حذف')}</td></tr>`).join('');
     invEl('invSupAll').innerHTML=d.suppliers.map(s=>{ const b=invSupplierBalance(s.id); return `<tr><td>${esc(s.name)}</td><td>${invNum(b.inv)}</td><td>${invNum(b.paid)}</td><td><b>${invNum(b.bal)}</b></td></tr>`; }).join('');
-    invEl('itBody').innerHTML=d.items.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.type)}</td><td>${x.parts?'—':invNum(x.buy)}</td><td>${x.sell==null?'—':invNum(x.sell)}</td><td>${esc((x.parts||[]).map(p=>p.qty+' × '+p.name).join(' + '))}</td><td>${btn('di',x.id,'حذف')}</td></tr>`).join('');
+    invEl('itBody').innerHTML=d.items.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.parts?'—':invNum(x.buy)}</td><td>${x.sell==null?'—':invNum(x.sell)}</td><td>${esc((x.parts||[]).map(p=>p.qty+' × '+p.name).join(' + '))}</td><td>${esc((x.sizes||[]).join('، '))}</td><td>${x.parts?'':btn('ei',x.id,'تعديل')} ${btn('di',x.id,'حذف')}</td></tr>`).join('');
     const sup=invEl('invInSupplier'), ps=sup.value; sup.innerHTML='<option value="">— اختر المورد —</option>'+d.suppliers.map(s=>`<option>${esc(s.name)}</option>`).join(''); sup.value=ps;
     const it=invEl('invInItem'), pi=it.value; it.innerHTML=invOptions(invBaseNames()); if(invBaseNames().includes(pi)) it.value=pi;
     if(!invEl('itRows').children.length) invItemRow();
@@ -4032,7 +4051,7 @@
   invEl('invItForm')?.addEventListener('submit',ev=>{
     ev.preventDefault(); if(!invCanWrite()) return; const d=invData(); let n=0;
     ev.target.querySelectorAll('.it-row').forEach(r=>{ const v=c=>r.querySelector('.'+c).value.trim(), name=v('n'); if(!name) return;
-      const o={name,type:v('t'),buy:Number(v('b'))||0,sell:v('s')===''?null:Number(v('s'))}, cur=invItemDef(name);
+      const o={name,buy:Number(v('b'))||0,sell:v('s')===''?null:Number(v('s')),sizes:[...new Set(v('z').split(/[,،]/).map(z=>z.trim()).filter(Boolean))]}, cur=invItemDef(name);
       if(cur?.parts) return; if(cur) Object.assign(cur,o); else d.items.push({id:invUid('t'),...o}); n++; });
     if(!n){ showToast('اكتب اسم عنصر واحد على الأقل'); return; }
     invEl('itRows').innerHTML=''; invEl('kitRows').innerHTML=''; persistCloud(`تم حفظ ${n} عنصر`); renderInventory();
@@ -4043,16 +4062,20 @@
     const parts=Object.entries(m).map(([name,qty])=>({name,qty}));
     if(!name||!parts.length){ showToast('اكتب اسم المجموعة ومكوناتها'); return; }
     if(invNames().includes(name)){ showToast('الاسم مستخدم من قبل'); return; }
-    d.items.push({id:invUid('t'),name,type:'مجمّع',sell:Number(invEl('kitSell').value)||0,parts}); ev.target.reset(); invEl('kitRows').innerHTML=''; persistCloud('تم حفظ المجموعة'); renderInventory();
+    d.items.push({id:invUid('t'),name,sell:Number(invEl('kitSell').value)||0,parts}); ev.target.reset(); invEl('kitRows').innerHTML=''; persistCloud('تم حفظ المجموعة'); renderInventory();
   });
   invEl('itBody')?.addEventListener('click',e=>{
+    const ei=e.target.dataset.ei;
+    if(ei){ const x=invData().items.find(z=>z.id===ei); invEl('itRows').innerHTML=''; invItemRow(); const r=invEl('itRows').firstChild, set=(c,v)=>r.querySelector('.'+c).value=v??''; set('n',x.name); r.querySelector('.n').readOnly=true; set('b',x.buy); set('s',x.sell); set('z',(x.sizes||[]).join(', ')); r.scrollIntoView({block:'center'}); return; }
     const id=e.target.dataset.di; if(!id||!invCanWrite()) return; const d=invData(), x=d.items.find(z=>z.id===id);
     if(d.receipts.some(r=>r.item===x.name)||d.issues.some(i=>i.item===x.name)||d.items.some(k=>k.parts?.some(p=>p.name===x.name))){ showToast('العنصر مستخدم في حركات أو مجموعات'); return; }
     if(!confirm('حذف العنصر؟')) return; d.items=d.items.filter(z=>z.id!==id); invEl('kitRows').innerHTML=''; persistCloud('تم الحذف'); renderInventory();
   });
   invEl('invOutItem')?.addEventListener('change',()=>{ invUi.outAmountDirty=false; invApplyPrice('invOutItem','invDefPrice'); });
-  invEl('invBkItem')?.addEventListener('change',()=>invApplyPrice('invBkItem','invBkPrice'));
+  invEl('invBkItem')?.addEventListener('change',()=>(invUi.bkSize={},invBulkRenderList(),0)||invApplyPrice('invBkItem','invBkPrice'));
   invEl('invInItem')?.addEventListener('change',e=>{ const k=invItemDef(e.target.value); if(k?.buy){ invEl('invInPrice').value=k.buy; invRecalcInForm(); } });
+  invEl('invInItem')?.addEventListener('change',()=>invSizeFill('invInItem','invInSize'));
+  invEl('invOutItem')?.addEventListener('change',()=>invSizeFill('invOutItem','invOutSize'));
   document.querySelectorAll('[data-inv-go]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>{ invTabShow(a.dataset.invGo); invNavMark(); },0)));
   function invNavMark(){ document.querySelectorAll('[data-inv-go]').forEach(a=>a.classList.toggle('active',a.dataset.invGo===invUi.tab)); }
 

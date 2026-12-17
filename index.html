@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=inv7">
+<link rel="stylesheet" href="css/style.css?v=inv8">
 </head>
 <body>
 
@@ -1060,7 +1060,7 @@
           </form>
         </div>
       </div>
-<div id="invP-items" class="inv-panel" style="display:none"><div class="card section-card" style="margin-bottom:16px"><h3>إضافة عناصر (أكثر من عنصر مرة واحدة)</h3><form id="invItForm" autocomplete="off"><div id="itRows"></div><button type="button" class="btn btn-sm" id="itAdd">+ سطر</button> <button class="btn btn-primary" type="submit">حفظ العناصر</button></form></div><div class="card section-card" style="margin-bottom:16px"><h3>عنصر مجمّع (مثال: طقم = بدلة + شعارين)</h3><form id="invKitForm" autocomplete="off"><div class="field-grid"><div class="field"><label>اسم المجموعة</label><input id="kitName" required></div><div class="field"><label>السعر على الحارس</label><input id="kitSell" type="number" min="0" step=".01" required></div></div><div id="kitRows"></div><button type="button" class="btn btn-sm" id="kitAdd">+ مكوّن</button> <button class="btn btn-primary" type="submit">حفظ المجموعة</button></form></div><div class="card section-card" style="margin-bottom:16px"><h3>العناصر المعرّفة</h3><div class="table-wrap"><table class="payroll-table"><thead><tr><th>العنصر</th><th>النوع</th><th>سعر الشراء</th><th>السعر على الحارس</th><th>المكونات</th><th></th></tr></thead><tbody id="itBody"></tbody></table></div></div></div>
+<div id="invP-items" class="inv-panel" style="display:none"><div class="card section-card" style="margin-bottom:16px"><h3>إضافة عناصر (أكثر من عنصر مرة واحدة)</h3><form id="invItForm" autocomplete="off"><div id="itRows"></div><button type="button" class="btn btn-sm" id="itAdd">+ سطر</button> <button class="btn btn-primary" type="submit">حفظ العناصر</button></form></div><div class="card section-card" style="margin-bottom:16px"><h3>عنصر مجمّع (مثال: طقم = بدلة + شعارين)</h3><form id="invKitForm" autocomplete="off"><div class="field-grid"><div class="field"><label>اسم المجموعة</label><input id="kitName" required></div><div class="field"><label>السعر على الحارس</label><input id="kitSell" type="number" min="0" step=".01" required></div></div><div id="kitRows"></div><button type="button" class="btn btn-sm" id="kitAdd">+ مكوّن</button> <button class="btn btn-primary" type="submit">حفظ المجموعة</button></form></div><div class="card section-card" style="margin-bottom:16px"><h3>العناصر المعرّفة</h3><div class="table-wrap"><table class="payroll-table"><thead><tr><th>العنصر</th><th>التكلفة عليّا</th><th>التكلفة على الحارس</th><th>المقاسات</th><th>المكونات</th><th></th></tr></thead><tbody id="itBody"></tbody></table></div></div></div>
 <div id="invP-in" class="inv-panel" style="display:none">
         <div class="card section-card" style="margin-bottom:16px">
           <h3>إضافة وارد (فاتورة مورد)</h3>
@@ -1068,7 +1068,7 @@
             <div class="field"><label>التاريخ</label><input type="date" id="invInDate" required></div>
             <div class="field"><label>المورد</label><select id="invInSupplier" required></select></div>
             <div class="field"><label>رقم فاتورة المورد</label><input id="invInNo" placeholder="اختياري"></div>
-            <div class="field"><label>الصنف</label><select id="invInItem" required></select></div>
+            <div class="field"><label>الصنف</label><select id="invInItem" required></select></div><div class="field" style="display:none"><label>المقاس (اختياري)</label><select id="invInSize"></select></div>
             <div class="field"><label>الكمية</label><input type="number" id="invInQty" min="1" step="1" required></div>
             <div class="field"><label>سعر الوحدة (بدون ضريبة)</label><input type="number" id="invInPrice" min="0" step=".01" required></div>
             <div class="field"><label>نسبة الضريبة %</label><input type="number" id="invInVatRate" min="0" step=".01" value="15"></div>
@@ -1089,7 +1089,7 @@
           <form id="invOutForm" class="field-grid" autocomplete="off">
             <div class="field"><label>التاريخ</label><input type="date" id="invOutDate" required></div>
             <div class="field"><label>المشروع (لتصفية قائمة الحراس)</label><select id="invOutProjSel"><option value="">كل المشاريع</option></select></div><div class="field"><label>الحارس</label><div class="inv-combo"><input id="invOutEmp" placeholder="اكتب الاسم أو الكود أو اختر من القائمة" autocomplete="off" required><div class="inv-combo-menu" id="invOutEmpMenu" hidden></div></div><small class="field-note" id="invOutWarn"></small></div>
-            <div class="field"><label>الصنف</label><select id="invOutItem"></select><small class="field-note" id="invOutAvail"></small></div>
+            <div class="field"><label>الصنف</label><select id="invOutItem"></select><small class="field-note" id="invOutAvail"></small></div><div class="field" style="display:none"><label>المقاس (اختياري)</label><select id="invOutSize"></select></div>
             <div class="field"><label>الكمية</label><input type="number" id="invOutQty" min="1" step="1" value="1" required></div>
             <div class="field"><label>سعر البدلة على الحارس (للقطعة)</label><input type="number" id="invDefPrice" min="0" step=".01" value="200"><small class="field-note" id="invCostNote"></small></div>
             <div class="field"><label>المبلغ على الحارس (إجمالي الأمر)</label><input type="number" id="invOutAmount" min="0" step=".01" required></div>
@@ -1701,7 +1701,7 @@
 <script src="js/access.js?v=20261109c" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=inv7" defer></script>
+<script src="js/app.js?v=inv8" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){
