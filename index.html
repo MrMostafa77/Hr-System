@@ -100,7 +100,7 @@
       <div class="nav-group" data-group="inventory">
         <button type="button" class="nav-group-toggle"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 8l9-5 9 5v10l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v10"/></svg>المخزون</span><b>⌄</b></button>
         <div class="nav-submenu">
-          <a class="navlink nav-child" data-view="inventory"><span>مخزون بدل الأمن</span></a>
+          <a class="navlink nav-child" data-view="inventory" data-inv-go="sup"><span>تعريف الموردين</span></a><a class="navlink nav-child" data-view="inventory" data-inv-go="supplier"><span>حسابات الموردين</span></a><a class="navlink nav-child" data-view="inventory" data-inv-go="items"><span>تعريف العناصر</span></a><a class="navlink nav-child" data-view="inventory" data-inv-go="in"><span>الوارد</span></a><a class="navlink nav-child" data-view="inventory" data-inv-go="out"><span>المنصرف</span></a><a class="navlink nav-child" data-view="inventory" data-inv-go="acc"><span>حسابات المخزون</span></a>
         </div>
       </div>
 
@@ -1039,30 +1039,36 @@
         </div>
       </div>
 
-      <div class="inv-tabs no-print">
-        <button type="button" class="inv-tab active" data-inv-tab="stock">رصيد المخزون</button>
-        <button type="button" class="inv-tab" data-inv-tab="in">الوارد (فواتير المورد)</button>
-        <button type="button" class="inv-tab" data-inv-tab="out">المنصرف (أوامر الصرف)</button>
-        <button type="button" class="inv-tab" data-inv-tab="supplier">حساب المورد</button>
-        <button type="button" class="inv-tab" data-inv-tab="guards">حساب الحراس</button>
-        <button type="button" class="inv-tab" data-inv-tab="receive">أمر استلام بدلة</button>
-      </div>
-
-      <div id="invP-stock" class="inv-panel">
-        <div class="bank-summary" id="invCards"></div>
-        <div class="card section-card"><h3>رصيد الأصناف</h3>
-          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>الصنف</th><th>الوارد</th><th>المنصرف</th><th>الرصيد</th><th>متوسط التكلفة (بدون ضريبة)</th><th>قيمة المخزون</th></tr></thead><tbody id="invStockBody"></tbody></table></div>
+      <div class="inv-tabs no-print"><button type="button" class="inv-tab" data-inv-tab="sup">تعريف الموردين</button><button type="button" class="inv-tab" data-inv-tab="supplier">حسابات الموردين</button><button type="button" class="inv-tab" data-inv-tab="items">تعريف العناصر</button><button type="button" class="inv-tab" data-inv-tab="in">الوارد</button><button type="button" class="inv-tab" data-inv-tab="out">المنصرف</button><button type="button" class="inv-tab" data-inv-tab="acc">حسابات المخزون</button></div>
+      <div id="invP-sup" class="inv-panel" style="display:none"><div class="card section-card" style="margin-bottom:16px"><h3>بيانات المورد</h3><form id="invSupForm" class="field-grid" autocomplete="off"><div class="field"><label>اسم المورد</label><input id="isName" required></div><div class="field"><label>الرقم الضريبي</label><input id="isVat" ></div><div class="field"><label>السجل التجاري</label><input id="isCr" ></div><div class="field"><label>الشخص المسؤول</label><input id="isContact" ></div><div class="field"><label>الجوال</label><input id="isPhone" ></div><div class="field"><label>البريد الإلكتروني</label><input id="isEmail" type="email"></div><div class="field"><label>البنك</label><input id="isBank" ></div><div class="field"><label>الآيبان</label><input id="isIban" ></div><div class="field"><label>العنوان</label><input id="isAddr" ></div><div class="field"><label>ملاحظات</label><input id="isNotes" ></div><div class="field full"><button class="btn btn-primary" type="submit">حفظ المورد</button></div></form></div><div class="card section-card" style="margin-bottom:16px"><h3>الموردين</h3><div class="table-wrap"><table class="payroll-table"><thead><tr><th>المورد</th><th>الرقم الضريبي</th><th>السجل</th><th>المسؤول</th><th>الجوال</th><th>الآيبان</th><th></th></tr></thead><tbody id="isBody"></tbody></table></div></div></div>
+<div id="invP-supplier" class="inv-panel" style="display:none">
+        <div class="card section-card" style="margin-bottom:16px">
+          <h3>أرصدة كل الموردين</h3><div class="table-wrap"><table class="payroll-table"><thead><tr><th>المورد</th><th>الفواتير</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody id="invSupAll"></tbody></table></div><h3>كشف حساب مورد</h3>
+          <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group"><label>المورد</label><select id="invSupSel"></select></div></div>
+          <div class="bank-summary" id="invSupCards"></div>
+          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>التاريخ</th><th>البيان</th><th>المرجع</th><th>مدين (فواتير)</th><th>دائن (مدفوع)</th><th>الرصيد المستحق</th><th></th></tr></thead><tbody id="invSupBody"></tbody></table></div>
+        </div>
+        <div class="card section-card">
+          <h3>تسجيل دفعة للمورد</h3>
+          <form id="invPayForm" class="field-grid" autocomplete="off">
+            <div class="field"><label>التاريخ</label><input type="date" id="invPayDate" required></div>
+            <div class="field"><label>المبلغ</label><input type="number" id="invPayAmount" min="0.01" step=".01" required></div>
+            <div class="field"><label>طريقة الدفع</label><select id="invPayMethod"><option>تحويل بنكي</option><option>كاش</option><option>شيك</option></select></div>
+            <div class="field"><label>المرجع</label><input id="invPayRef" placeholder="رقم الحوالة / الشيك"></div>
+            <div class="field full"><label>ملاحظات</label><input id="invPayNotes"></div>
+            <div class="field full"><button class="btn btn-primary" type="submit">حفظ الدفعة</button></div>
+          </form>
         </div>
       </div>
-
-      <div id="invP-in" class="inv-panel" style="display:none">
+<div id="invP-items" class="inv-panel" style="display:none"><div class="card section-card" style="margin-bottom:16px"><h3>إضافة عناصر (أكثر من عنصر مرة واحدة)</h3><form id="invItForm" autocomplete="off"><div id="itRows"></div><button type="button" class="btn btn-sm" id="itAdd">+ سطر</button> <button class="btn btn-primary" type="submit">حفظ العناصر</button></form></div><div class="card section-card" style="margin-bottom:16px"><h3>عنصر مجمّع (مثال: طقم = بدلة + شعارين)</h3><form id="invKitForm" autocomplete="off"><div class="field-grid"><div class="field"><label>اسم المجموعة</label><input id="kitName" required></div><div class="field"><label>السعر على الحارس</label><input id="kitSell" type="number" min="0" step=".01" required></div></div><div id="kitRows"></div><button type="button" class="btn btn-sm" id="kitAdd">+ مكوّن</button> <button class="btn btn-primary" type="submit">حفظ المجموعة</button></form></div><div class="card section-card" style="margin-bottom:16px"><h3>العناصر المعرّفة</h3><div class="table-wrap"><table class="payroll-table"><thead><tr><th>العنصر</th><th>النوع</th><th>سعر الشراء</th><th>السعر على الحارس</th><th>المكونات</th><th></th></tr></thead><tbody id="itBody"></tbody></table></div></div></div>
+<div id="invP-in" class="inv-panel" style="display:none">
         <div class="card section-card" style="margin-bottom:16px">
           <h3>إضافة وارد (فاتورة مورد)</h3>
           <form id="invInForm" class="field-grid" autocomplete="off">
             <div class="field"><label>التاريخ</label><input type="date" id="invInDate" required></div>
-            <div class="field"><label>المورد</label><input id="invInSupplier" list="invSupplierList" placeholder="مثال: درع الجزيرة لخياطة" required></div>
+            <div class="field"><label>المورد</label><select id="invInSupplier" required></select></div>
             <div class="field"><label>رقم فاتورة المورد</label><input id="invInNo" placeholder="اختياري"></div>
-            <div class="field"><label>الصنف</label><input id="invInItem" list="invItemList" value="بدلة أمن" required></div>
+            <div class="field"><label>الصنف</label><select id="invInItem" required></select></div>
             <div class="field"><label>الكمية</label><input type="number" id="invInQty" min="1" step="1" required></div>
             <div class="field"><label>سعر الوحدة (بدون ضريبة)</label><input type="number" id="invInPrice" min="0" step=".01" required></div>
             <div class="field"><label>نسبة الضريبة %</label><input type="number" id="invInVatRate" min="0" step=".01" value="15"></div>
@@ -1077,8 +1083,7 @@
           <div class="table-wrap"><table class="payroll-table"><thead><tr><th>رقم</th><th>التاريخ</th><th>المورد</th><th>فاتورة المورد</th><th>الصنف</th><th>الكمية</th><th>سعر الوحدة</th><th>قبل الضريبة</th><th>الضريبة</th><th>الإجمالي</th><th></th></tr></thead><tbody id="invInBody"></tbody></table></div>
         </div>
       </div>
-
-      <div id="invP-out" class="inv-panel" style="display:none">
+<div id="invP-out" class="inv-panel" style="display:none">
         <div class="card section-card" style="margin-bottom:16px">
           <h3>أمر صرف لحارس</h3>
           <form id="invOutForm" class="field-grid" autocomplete="off">
@@ -1086,7 +1091,7 @@
             <div class="field"><label>المشروع (لتصفية قائمة الحراس)</label><select id="invOutProjSel"><option value="">كل المشاريع</option></select></div><div class="field"><label>الحارس</label><div class="inv-combo"><input id="invOutEmp" placeholder="اكتب الاسم أو الكود أو اختر من القائمة" autocomplete="off" required><div class="inv-combo-menu" id="invOutEmpMenu" hidden></div></div><small class="field-note" id="invOutWarn"></small></div>
             <div class="field"><label>الصنف</label><select id="invOutItem"></select><small class="field-note" id="invOutAvail"></small></div>
             <div class="field"><label>الكمية</label><input type="number" id="invOutQty" min="1" step="1" value="1" required></div>
-            <div class="field"><label>سعر البدلة الافتراضي</label><input type="number" id="invDefPrice" min="0" step=".01" value="200"></div>
+            <div class="field"><label>سعر البدلة على الحارس (للقطعة)</label><input type="number" id="invDefPrice" min="0" step=".01" value="200"><small class="field-note" id="invCostNote"></small></div>
             <div class="field"><label>المبلغ على الحارس (إجمالي الأمر)</label><input type="number" id="invOutAmount" min="0" step=".01" required></div>
             <div class="field"><label>طريقة السداد</label>
               <select id="invOutMethod"><option value="payroll">خصم من الراتب</option><option value="cash">كاش</option><option value="transfer">حوالة بنكية</option></select></div>
@@ -1131,36 +1136,7 @@
           <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group payroll-search-wide"><label>بحث بالحارس</label><input type="search" id="invOutSearch" placeholder="بحث"></div><div class="payroll-filter-group"><label>المشروع</label><select id="invOutFProject"><option value="">كل المشاريع</option></select></div><div class="payroll-filter-group"><label>الشهر</label><select id="invOutFMonth"><option value="">كل الشهور</option></select></div></div><small class="field-note" id="invOutSummary" style="display:block;margin:0 0 10px"></small>
           <div class="table-wrap"><table class="payroll-table"><thead><tr><th>رقم الأمر</th><th>التاريخ</th><th>الحارس</th><th>المشروع</th><th>الصنف</th><th>الكمية</th><th>المبلغ</th><th>طريقة السداد</th><th>التفاصيل</th><th></th></tr></thead><tbody id="invOutBody"></tbody></table></div>
         </div>
-      </div>
-
-      <div id="invP-supplier" class="inv-panel" style="display:none">
-        <div class="card section-card" style="margin-bottom:16px">
-          <h3>حساب المورد</h3>
-          <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group"><label>المورد</label><select id="invSupSel"></select></div></div>
-          <div class="bank-summary" id="invSupCards"></div>
-          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>التاريخ</th><th>البيان</th><th>المرجع</th><th>مدين (فواتير)</th><th>دائن (مدفوع)</th><th>الرصيد المستحق</th><th></th></tr></thead><tbody id="invSupBody"></tbody></table></div>
-        </div>
-        <div class="card section-card">
-          <h3>تسجيل دفعة للمورد</h3>
-          <form id="invPayForm" class="field-grid" autocomplete="off">
-            <div class="field"><label>التاريخ</label><input type="date" id="invPayDate" required></div>
-            <div class="field"><label>المبلغ</label><input type="number" id="invPayAmount" min="0.01" step=".01" required></div>
-            <div class="field"><label>طريقة الدفع</label><select id="invPayMethod"><option>تحويل بنكي</option><option>كاش</option><option>شيك</option></select></div>
-            <div class="field"><label>المرجع</label><input id="invPayRef" placeholder="رقم الحوالة / الشيك"></div>
-            <div class="field full"><label>ملاحظات</label><input id="invPayNotes"></div>
-            <div class="field full"><button class="btn btn-primary" type="submit">حفظ الدفعة</button></div>
-          </form>
-        </div>
-      </div>
-
-      <div id="invP-guards" class="inv-panel" style="display:none">
-        <div class="card section-card"><h3>حساب البدل للحراس</h3>
-          <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group payroll-search-wide"><label>بحث بالاسم أو الكود</label><input type="search" id="invGuardSearch" placeholder="بحث"></div></div>
-          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>م</th><th>الحارس</th><th>الكود</th><th>المشروع</th><th>عدد البدل</th><th>إجمالي المستحق</th><th>كاش / حوالة</th><th>خصم رواتب (حتى الشهر الحالي)</th><th>المتبقي</th></tr></thead><tbody id="invGuardBody"></tbody></table></div>
-        </div>
-      </div>
-
-      <div id="invP-receive" class="inv-panel" style="display:none">
+      
         <div class="card section-card">
           <h3>أمر استلام بدلة أمن (للمورد)</h3>
           <p style="margin:0 0 12px;opacity:.8">أمر موجّه للمورد (درع الجزيرة للخياطة): يأخذه الحارس ويسلّمه للمورد فيستلم البدلة ويوقّع بالاستلام. على ورق الشركة (الكليشة واللوجو)، قابل للتعديل قبل الطباعة، ويُنزَّل Word أو PDF. اختر أمر صرف لتعبئته تلقائيًا، أو الحارس فقط، أو نموذجًا فارغًا.</p>
@@ -1173,8 +1149,18 @@
           </div>
         </div>
       </div>
-
-      <datalist id="invSupplierList"></datalist>
+<div id="invP-acc" class="inv-panel" style="display:none">
+        <div class="bank-summary" id="invCards"></div>
+        <div class="card section-card"><h3>رصيد الأصناف</h3>
+          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>الصنف</th><th>الوارد</th><th>المنصرف</th><th>الرصيد</th><th>متوسط التكلفة (بدون ضريبة)</th><th>قيمة المخزون</th></tr></thead><tbody id="invStockBody"></tbody></table></div>
+        </div>
+      
+        <div class="card section-card"><h3>حساب البدل للحراس</h3>
+          <div class="att-toolbar payroll-toolbar" style="margin:0 0 10px"><div class="payroll-filter-group payroll-search-wide"><label>بحث بالاسم أو الكود</label><input type="search" id="invGuardSearch" placeholder="بحث"></div></div>
+          <div class="table-wrap"><table class="payroll-table"><thead><tr><th>م</th><th>الحارس</th><th>الكود</th><th>المشروع</th><th>عدد البدل</th><th>إجمالي المستحق</th><th>كاش / حوالة</th><th>خصم رواتب (حتى الشهر الحالي)</th><th>المتبقي</th></tr></thead><tbody id="invGuardBody"></tbody></table></div>
+        </div>
+      </div>
+<datalist id="invSupplierList"></datalist>
       <datalist id="invItemList"></datalist>
       <datalist id="invEmpList"></datalist>
     </section>
@@ -1718,7 +1704,7 @@
 <script src="js/access.js?v=20261109c" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261215d" defer></script>
+<script src="js/app.js?v=inv6" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){

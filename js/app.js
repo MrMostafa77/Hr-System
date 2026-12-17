@@ -3567,11 +3567,11 @@
 
   /* ===== المخزون: بدل الأمن (وارد / منصرف / حساب المورد / حساب الحراس) + الخصم التلقائي في الرواتب ===== */
   const INV_METHODS={payroll:'خصم من الراتب',cash:'كاش',transfer:'حوالة بنكية'};
-  const invUi={tab:'stock',supplier:'',outAmountDirty:false,formProject:'',outProject:'',outMonth:'',availNote:'',bkProject:'',bkSel:new Set(),bkQ:''};
+  const invUi={tab:'sup',supplier:'',outAmountDirty:false,formProject:'',outProject:'',outMonth:'',availNote:'',bkProject:'',bkSel:new Set(),bkQ:''};
   const invNum=n=>(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   function invData(){
     if(!inventory||typeof inventory!=='object'||Array.isArray(inventory)) inventory={};
-    ['suppliers','receipts','issues','payments'].forEach(k=>{ if(!Array.isArray(inventory[k])) inventory[k]=[]; });
+    ['suppliers','receipts','issues','payments','items'].forEach(k=>{ if(!Array.isArray(inventory[k])) inventory[k]=[]; });
     if(!inventory.settings||typeof inventory.settings!=='object') inventory.settings={};
     return inventory;
   }
@@ -3591,10 +3591,10 @@
   function invStock(){
     const d=invData(), m={}, get=k=>(m[k]=m[k]||{item:k,inQty:0,outQty:0,cost:0});
     d.receipts.forEach(r=>{ const o=get(r.item); o.inQty+=Number(r.qty)||0; o.cost+=Number(r.sub)||0; });
-    d.issues.forEach(x=>{ get(x.item).outQty+=Number(x.qty)||0; });
+    d.issues.forEach(x=>{ (x.parts||[{name:x.item,qty:1}]).forEach(p=>{ get(p.name).outQty+=(Number(x.qty)||0)*p.qty; }); });
     return Object.values(m).map(o=>{ const avg=o.inQty?o.cost/o.inQty:0; return {...o,bal:o.inQty-o.outQty,avg:r2(avg),value:r2((o.inQty-o.outQty)*avg)}; });
   }
-  function invBalance(item){ const s=invStock().find(x=>x.item===item); return s?s.bal:0; }
+  function invBalance(item){ const k=invItemDef(item); if(k&&k.parts) return Math.max(0,Math.min(...k.parts.map(p=>Math.floor(invBalance(p.name)/p.qty)))); const s=invStock().find(x=>x.item===item); return s?s.bal:0; }
   function invNextNo(prefix,list){ let mx=0; list.forEach(x=>{ const n=parseInt(String(x.no||'').replace(/\D/g,''),10); if(n>mx) mx=n; }); return prefix+String(mx+1).padStart(4,'0'); }
   function invEmpLabel(e){ return `${e.fullname||''}${e.empcode?' — '+e.empcode:''}`; }
   function invNormName(s){
@@ -3657,7 +3657,7 @@
   function invTabShow(tab){
     invUi.tab=tab;
     document.querySelectorAll('.inv-tab').forEach(b=>b.classList.toggle('active',b.dataset.invTab===tab));
-    ['stock','in','out','supplier','guards','receive'].forEach(t=>{ const p=document.getElementById('invP-'+t); if(p) p.style.display=(t===tab)?'':'none'; });
+    ['sup','supplier','items','in','out','acc'].forEach(t=>{ const p=document.getElementById('invP-'+t); if(p) p.style.display=(t===tab)?'':'none'; });
   }
   function renderInventory(){
     const d=invData();
@@ -3668,7 +3668,7 @@
     const dp=document.getElementById('invDefPrice'); if(dp&&document.activeElement!==dp) dp.value=Number(d.settings.defaultPrice)>=0&&d.settings.defaultPrice!=null?d.settings.defaultPrice:200;
     ['invInDate','invOutDate','invPayDate'].forEach(id=>{ const el=document.getElementById(id); if(el&&!el.value) el.value=todayISO(); });
     const om=document.getElementById('invOutMonth'); if(om&&!om.value) om.value=currentMonthStr();
-    invRenderStock(); invRenderIn(); invRenderOut(); invBulkRender(); invRenderSupplier(); invRenderGuards(); invRenderRcv(); invTabShow(invUi.tab);
+    invRenderStock(); invRenderIn(); invRenderOut(); invBulkRender(); invRenderSupplier(); invRenderGuards(); invRenderRcv(); invRenderDefs(); invApplyPrice('invOutItem','invDefPrice'); invTabShow(invUi.tab);
   }
   function invRenderStock(){
     const d=invData(), st=invStock(), g=invGuardAccounts();
@@ -3694,8 +3694,8 @@
   function invRenderOut(){
     const d=invData(), q=(document.getElementById('invOutSearch')?.value||'').trim().toLowerCase();
     const sel=document.getElementById('invOutItem'), prev=sel.value, st=invStock();
-    sel.innerHTML=st.length?st.map(x=>`<option value="${escapeAttr(x.item)}">${escapeHtml(x.item)} (المتاح ${x.bal})</option>`).join(''):'<option value="">لا يوجد صنف</option>';
-    if(st.some(x=>x.item===prev)) sel.value=prev;
+    sel.innerHTML=invOptions(invNames());
+    if(invNames().includes(prev)) sel.value=prev;
     invUpdateAvail();
     const fp=document.getElementById('invOutFProject'), fm=document.getElementById('invOutFMonth');
     const projList=[...new Set(d.issues.map(invIssueProject).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar'));
@@ -3786,11 +3786,11 @@
     if(!projs.includes(invUi.bkProject)){ invUi.bkProject=''; invUi.bkSel=new Set(); }
     pj.innerHTML='<option value="">— اختر المشروع —</option>'+projs.map(p=>`<option value="${escapeAttr(p)}">${escapeHtml(p)}</option>`).join(''); pj.value=invUi.bkProject;
     const sel=document.getElementById('invBkItem'), prev=sel.value, st=invStock();
-    sel.innerHTML=st.length?st.map(x=>`<option value="${escapeAttr(x.item)}">${escapeHtml(x.item)} (المتاح ${x.bal})</option>`).join(''):'<option value="">لا يوجد صنف</option>';
-    if(st.some(x=>x.item===prev)) sel.value=prev;
+    sel.innerHTML=invOptions(invNames());
+    if(invNames().includes(prev)) sel.value=prev;
     const dt=document.getElementById('invBkDate'); if(dt&&!dt.value) dt.value=todayISO();
     const mo=document.getElementById('invBkMonth'); if(mo&&!mo.value) mo.value=currentMonthStr();
-    const pr=document.getElementById('invBkPrice'); if(pr&&pr.value==='') pr.value=(d.settings.defaultPrice!=null&&Number(d.settings.defaultPrice)>=0)?d.settings.defaultPrice:200;
+    const pr=document.getElementById('invBkPrice'); if(pr&&pr.value==='') pr.value=invItemDef(sel.value)?.sell??d.settings.defaultPrice??200;
     invBkAmount(); invBulkRenderList();
   }
   document.getElementById('invBkProject')?.addEventListener('change',e=>{ invUi.bkProject=e.target.value; invUi.bkSel=new Set(); invBulkRenderList(); });
@@ -3842,7 +3842,7 @@
     list.forEach((emp,idx)=>{
       const issue={id:'i'+Date.now().toString(36)+idx.toString(36)+Math.random().toString(36).slice(2,5),no:invNextNo('ص-',d.issues),date,empId:emp.id,empName:emp.fullname||'',project:emp.project||'',item,qty,amount,method,notes};
       if(method==='payroll'){ issue.month=month; issue.inst=inst; } else if(method==='transfer') issue.ref=ref;
-      d.issues.push(issue); created.push(issue);
+      { const k=invItemDef(issue.item); if(k&&k.parts) issue.parts=k.parts.map(p=>({...p})); } d.issues.push(issue); created.push(issue);
     });
     persistCloud(`تم حفظ ${created.length} أمر صرف`+(method==='payroll'?' — ستظهر خصوماتها في مسير الرواتب':''));
     invUi.bkSel=new Set(); document.getElementById('invBkNotes').value=''; document.getElementById('invBkRef').value='';
@@ -3854,7 +3854,7 @@
     const sub=r2(q*p), vat=r2(sub*v/100);
     document.getElementById('invInSub').value=invNum(sub); document.getElementById('invInVat').value=invNum(vat); document.getElementById('invInTotal').value=invNum(sub+vat);
   }
-  document.querySelectorAll('.inv-tab').forEach(b=>b.addEventListener('click',()=>{ invTabShow(b.dataset.invTab); }));
+  document.querySelectorAll('.inv-tab').forEach(b=>b.addEventListener('click',()=>{ invTabShow(b.dataset.invTab); invNavMark(); }));
   ['invInQty','invInPrice','invInVatRate'].forEach(id=>document.getElementById(id)?.addEventListener('input',invRecalcInForm));
   document.getElementById('invInForm')?.addEventListener('submit',ev=>{
     ev.preventDefault(); if(!invCanWrite()) return;
@@ -3877,8 +3877,7 @@
     if(!confirm(`حذف وارد ${r.no} (${r.qty} ${r.item})؟`)) return;
     d.receipts=d.receipts.filter(x=>x.id!==r.id); persistCloud('تم حذف الوارد'); renderInventory();
   });
-  document.getElementById('invDefPrice')?.addEventListener('input',()=>{ const d=invData(); d.settings.defaultPrice=Number(document.getElementById('invDefPrice').value)||0; invAutoAmount(); });
-  document.getElementById('invDefPrice')?.addEventListener('change',()=>{ if(pdrCanFinance()) persistCloud(''); });
+  document.getElementById('invDefPrice')?.addEventListener('input',invAutoAmount);
   document.getElementById('invOutQty')?.addEventListener('input',invAutoAmount);
   document.getElementById('invOutAmount')?.addEventListener('input',()=>{ invUi.outAmountDirty=true; });
   document.getElementById('invOutItem')?.addEventListener('change',invUpdateAvail);
@@ -3944,7 +3943,7 @@
       const locked=invInstallments(issue).find(i=>payIsPaid(i.ym,emp.id));
       if(locked){ showToast(`تم صرف راتب ${emp.fullname||'الحارس'} عن ${monthLabel(locked.ym)} — اختر شهرًا آخر أو ألغِ الصرف من كشف البنك`); return; }
     } else if(method==='transfer') issue.ref=g('invOutRef').trim();
-    d.issues.push(issue); persistCloud('تم حفظ أمر الصرف'+(method==='payroll'?' — سيظهر خصمه في مسير الرواتب':''));
+    { const k=invItemDef(issue.item); if(k&&k.parts) issue.parts=k.parts.map(p=>({...p})); } d.issues.push(issue); persistCloud('تم حفظ أمر الصرف'+(method==='payroll'?' — سيظهر خصمه في مسير الرواتب':''));
     ev.target.reset(); invUi.outAmountDirty=false; document.getElementById('invOutDate').value=todayISO(); document.getElementById('invOutMonth').value=currentMonthStr(); document.getElementById('invDefPrice').value=d.settings.defaultPrice!=null?d.settings.defaultPrice:200;
     document.getElementById('invOutMethod').dispatchEvent(new Event('change')); invAutoAmount();
     renderInventory(); try{ renderReports(); }catch(_){}
@@ -3972,6 +3971,74 @@
     if(!confirm('حذف هذه الدفعة؟')) return;
     const d=invData(); d.payments=d.payments.filter(p=>p.id!==b.dataset.invDelPay); persistCloud('تم حذف الدفعة'); renderInventory();
   });
+
+  /* ===== تعريف الموردين والعناصر ===== */
+  const invEl=id=>document.getElementById(id), invUid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  const INV_SUP={isName:'name',isVat:'vat',isCr:'cr',isContact:'contact',isPhone:'phone',isEmail:'email',isBank:'bank',isIban:'iban',isAddr:'addr',isNotes:'notes'};
+  let invSupEdit='';
+  function invItemDef(n){ return invData().items.find(x=>x.name===n)||null; }
+  function invNames(){ return [...new Set([...invData().items.map(x=>x.name),...invStock().map(x=>x.item)])]; }
+  function invBaseNames(){ return invNames().filter(n=>!invItemDef(n)?.parts); }
+  function invOptions(list){ return list.length?list.map(n=>`<option value="${escapeAttr(n)}">${escapeHtml(n)} (المتاح ${invBalance(n)})</option>`).join(''):'<option value="">عرّف العنصر أولًا</option>'; }
+  function invApplyPrice(sel,target){
+    const n=invEl(sel).value, k=invItemDef(n), d=invData();
+    invEl(target).value=k&&k.sell!=null?k.sell:(d.settings.defaultPrice??200);
+    if(sel==='invOutItem'){ const s=invStock().find(x=>x.item===n), cost=k?.parts?k.parts.reduce((a,p)=>a+p.qty*(invStock().find(x=>x.item===p.name)?.avg||0),0):(s?.avg||k?.buy||0); invEl('invCostNote').textContent=`سعر تكلفة البدلة: ${invNum(cost)} ر.س`; invAutoAmount(); }
+    else { invBkAmount(); invBkCountUpdate(); }
+  }
+  function invItemRow(){ invEl('itRows').insertAdjacentHTML('beforeend','<div class="field-grid it-row"><div class="field"><label>اسم العنصر</label><input class="n"></div><div class="field"><label>النوع</label><select class="t"><option>بدلة</option><option>شعار</option><option>أخرى</option></select></div><div class="field"><label>سعر الشراء</label><input class="b" type="number" min="0" step=".01"></div><div class="field"><label>السعر على الحارس</label><input class="s" type="number" min="0" step=".01"></div></div>'); }
+  function invKitRow(){ invEl('kitRows').insertAdjacentHTML('beforeend',`<div class="field-grid kit-row"><div class="field"><label>المكوّن</label><select class="n">${invOptions(invBaseNames())}</select></div><div class="field"><label>الكمية</label><input class="q" type="number" min="1" step="1" value="1"></div></div>`); }
+  function invRenderDefs(){
+    const d=invData(), esc=v=>escapeHtml(String(v??'')), btn=(a,id,t)=>`<button type="button" class="btn btn-sm" data-${a}="${escapeAttr(id)}">${t}</button>`;
+    invEl('isBody').innerHTML=d.suppliers.map(s=>`<tr>${['name','vat','cr','contact','phone','iban'].map(f=>`<td>${esc(s[f])}</td>`).join('')}<td>${btn('es',s.id,'تعديل')} ${btn('ds',s.id,'حذف')}</td></tr>`).join('');
+    invEl('invSupAll').innerHTML=d.suppliers.map(s=>{ const b=invSupplierBalance(s.id); return `<tr><td>${esc(s.name)}</td><td>${invNum(b.inv)}</td><td>${invNum(b.paid)}</td><td><b>${invNum(b.bal)}</b></td></tr>`; }).join('');
+    invEl('itBody').innerHTML=d.items.map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(x.type)}</td><td>${x.parts?'—':invNum(x.buy)}</td><td>${x.sell==null?'—':invNum(x.sell)}</td><td>${esc((x.parts||[]).map(p=>p.qty+' × '+p.name).join(' + '))}</td><td>${btn('di',x.id,'حذف')}</td></tr>`).join('');
+    const sup=invEl('invInSupplier'), ps=sup.value; sup.innerHTML='<option value="">— اختر المورد —</option>'+d.suppliers.map(s=>`<option>${esc(s.name)}</option>`).join(''); sup.value=ps;
+    const it=invEl('invInItem'), pi=it.value; it.innerHTML=invOptions(invBaseNames()); if(invBaseNames().includes(pi)) it.value=pi;
+    if(!invEl('itRows').children.length) invItemRow();
+    if(!invEl('kitRows').children.length) invKitRow();
+  }
+  invEl('invSupForm')?.addEventListener('submit',ev=>{
+    ev.preventDefault(); if(!invCanWrite()) return; const d=invData(), o={};
+    Object.entries(INV_SUP).forEach(([id,f])=>o[f]=invEl(id).value.trim());
+    if(!o.name) return;
+    if(d.suppliers.some(s=>s.name===o.name&&s.id!==invSupEdit)){ showToast('المورد معرّف من قبل'); return; }
+    const cur=d.suppliers.find(s=>s.id===invSupEdit); if(cur) Object.assign(cur,o); else d.suppliers.push({id:invUid('s'),...o});
+    invSupEdit=''; ev.target.reset(); persistCloud('تم حفظ المورد'); renderInventory();
+  });
+  invEl('isBody')?.addEventListener('click',e=>{
+    const d=invData(), {es,ds}=e.target.dataset;
+    if(es){ const s=d.suppliers.find(x=>x.id===es); invSupEdit=es; Object.entries(INV_SUP).forEach(([id,f])=>invEl(id).value=s[f]||''); invEl('isName').focus(); }
+    if(ds&&invCanWrite()){ if([...d.receipts,...d.payments].some(x=>x.supplierId===ds)){ showToast('لا يمكن حذف مورد عليه حركات'); return; } if(!confirm('حذف المورد؟')) return; d.suppliers=d.suppliers.filter(x=>x.id!==ds); persistCloud('تم الحذف'); renderInventory(); }
+  });
+  invEl('itAdd')?.addEventListener('click',invItemRow);
+  invEl('kitAdd')?.addEventListener('click',invKitRow);
+  invEl('invItForm')?.addEventListener('submit',ev=>{
+    ev.preventDefault(); if(!invCanWrite()) return; const d=invData(); let n=0;
+    ev.target.querySelectorAll('.it-row').forEach(r=>{ const v=c=>r.querySelector('.'+c).value.trim(), name=v('n'); if(!name) return;
+      const o={name,type:v('t'),buy:Number(v('b'))||0,sell:v('s')===''?null:Number(v('s'))}, cur=invItemDef(name);
+      if(cur?.parts) return; if(cur) Object.assign(cur,o); else d.items.push({id:invUid('t'),...o}); n++; });
+    if(!n){ showToast('اكتب اسم عنصر واحد على الأقل'); return; }
+    invEl('itRows').innerHTML=''; invEl('kitRows').innerHTML=''; persistCloud(`تم حفظ ${n} عنصر`); renderInventory();
+  });
+  invEl('invKitForm')?.addEventListener('submit',ev=>{
+    ev.preventDefault(); if(!invCanWrite()) return; const d=invData(), name=invEl('kitName').value.trim(), m={};
+    ev.target.querySelectorAll('.kit-row').forEach(r=>{ const p=r.querySelector('.n').value, q=Math.floor(Number(r.querySelector('.q').value)); if(p&&q>0) m[p]=(m[p]||0)+q; });
+    const parts=Object.entries(m).map(([name,qty])=>({name,qty}));
+    if(!name||!parts.length){ showToast('اكتب اسم المجموعة ومكوناتها'); return; }
+    if(invNames().includes(name)){ showToast('الاسم مستخدم من قبل'); return; }
+    d.items.push({id:invUid('t'),name,type:'مجمّع',sell:Number(invEl('kitSell').value)||0,parts}); ev.target.reset(); invEl('kitRows').innerHTML=''; persistCloud('تم حفظ المجموعة'); renderInventory();
+  });
+  invEl('itBody')?.addEventListener('click',e=>{
+    const id=e.target.dataset.di; if(!id||!invCanWrite()) return; const d=invData(), x=d.items.find(z=>z.id===id);
+    if(d.receipts.some(r=>r.item===x.name)||d.issues.some(i=>i.item===x.name)||d.items.some(k=>k.parts?.some(p=>p.name===x.name))){ showToast('العنصر مستخدم في حركات أو مجموعات'); return; }
+    if(!confirm('حذف العنصر؟')) return; d.items=d.items.filter(z=>z.id!==id); invEl('kitRows').innerHTML=''; persistCloud('تم الحذف'); renderInventory();
+  });
+  invEl('invOutItem')?.addEventListener('change',()=>{ invUi.outAmountDirty=false; invApplyPrice('invOutItem','invDefPrice'); });
+  invEl('invBkItem')?.addEventListener('change',()=>invApplyPrice('invBkItem','invBkPrice'));
+  invEl('invInItem')?.addEventListener('change',e=>{ const k=invItemDef(e.target.value); if(k?.buy){ invEl('invInPrice').value=k.buy; invRecalcInForm(); } });
+  document.querySelectorAll('[data-inv-go]').forEach(a=>a.addEventListener('click',()=>setTimeout(()=>{ invTabShow(a.dataset.invGo); invNavMark(); },0)));
+  function invNavMark(){ document.querySelectorAll('[data-inv-go]').forEach(a=>a.classList.toggle('active',a.dataset.invGo===invUi.tab)); }
 
 /* ===== تقرير التفاويض (الحراس أصحاب التفويض البنكي) ===== */
   const delRepState={q:'',project:''};
