@@ -3393,3 +3393,11 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .inv-combo-empty{padding:12px;color:var(--ink-soft);font-size:12.5px;text-align:center}
 .inv-combo-menu::-webkit-scrollbar{width:8px}
 .inv-combo-menu::-webkit-scrollbar-thumb{background:var(--border);border-radius:8px}
+
+.inv-switch{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-weight:700;cursor:pointer}
+.inv-switch input{position:absolute;opacity:0}
+.inv-switch i{width:44px;height:24px;border-radius:12px;background:var(--border);position:relative;transition:.2s}
+.inv-switch i::after{content:"";position:absolute;top:3px;right:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:.2s}
+.inv-switch input:checked+i{background:var(--teal)}
+.inv-switch input:checked+i::after{right:23px}
+.inv-switch input:focus-visible+i{outline:2px solid var(--teal);outline-offset:2px}

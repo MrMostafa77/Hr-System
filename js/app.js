@@ -3754,7 +3754,16 @@
   function invBkPool(){ let pool=employees.filter(isGuardEmployee); if(!pool.length) pool=employees.slice(); return pool; }
   function invBkGuards(){
     const td=todayISO(), pj=invUi.bkProject; if(!pj) return [];
-    return invBkPool().filter(e=>String(e.project||'').trim()===pj&&!actBulkStoppedOn(e,td)).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+    return invBkPool().filter(e=>String(e.project||'').trim()===pj).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
+  }
+  // حالة الحارس في تاريخ أمر الصرف: blocked = موقف/مستقيل/مخالصة (لا يمكن تحديده)
+  function invGuardState(e){
+    const date=document.getElementById('invBkDate')?.value||todayISO();
+    const per=empStatusPeriods(e).filter(p=>(!p.from||stEff(p)<=date)&&(!p.to||p.to>=date));
+    const labels=per.map(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).label+empStatusRangeText(p));
+    const paper=(Array.isArray(settlements)?settlements:[]).some(r=>r&&String(r.empId)===String(e.id)&&r.endISO&&date>String(r.endISO).slice(0,10));
+    if(paper&&!per.some(p=>p.k==='settle')) labels.push('مخالصة');
+    return {blocked:paper||actBulkStoppedOn(e,date),text:labels.join('، ')};
   }
   function invBkAmount(){
     const q=Number(document.getElementById('invBkQty').value)||0, p=Number(document.getElementById('invBkPrice').value)||0;
@@ -3762,7 +3771,7 @@
   }
   function invBkCountUpdate(){
     const all=invBkGuards(), cnt=document.getElementById('invBkCount'), av=document.getElementById('invBkAvail'); if(!cnt||!av) return;
-    const fresh=all.filter(e=>!invIssuesOf(e.id).length).length, n=invUi.bkSel.size;
+    const fresh=all.filter(e=>!invIssuesOf(e.id).length&&!invGuardState(e).blocked).length, n=invUi.bkSel.size;
     cnt.textContent=invUi.bkProject?`المحدد: ${n} من ${all.length} حارس في المشروع — لم يستلموا بدلة بعد: ${fresh}`:'';
     const it=document.getElementById('invBkItem').value, q=Math.floor(Number(document.getElementById('invBkQty').value))||0;
     av.textContent=it?`المتاح في المخزون: ${invBalance(it)} — المطلوب للمحدد: ${q*n}`:'';
@@ -3772,11 +3781,12 @@
     const box=document.getElementById('invBkList'); if(!box) return;
     if(!invUi.bkProject){ box.innerHTML='<div class="empty-note" style="padding:12px">اختر المشروع لعرض الحراس.</div>'; invBkCountUpdate(); return; }
     const all=invBkGuards(), q=invNormName(invUi.bkQ||'');
-    invUi.bkSel=new Set([...invUi.bkSel].filter(id=>all.some(e=>String(e.id)===id)));
+    invUi.bkSel=new Set([...invUi.bkSel].filter(id=>all.some(e=>String(e.id)===id&&!invGuardState(e).blocked)));
     const shown=all.filter(e=>!q||[e.fullname,e.empcode].some(v=>invNormName(v).includes(q)));
     box.innerHTML=shown.length?`<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">`+shown.map(e=>{
-      const prev=invIssuesOf(e.id), id=String(e.id);
-      return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(128,128,128,.25);cursor:pointer"><input type="checkbox" data-inv-bk="${escapeAttr(id)}" ${invUi.bkSel.has(id)?'checked':''}><span>${escapeHtml(e.fullname||'—')}${e.empcode?`<small class="pay-code">${escapeHtml(e.empcode)}</small>`:''}</span>${prev.length?`<span style="margin-inline-start:auto;font-size:12px;color:#b45309">⚠ استلم سابقًا</span>`:''}</label>`;
+      const prev=invIssuesOf(e.id), id=String(e.id), st=invGuardState(e);
+      const tag=(t,col)=>`<small style="display:block;color:${col};font-weight:700">${escapeHtml(t)}</small>`;
+      return `<label style="display:flex;align-items:center;gap:8px;padding:7px 10px;border-bottom:1px solid rgba(128,128,128,.25);cursor:${st.blocked?'not-allowed':'pointer'}"><input type="checkbox" data-inv-bk="${escapeAttr(id)}" ${invUi.bkSel.has(id)?'checked':''} ${st.blocked?'disabled':''}><span>${escapeHtml(e.fullname||'—')}${e.empcode?` <small>${escapeHtml(e.empcode)}</small>`:''}${prev.length?tag('✔ واخد بدلة: '+prev.map(x=>x.no+' ('+fmtDMY(x.date)+')').join('، '),'#d97706'):''}${st.text?tag('⛔ '+st.text,'#dc2626'):''}</span></label>`;
     }).join('')+`</div>`:'<div class="empty-note" style="padding:12px">لا يوجد حراس مطابقين.</div>';
     invBkCountUpdate();
   }
@@ -3793,6 +3803,12 @@
     const pr=document.getElementById('invBkPrice'); if(pr&&pr.value==='') pr.value=invItemDef(sel.value)?.sell??d.settings.defaultPrice??200;
     invBkAmount(); invBulkRenderList();
   }
+  document.getElementById('invBkDate')?.addEventListener('change',invBulkRenderList);
+  document.getElementById('invBulkMode')?.addEventListener('change',ev=>{
+    const on=ev.target.checked, el=id=>document.getElementById(id);
+    el('invOutForm').style.display=on?'none':''; el('invBkForm').style.display=on?'':'none';
+    if(on){ invUi.bkProject=invUi.formProject||invUi.bkProject; invBulkRender(); invApplyPrice('invBkItem','invBkPrice'); }
+  });
   document.getElementById('invBkProject')?.addEventListener('change',e=>{ invUi.bkProject=e.target.value; invUi.bkSel=new Set(); invBulkRenderList(); });
   document.getElementById('invBkSearch')?.addEventListener('input',e=>{ invUi.bkQ=e.target.value; invBulkRenderList(); });
   document.getElementById('invBkItem')?.addEventListener('change',invBkCountUpdate);
@@ -3804,7 +3820,7 @@
   });
   document.getElementById('invBkAll')?.addEventListener('click',()=>{
     const q=invNormName(invUi.bkQ||'');
-    invBkGuards().filter(e=>(!q||[e.fullname,e.empcode].some(v=>invNormName(v).includes(q)))&&!invIssuesOf(e.id).length).forEach(e=>invUi.bkSel.add(String(e.id)));
+    invBkGuards().filter(e=>(!q||[e.fullname,e.empcode].some(v=>invNormName(v).includes(q)))&&!invIssuesOf(e.id).length&&!invGuardState(e).blocked).forEach(e=>invUi.bkSel.add(String(e.id)));
     invBulkRenderList();
   });
   document.getElementById('invBkNone')?.addEventListener('click',()=>{ invUi.bkSel=new Set(); invBulkRenderList(); });
