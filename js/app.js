@@ -7776,9 +7776,10 @@
     {k:'address',label:'العنوان الوطني',auto:e=>!!fileEntryFor(e,'nationalAddress')},
     {k:'photo',label:'صورة شخصية'},
     {k:'cv',label:'السي في',auto:e=>!!fileEntryFor(e,'cv')},
-    {k:'kafala',label:'كفالة حضورية'}
+    {k:'kafala',label:'كفالة حضورية'},
+    {k:'qualification',label:'المؤهل العملي'}
   ];
-  const FOLLOWUP_REQ={contract:'عقد العمل',commencement:'مباشرة العمل',tawakkalna:'هوية توكلنا',iban:'الايبان البنكي',delegation:'مذكرة التفويض',gosi:'اقرار التأمينات الاجتماعية',medical:'الكشف الطبي',criminal:'صحيفة السوابق',address:'العنوان الوطني',photo:'صورة شخصية',cv:'السيرة الذاتية (CV)',kafala:'كفالة حضورية وغرم (مع صورة بطاقة أحوال الكفيل)'};
+  const FOLLOWUP_REQ={contract:'عقد العمل',commencement:'مباشرة العمل',tawakkalna:'هوية توكلنا',iban:'الايبان البنكي',delegation:'مذكرة التفويض',gosi:'اقرار التأمينات الاجتماعية',medical:'الكشف الطبي',criminal:'صحيفة السوابق',address:'العنوان الوطني',photo:'صورة شخصية',cv:'السيرة الذاتية (CV)',kafala:'كفالة حضورية وغرم (مع صورة بطاقة أحوال الكفيل)',qualification:'المؤهل العملي'};
   let followupBound=false, followupRepId='', followupRepMode='one';
   const followupSel=new Set(); // الحراس المحددون (للتقرير فقط — لا يغيّر علامات المستندات)
   function followupIsDelegated(e){ return !!(e && (e.bankAccountType==='تفويض بنكي' || String(e.delegate_name||'').trim())); }
