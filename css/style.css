@@ -3401,3 +3401,9 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .inv-switch input:checked+i{background:var(--teal)}
 .inv-switch input:checked+i::after{right:23px}
 .inv-switch input:focus-visible+i{outline:2px solid var(--teal);outline-offset:2px}
+
+.inv-fold{cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.inv-fold::after{content:"▲";font-size:12px;opacity:.7}
+.inv-shut > .inv-fold{margin-bottom:0}
+.inv-shut > .inv-fold::after{content:"▼"}
+.inv-shut > :not(.inv-fold){display:none !important}

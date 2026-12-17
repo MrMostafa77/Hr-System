@@ -7367,6 +7367,15 @@
     m.querySelectorAll('.fj-doc-content').forEach(c=>{ c.contentEditable='true'; c.spellcheck=false; });
     m.querySelector('#covMinWord').onclick=invRcvWord;
   });
+  // طي/فتح كروت «المنصرف»: أمر الاستلام مفتوح، والباقي مطوي لحين الضغط على العنوان
+  document.querySelectorAll('#invP-out > .section-card').forEach(card=>{
+    const t=card.querySelector('h3'); if(!t) return;
+    const set=shut=>{ card.classList.toggle('inv-shut',shut); t.setAttribute('aria-expanded',String(!shut)); };
+    t.classList.add('inv-fold'); t.tabIndex=0; t.setAttribute('role','button');
+    set(!t.textContent.includes('استلام'));
+    t.addEventListener('click',()=>set(!card.classList.contains('inv-shut')));
+    t.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); t.click(); } });
+  });
   function invRenderRcv(){
     if(invEl('invRcvMode')?.checked) rcvFill();
     const d=invData(), sel=document.getElementById('invRcvOrder'); if(!sel) return; const prev=sel.value;
