@@ -3757,8 +3757,8 @@
     return invBkPool().filter(e=>String(e.project||'').trim()===pj).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar'));
   }
   // حالة الحارس في تاريخ أمر الصرف: blocked = موقف/مستقيل/مخالصة (لا يمكن تحديده)
-  function invGuardState(e){
-    const date=document.getElementById('invBkDate')?.value||todayISO();
+  function invGuardState(e,on){
+    const date=on||document.getElementById('invBkDate')?.value||todayISO();
     const per=empStatusPeriods(e).filter(p=>(!p.from||stEff(p)<=date)&&(!p.to||p.to>=date));
     const labels=per.map(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).label+empStatusRangeText(p));
     const paper=(Array.isArray(settlements)?settlements:[]).some(r=>r&&String(r.empId)===String(e.id)&&r.endISO&&date>String(r.endISO).slice(0,10));
@@ -7260,8 +7260,8 @@
   function invRcvPage(x,e,sup){
     e=e||{}; const v=t=>escapeHtml(String(t==null?'':t)), dots='....................';
     const nm=e.fullname||(x&&x.empName)||'', proj=e.project||(x&&x.project)||'';
-    const items=x?[[x.item,x.qty]]:[]; while(items.length<4) items.push(['','']);
-    const rows=items.map((r,i)=>`<tr><td>${i+1}</td><td>${v(r[0])}</td><td>${v(r[1])}</td><td></td><td></td></tr>`).join('');
+    const items=x?[[x.item,x.qty,x.size]]:[]; while(items.length<4) items.push(['','']);
+    const rows=items.map((r,i)=>`<tr><td>${i+1}</td><td>${v(r[0])}</td><td>${v(r[1])}</td><td>${v(r[2])}</td><td></td></tr>`).join('');
     const td=t=>`<td style="height:8mm">${v(t)}</td>`;
     const info=`<table class="doc-mini-table"><tbody>
       <tr><th style="width:17%">اسم الحارس</th>${td(nm)}<th style="width:17%">الرقم الوظيفي</th>${td(e.empcode)}</tr>
@@ -7294,7 +7294,7 @@
   // Word حقيقي: الكليشة واللوجو كصورة خلف النص في ترويسة المستند، والمحتوى (بعد تعديلك) فقرات وجداول قابلة للتحرير
   async function invRcvWord(){
     if(!window.JSZip){ showToast('مكتبة Word غير محمّلة — تحقق من الاتصال بالإنترنت'); return; }
-    const root=document.querySelector('#covMinutesModal .fj-doc-content'); if(!root) return;
+    const roots=[...document.querySelectorAll('#covMinutesModal .fj-doc-content')]; if(!roots.length) return;
     const X=t=>String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     const rn=(t,o)=>{ o=o||{}; const z=o.sz||24; return `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b?'<w:b/><w:bCs/>':''}${o.u?'<w:u w:val="single"/>':''}<w:sz w:val="${z}"/><w:szCs w:val="${z}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${X(t)}</w:t></w:r>`; };
     const sp=()=>'<w:p><w:pPr><w:bidi/><w:spacing w:before="0" w:after="0" w:line="120" w:lineRule="exact"/></w:pPr></w:p>';
@@ -7319,7 +7319,7 @@
       const NS='xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"';
       const W=7560000,H=10692000;
       const header=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr ${NS}><w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="${W}" cy="${H}"/><wp:wrapNone/><wp:docPr id="1" name="letterhead"/><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="1" name="bg.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${W}" cy="${H}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p></w:hdr>`;
-      const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${body(root)}<w:sectPr><w:headerReference w:type="default" r:id="rId1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2300" w:right="1021" w:bottom="1300" w:left="1021" w:header="0" w:footer="0" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
+      const doc=`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document ${NS}><w:body>${roots.map(body).join('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')}<w:sectPr><w:headerReference w:type="default" r:id="rId1"/><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="2300" w:right="1021" w:bottom="1300" w:left="1021" w:header="0" w:footer="0" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
       const R='http://schemas.openxmlformats.org/officeDocument/2006/relationships', zip=new JSZip();
       zip.file('[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');
       zip.file('_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="word/document.xml"/></Relationships>`);
@@ -7331,7 +7331,44 @@
       covDownloadBlob(blob,covMinFile+'.docx'); showToast('تم تنزيل ملف Word (قابل للتعديل)');
     }catch(err){ console.error(err); showToast('تعذر إنشاء ملف Word'); }
   }
+  const rcvSel=new Set();
+  function rcvShown(){
+    const pj=invEl('rcvProject').value, q=invNormName(invEl('rcvSearch').value);
+    return pj?invBkPool().filter(e=>String(e.project||'').trim()===pj&&(!q||[e.fullname,e.empcode].some(v=>invNormName(v).includes(q)))).sort((a,b)=>String(a.fullname||'').localeCompare(String(b.fullname||''),'ar')):[];
+  }
+  function rcvList(){
+    const tag=(t,c)=>`<small style="display:block;color:${c};font-weight:700">${escapeHtml(t)}</small>`;
+    invEl('rcvList').innerHTML=rcvShown().map(e=>{
+      const id=String(e.id), st=invGuardState(e,todayISO()), prev=invIssuesOf(e.id); if(st.blocked) rcvSel.delete(id);
+      return `<label style="display:flex;gap:8px;align-items:center;padding:7px 10px;border-bottom:1px solid var(--border)"><input type="checkbox" data-rcv="${escapeAttr(id)}" ${rcvSel.has(id)?'checked':''} ${st.blocked?'disabled':''}><span>${escapeHtml(e.fullname||'—')} <small>${escapeHtml(e.empcode||'')}</small>${prev.length?tag('✔ واخد بدلة: '+prev.map(x=>x.no+' ('+fmtDMY(x.date)+')').join('، '),'#d97706'):''}${st.text?tag('⛔ '+st.text,'#dc2626'):''}</span></label>`;
+    }).join('')||'<div class="empty-note" style="padding:12px">اختر المشروع لعرض الحراس.</div>';
+    invEl('rcvCount').textContent=`المحدد: ${rcvSel.size}`;
+  }
+  function rcvFill(){
+    const pj=invEl('rcvProject'), p=pj.value, it=invEl('rcvItem'), i=it.value;
+    pj.innerHTML='<option value="">— اختر المشروع —</option>'+[...new Set(invBkPool().map(e=>String(e.project||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ar')).map(x=>`<option>${escapeHtml(x)}</option>`).join(''); pj.value=p;
+    it.innerHTML='<option value="">— فارغ —</option>'+invNames().map(n=>`<option>${escapeHtml(n)}</option>`).join(''); it.value=i;
+    rcvList();
+  }
+  invEl('invRcvMode')?.addEventListener('change',e=>{ const on=e.target.checked; invEl('invRcvBulk').style.display=on?'':'none'; invEl('invRcvSingle').style.display=on?'none':''; if(on) rcvFill(); });
+  invEl('rcvProject')?.addEventListener('change',()=>{ rcvSel.clear(); rcvList(); });
+  invEl('rcvSearch')?.addEventListener('input',rcvList);
+  invEl('rcvList')?.addEventListener('change',e=>{ const id=e.target.dataset.rcv; if(!id) return; e.target.checked?rcvSel.add(id):rcvSel.delete(id); invEl('rcvCount').textContent=`المحدد: ${rcvSel.size}`; });
+  invEl('rcvAll')?.addEventListener('click',()=>{ rcvShown().filter(e=>!invGuardState(e,todayISO()).blocked).forEach(e=>rcvSel.add(String(e.id))); rcvList(); });
+  invEl('rcvNone')?.addEventListener('click',()=>{ rcvSel.clear(); rcvList(); });
+  invEl('rcvOpen')?.addEventListener('click',()=>{
+    const list=[...rcvSel].map(id=>employees.find(e=>String(e.id)===id)).filter(Boolean);
+    if(!list.length){ showToast('حدد حارسًا واحدًا على الأقل'); return; }
+    const item=invEl('rcvItem').value, qty=Number(invEl('rcvQty').value)||1;
+    const pages=list.map(e=>{ const last=invIssuesOf(e.id).slice(-1)[0]; return invRcvPage(last||(item?{item,qty,no:'....................',date:todayISO()}:null),e); }).join('');
+    covMinFile='أوامر_استلام_بدلة_'+list.length;
+    covMinOpen(pages,list.length,'أوامر استلام بدلة — كل حارس في صفحة');
+    const m=invEl('covMinutesModal');
+    m.querySelectorAll('.fj-doc-content').forEach(c=>{ c.contentEditable='true'; c.spellcheck=false; });
+    m.querySelector('#covMinWord').onclick=invRcvWord;
+  });
   function invRenderRcv(){
+    if(invEl('invRcvMode')?.checked) rcvFill();
     const d=invData(), sel=document.getElementById('invRcvOrder'); if(!sel) return; const prev=sel.value;
     sel.innerHTML='<option value="">— اختر أمر صرف —</option>'+[...d.issues].sort((a,b)=>String(b.date).localeCompare(String(a.date))||String(b.no).localeCompare(String(a.no))).map(x=>{ const e=employees.find(z=>String(z.id)===String(x.empId)); return `<option value="${escapeAttr(x.id)}">${escapeHtml(x.no)} — ${escapeHtml((e?e.fullname:x.empName)||'—')} — ${escapeHtml(x.item)} × ${x.qty}</option>`; }).join('');
     if(d.issues.some(x=>x.id===prev)) sel.value=prev;

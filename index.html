@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=inv8">
+<link rel="stylesheet" href="css/style.css?v=inv9">
 </head>
 <body>
 
@@ -1137,7 +1137,9 @@
         <div class="card section-card">
           <h3>أمر استلام بدلة أمن (للمورد)</h3>
           <p style="margin:0 0 12px;opacity:.8">أمر موجّه للمورد (درع الجزيرة للخياطة): يأخذه الحارس ويسلّمه للمورد فيستلم البدلة ويوقّع بالاستلام. على ورق الشركة (الكليشة واللوجو)، قابل للتعديل قبل الطباعة، ويُنزَّل Word أو PDF. اختر أمر صرف لتعبئته تلقائيًا، أو الحارس فقط، أو نموذجًا فارغًا.</p>
-          <div class="field-grid">
+          <label class="inv-switch"><input type="checkbox" id="invRcvMode" role="switch"><i></i><span>أوامر مجمعة (لعدة حراس)</span></label>
+          <div id="invRcvBulk" style="display:none"><div class="field-grid"><div class="field"><label>المشروع</label><select id="rcvProject"></select></div><div class="field"><label>بحث بالاسم أو الكود</label><input type="search" id="rcvSearch"></div><div class="field"><label>العنصر (لمن ليس له أمر صرف)</label><select id="rcvItem"></select></div><div class="field"><label>الكمية</label><input type="number" id="rcvQty" min="1" step="1" value="1"></div></div><button type="button" class="btn btn-sm" id="rcvAll">تحديد الكل</button> <button type="button" class="btn btn-sm" id="rcvNone">إلغاء التحديد</button> <small class="field-note" id="rcvCount"></small><div id="rcvList" style="max-height:340px;overflow:auto;border:1px solid var(--border);border-radius:8px;margin:8px 0 12px"></div><button type="button" class="btn btn-primary" id="rcvOpen">فتح وطباعة أوامر المحددين</button></div>
+          <div class="field-grid" id="invRcvSingle">
             <div class="field"><label>من أمر صرف</label><select id="invRcvOrder"></select></div>
             <div class="field"><label>&nbsp;</label><button type="button" class="btn btn-primary" id="invRcvOpenOrder">فتح النموذج</button></div>
             <div class="field"><label>أو حسب الحارس (بدون أمر صرف)</label><input id="invRcvEmp" list="invEmpList" placeholder="اكتب الاسم أو الكود"></div>
@@ -1701,7 +1703,7 @@
 <script src="js/access.js?v=20261109c" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=inv8" defer></script>
+<script src="js/app.js?v=inv9" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){
