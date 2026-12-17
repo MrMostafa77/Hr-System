@@ -7783,13 +7783,26 @@
   let followupBound=false, followupRepId='', followupRepMode='one';
   const followupSel=new Set(); // الحراس المحددون (للتقرير فقط — لا يغيّر علامات المستندات)
   function followupIsDelegated(e){ return !!(e && (e.bankAccountType==='تفويض بنكي' || String(e.delegate_name||'').trim())); }
-  // قيمة الخانة: ما اختاره المستخدم يدوياً إن وُجد، وإلا ما سُجّل تلقائياً في النظام
+  // نفس الحارس في أكثر من مشروع = سجلات بنفس رقم الهوية
+  function followupIdKey(e){ return String((e&&e.idnum)||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g,''); }
+  function followupTwins(e){ const k=followupIdKey(e); return k ? (employees||[]).filter(x=>x && followupIdKey(x)===k) : [e]; }
+  // قيمة السجل الواحد: ما اختاره المستخدم يدوياً إن وُجد، وإلا ما سُجّل تلقائياً في النظام
+  function followupOwn(e,col){
+    const fu=(e.followup && typeof e.followup==='object') ? e.followup : {};
+    if(typeof fu[col.k]==='boolean') return {on:fu[col.k],auto:false};
+    const a=col.auto ? !!col.auto(e) : false;
+    return {on:a,auto:a};
+  }
+  // الخانة معلّمة لو معلّمة في أي مشروع لنفس الحارس
   function followupCell(e,col){
     if(col.onlyIf && !col.onlyIf(e)) return {na:true,on:false,auto:false};
-    const fu=(e.followup && typeof e.followup==='object') ? e.followup : {};
-    if(typeof fu[col.k]==='boolean') return {na:false,on:fu[col.k],auto:false};
-    const a=col.auto ? !!col.auto(e) : false;
-    return {na:false,on:a,auto:a};
+    const own=followupOwn(e,col);
+    if(own.on) return {na:false,on:true,auto:own.auto};
+    const on=followupTwins(e).some(x=>followupOwn(x,col).on);
+    return {na:false,on,auto:on};
+  }
+  function followupSet(e,key,val){
+    followupTwins(e).forEach(x=>{ if(!x.followup || typeof x.followup!=='object') x.followup={}; x.followup[key]=val; });
   }
   function followupProgress(e){
     let done=0,total=0;
@@ -8255,8 +8268,7 @@
         }
         const cb=ev.target.closest('input[data-fu-emp]'); if(!cb) return;
         const e=employees.find(x=>x.id===cb.dataset.fuEmp); if(!e) return;
-        if(!e.followup || typeof e.followup!=='object') e.followup={};
-        e.followup[cb.dataset.fuKey]=cb.checked;
+        followupSet(e,cb.dataset.fuKey,cb.checked);
         persistCloud('');
         renderFollowup();
       });
