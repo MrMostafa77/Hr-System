@@ -1,6 +1,6 @@
 // شاشة «سجل النشاط» (للمدير فقط)
 import { collection, getDocs, query, orderBy, limit, startAfter } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { SECTION_LABELS } from './audit.js?v=20261220c';
+import { SECTION_LABELS } from './audit.js?v=20261220d';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ACTION = { add:'إضافة', edit:'تعديل', delete:'حذف', login:'تسجيل دخول' };
@@ -22,7 +22,7 @@ function filtered(){
     const d = when(r), day = d ? d.toLocaleDateString('sv-SE') : '';
     if(from && day < from) return false;
     if(to && day > to) return false;
-    if(q && !(`${r.entityLabel} ${r.entityId} ${(r.changes||[]).map(c => c.f+' '+c.from+' '+c.to).join(' ')}`.toLowerCase().includes(q))) return false;
+    if(q && !(`${r.screen||''} ${r.entityLabel} ${r.entityId} ${(r.changes||[]).map(c => (c.t||'')+' '+c.f+' '+c.from+' '+c.to).join(' ')}`.toLowerCase().includes(q))) return false;
     return true;
   });
 }
@@ -32,6 +32,7 @@ function detail(r){
   if(r.action === 'delete') return `<b>تم حذف</b> سجل من «${sec}»`;
   if(r.action === 'login') return 'دخل النظام';
   return (r.changes || []).map(c => {
+    if(c.t) return `<div>${esc(c.t)}</div>`;
     const f = `<b>${esc(c.f)}</b>`, fr = esc(c.from), to = esc(c.to);
     if(!fr && to) return `<div>${f}: أُضيف <span style="color:#2e9e5b">${to}</span></div>`;
     if(fr && !to) return `<div>${f}: اتمسح <span style="color:#e25555">${fr}</span></div>`;
@@ -42,12 +43,13 @@ function detail(r){
 function draw(){
   const list = filtered();
   document.getElementById('au_body').innerHTML = list.map(r => `<tr>
+    <td>${esc(r.screen || (r.action === 'login' ? '' : secName(r.section)))}</td>
     <td dir="ltr" style="text-align:right;white-space:nowrap">${fmt(when(r))}</td>
     <td>${esc(r.userName || '')}<div dir="ltr" style="text-align:right;font-size:12px;opacity:.7">${esc(r.email)}</div></td>
     <td><span class="pill ${PILL[r.action] || 'pill-gray'}">${ACTION[r.action] || esc(r.action)}</span></td>
     <td>${esc(secName(r.section))}</td>
     <td>${esc(r.entityLabel || r.entityId || '')}</td>
-    <td style="font-size:13px">${detail(r)}</td></tr>`).join('') || '<tr><td colspan="6">لا توجد سجلات مطابقة.</td></tr>';
+    <td style="font-size:13px">${detail(r)}</td></tr>`).join('') || '<tr><td colspan="7">لا توجد سجلات مطابقة.</td></tr>';
   document.getElementById('au_count').textContent = `${list.length} سجل معروض من ${rows.length} محمّل` + (done ? ' (كل السجل)' : '');
   document.getElementById('au_more').style.display = done ? 'none' : '';
   const sel = document.getElementById('au_user'), cur = sel.value;
@@ -67,14 +69,14 @@ async function load(more){
     draw();
   }catch(err){
     console.error(err);
-    document.getElementById('au_body').innerHTML = '<tr><td colspan="6">تعذر تحميل السجل. تأكد من نشر firestore.rules الجديدة.</td></tr>';
+    document.getElementById('au_body').innerHTML = '<tr><td colspan="7">تعذر تحميل السجل. تأكد من نشر firestore.rules الجديدة.</td></tr>';
   }finally{ btn.disabled = false; }
 }
 function exportCsv(){
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const lines = [['التاريخ والوقت','المستخدم','البريد','العملية','القسم','السجل','التفاصيل'].map(q).join(',')];
-  filtered().forEach(r => lines.push([fmt(when(r)), r.userName, r.email, ACTION[r.action] || r.action, secName(r.section), r.entityLabel || r.entityId,
-    (r.changes || []).map(c => c.from ? `${c.f}: كان ${c.from} وبقى ${c.to}` : `${c.f}: ${c.to}`).join(' | ')].map(q).join(',')));
+  const lines = [['التبويب','التاريخ والوقت','المستخدم','البريد','العملية','القسم','السجل','التفاصيل'].map(q).join(',')];
+  filtered().forEach(r => lines.push([r.screen || '', fmt(when(r)), r.userName, r.email, ACTION[r.action] || r.action, secName(r.section), r.entityLabel || r.entityId,
+    (r.changes || []).map(c => c.t || (c.from ? `${c.f}: كان ${c.from} وبقى ${c.to}` : `${c.f}: ${c.to}`)).join(' | ')].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }));
   a.download = 'audit-log-' + new Date().toISOString().slice(0, 10) + '.csv';
@@ -97,8 +99,8 @@ async function render(){
       <button class="btn" type="button" id="au_csv">تنزيل Excel (CSV)</button>
       <span id="au_count" class="field-note"></span>
     </div>
-    <div class="table-wrap"><table class="payroll-table"><thead><tr><th>التاريخ والوقت</th><th>المستخدم</th><th>العملية</th><th>القسم</th><th>السجل</th><th>ماذا تغيّر</th></tr></thead>
-    <tbody id="au_body"><tr><td colspan="6">جاري التحميل...</td></tr></tbody></table></div>
+    <div class="table-wrap"><table class="payroll-table"><thead><tr><th>التبويب</th><th>التاريخ والوقت</th><th>المستخدم</th><th>العملية</th><th>القسم</th><th>السجل</th><th>ماذا تغيّر</th></tr></thead>
+    <tbody id="au_body"><tr><td colspan="7">جاري التحميل...</td></tr></tbody></table></div>
     <div style="margin-top:10px"><button class="btn" type="button" id="au_more">تحميل المزيد</button></div>
   </div>`;
   ['au_user','au_sec','au_act','au_from','au_to'].forEach(id => document.getElementById(id).addEventListener('change', draw));

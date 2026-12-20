@@ -57,6 +57,7 @@
   let arPay = {};   // أعمار المديونيات: دفعات العملاء المسدّدة يدويًا {عميل:[{id,date,amount,note}]}
   let pnl = {};   // تقرير الأرباح والخسائر: إدخالات يدوية {شهر:{مشروع:{rev,ops}}}
   let currentView = 'dashboard';
+  window.getCurrentView = () => currentView;
   let currentProfileId = null;
   let pendingDeleteId = null;
   let currentDocType = 'iban';

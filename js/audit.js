@@ -26,6 +26,9 @@ const F = {
   costItems:'التكاليف', revenueItems:'الإيرادات', guardsFemale:'حراس نساء', unit:'سعر الوحدة', medAnnual:'تأمين طبي سنوي',
   customer:'العميل', client:'العميل', number:'الرقم', no:'الرقم', title:'العنوان', method:'طريقة الدفع', ref:'المرجع', supplier:'المورد', item:'الصنف', size:'المقاس'
 };
+// أعمدة «متابعة موظفين»
+const FU = { contract:'العقد', commencement:'المباشرة', tawakkalna:'هوية توكلنا', iban:'الايبان البنكي', delegation:'مذكرة التفويض', gosi:'إقرار التأمينات الاجتماعية',
+  medical:'الكشف الطبي', criminal:'صحيفة السوابق', address:'العنوان الوطني', photo:'الصورة الشخصية', cv:'السي في', kafala:'الكفالة الحضورية', qualification:'المؤهل العملي' };
 const SKIP = new Set(['updatedAt','snap','html','customHtml','files','attachments']);
 const MAX_ENTRIES = 300, MAX_FIELDS = 14;
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -57,6 +60,15 @@ const pathLabel = (path, section) => path.map(k => {
   if(/^\d+$/.test(k)) return 'بند ' + (Number(k) + 1);
   return F[k] || k;
 }).join(' — ');
+function sentence(lab, a, b){
+  if(typeof b === 'boolean' || typeof a === 'boolean'){
+    return b === true ? `تم وضع علامة صح على «${lab}»` : `تم إزالة علامة صح من «${lab}»`;
+  }
+  const fa = val(a), fb = val(b);
+  if(!fa && fb) return `تم إدخال «${lab}»: ${fb}`;
+  if(fa && !fb) return `تم مسح «${lab}» (كان ${fa})`;
+  return `تم تغيير «${lab}» من ${fa} إلى ${fb}`;
+}
 function leafDiff(a, b, section, path, out){
   if(out.length >= MAX_FIELDS) return;
   if(same(a, b)) return;
@@ -77,7 +89,9 @@ function leafDiff(a, b, section, path, out){
     }
     return;
   }
-  out.push({ f: pathLabel(path, section) || 'القيمة', from: val(a), to: val(b) });
+  const fu = path[0] === 'followup' && path.length === 2;
+  const lab = fu ? (FU[path[1]] || path[1]) : (pathLabel(path, section) || 'القيمة');
+  out.push({ f: fu ? 'متابعة الموظفين — ' + lab : lab, from: val(a), to: val(b), t: sentence(lab, a, b) });
 }
 const mapById = list => {
   if(!Array.isArray(list)) return null;
@@ -133,6 +147,7 @@ export function diffState(before, after){
         else if(y === undefined) push({ section:sec, entityId:id, entityLabel:labelOf(x, sec), action:'delete', changes:[] });
         else{
           const ch = []; leafDiff(x, y, sec, [], ch);
+          if(sec === 'employees'){ const nm = labelOf(y, sec); ch.forEach(c => { if(c.t && nm) c.t += ' للحارس ' + nm; }); }
           if(ch.length) push({ section:sec, entityId:id, entityLabel:labelOf(y, sec) || labelOf(x, sec), action:'edit', changes:ch });
         }
       }

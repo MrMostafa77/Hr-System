@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch, runTransaction, collection, getDocs, query, where, documentId, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { diffState, clone as cloneState } from './audit.js?v=20261220c';
+import { diffState, clone as cloneState } from './audit.js?v=20261220d';
 import { firebaseConfig, APP_CHECK_SITE_KEY } from './firebase-config.js';
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
 
@@ -36,20 +36,33 @@ const sig = { general: null, finance: null, ctr: {} };
 // ===== سجل النشاط (hr_audit): من فعل ماذا ومتى =====
 let auditBase = null;   // آخر حالة معروفة في قاعدة البيانات (للمقارنة)
 const setAuditBase = st => { try{ auditBase = cloneState(st); }catch(e){ auditBase = null; } };
-async function writeAudit(entries){
+// اسم التبويب الحالي كما في القائمة الجانبية: «بيانات عامة - متابعة موظفين»
+function currentScreen(){
+  try{
+    const v = window.getCurrentView?.(); if(!v) return '';
+    let links = [...document.querySelectorAll('.navlink[data-view="' + v + '"]')];
+    if(v === 'reports' && window.currentReport){ const m = links.find(a => a.dataset.report === window.currentReport); if(m) links = [m]; }
+    const a = links[0]; if(!a) return v;
+    const text = (a.querySelector('span')?.textContent || a.textContent || '').trim();
+    const g = a.closest('.nav-group');
+    const gt = g ? (g.querySelector('.nav-group-toggle span')?.textContent || '').trim() : '';
+    return gt && gt !== text ? gt + ' - ' + text : text;
+  }catch(e){ return ''; }
+}
+async function writeAudit(entries, screen){
   const u = auth.currentUser; if(!u || !entries.length) return;
   const p = window.HRAuth?.profile || {};
   for(let i = 0; i < entries.length; i += 400){
     const batch = writeBatch(firestore);
     entries.slice(i, i + 400).forEach(e => batch.set(doc(collection(firestore, 'hr_audit')), {
-      ...e, uid: u.uid, email: u.email || '', userName: p.name || '', at: serverTimestamp(), clientAt: new Date().toISOString()
+      ...e, screen: screen || '', uid: u.uid, email: u.email || '', userName: p.name || '', at: serverTimestamp(), clientAt: new Date().toISOString()
     }));
     await batch.commit();
   }
 }
-async function auditAfterSave(state){
+async function auditAfterSave(state, screen){
   try{
-    if(auditBase){ const entries = diffState(auditBase, state); if(entries.length) await writeAudit(entries); }
+    if(auditBase){ const entries = diffState(auditBase, state); if(entries.length) await writeAudit(entries, screen); }
   }catch(err){ console.warn('تعذر تسجيل سجل النشاط:', err); }
   setAuditBase(state);
 }   // آخر محتوى كُتب/قُرئ لتفادي الكتابة المكررة
@@ -222,7 +235,7 @@ window.FB = {
 };
 
 window.FB.hydrateState = (orig => async fb => { const st = await orig(fb); setAuditBase(st); return st; })(window.FB.hydrateState);
-window.FB.saveState = (orig => async st => { await orig(st); await auditAfterSave(st); })(window.FB.saveState);
+window.FB.saveState = (orig => async st => { const scr = currentScreen(); await orig(st); await auditAfterSave(st, scr); })(window.FB.saveState);
 window.FB.startRealtimeSync = (orig => cb => orig(st => { if(st) setAuditBase(st); cb(st); }))(window.FB.startRealtimeSync);
 window.FB.logAudit = (section, action, label, extra) => writeAudit([{ section, entityId:'', entityLabel:label||'', action, changes: extra || [] }]).catch(() => {});
 
