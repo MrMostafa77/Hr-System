@@ -23,13 +23,19 @@ const F = {
   absent:'الحارس الغائب', location:'الموقع', shift:'الوردية', pay:'المستحق', bank:'البنك', account:'رقم الحساب',
   quantity:'الكمية', price:'السعر', total:'الإجمالي', vat:'الضريبة', guards:'عدد الحراس', supervisors:'عدد المشرفين', managers:'عدد المدراء',
   cr:'السجل التجاري', vatNo:'الرقم الضريبي', repName:'اسم الممثل', repId:'هوية الممثل', phones:'أرقام التواصل', emails:'الإيميلات',
+  costItems:'التكاليف', revenueItems:'الإيرادات', guardsFemale:'حراس نساء', unit:'سعر الوحدة', medAnnual:'تأمين طبي سنوي',
   customer:'العميل', client:'العميل', number:'الرقم', no:'الرقم', title:'العنوان', method:'طريقة الدفع', ref:'المرجع', supplier:'المورد', item:'الصنف', size:'المقاس'
 };
 const SKIP = new Set(['updatedAt','snap','html','customHtml','files','attachments']);
 const MAX_ENTRIES = 300, MAX_FIELDS = 14;
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
-const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
+  : (v && typeof v === 'object') ? '{' + Object.keys(v).sort().filter(k => v[k] !== undefined).map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}'
+  : JSON.stringify(v === undefined ? null : v);
+// فارغ = null = undefined = '' ، وترتيب الحقول لا يهم
+const norm = v => (v === '' || v === undefined) ? null : v;
+const same = (a, b) => stable(norm(a)) === stable(norm(b));
 const val = v => {
   if(v === undefined || v === null || v === '') return '';
   if(v === true) return 'نعم';
@@ -44,9 +50,16 @@ const labelKey = (k, section) => {
   return k;
 };
 
-// يحصي فروق الأوراق (leaf) بين قيمتين
+// يحصي فروق الأوراق (leaf) بين قيمتين، مع مسار مقروء: التكاليف — حراس نساء — بند 1 — سعر الوحدة
+const pathLabel = (path, section) => path.map(k => {
+  k = String(k);
+  if(section === 'attendance' && /^\d+$/.test(k)) return 'يوم ' + k;
+  if(/^\d+$/.test(k)) return 'بند ' + (Number(k) + 1);
+  return F[k] || k;
+}).join(' — ');
 function leafDiff(a, b, section, path, out){
   if(out.length >= MAX_FIELDS) return;
+  if(same(a, b)) return;
   if(isObj(a) && isObj(b)){
     for(const k of new Set([...Object.keys(a), ...Object.keys(b)])){
       if(SKIP.has(k)) continue;
@@ -54,14 +67,17 @@ function leafDiff(a, b, section, path, out){
     }
     return;
   }
-  if(same(a, b)) return;
-  if(Array.isArray(a) && Array.isArray(b) && a.some(x => typeof x === 'object')){
-    out.push({ f: labelKey(path[path.length - 1] || '', section), from: `${a.length} عنصر`, to: `${b.length} عنصر` });
+  if(Array.isArray(a) && Array.isArray(b) && [...a, ...b].some(x => x && typeof x === 'object')){
+    const n = Math.max(a.length, b.length);
+    for(let i = 0; i < n; i++){
+      if(a[i] === undefined) out.push({ f: pathLabel([...path, i], section), from:'', to:'بند جديد' });
+      else if(b[i] === undefined) out.push({ f: pathLabel([...path, i], section), from:'بند محذوف', to:'' });
+      else leafDiff(a[i], b[i], section, [...path, i], out);
+      if(out.length >= MAX_FIELDS) return;
+    }
     return;
   }
-  const keys = path.filter(k => !/^\d+$/.test(k) || section === 'attendance');
-  const parent = keys.length > 1 && F[keys[keys.length - 2]] ? F[keys[keys.length - 2]] + ' — ' : '';
-  out.push({ f: parent + labelKey(keys[keys.length - 1] || '', section), from: val(a), to: val(b) });
+  out.push({ f: pathLabel(path, section) || 'القيمة', from: val(a), to: val(b) });
 }
 const mapById = list => {
   if(!Array.isArray(list)) return null;

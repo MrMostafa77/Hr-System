@@ -1,6 +1,6 @@
 // شاشة «سجل النشاط» (للمدير فقط)
 import { collection, getDocs, query, orderBy, limit, startAfter } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { SECTION_LABELS } from './audit.js';
+import { SECTION_LABELS } from './audit.js?v=20261220c';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ACTION = { add:'إضافة', edit:'تعديل', delete:'حذف', login:'تسجيل دخول' };
