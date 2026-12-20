@@ -992,7 +992,7 @@
     const isLandscape=['projects','allprojects','allcontracts','coverage','support','schedules'].includes(view);
     st.textContent=`@media print { @page { size: A4 ${isLandscape?'landscape':'portrait'} !important; margin: ${isLandscape?'8mm':'10mm'} !important; } }`;
     document.head.appendChild(st);
-    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','projectpromotions','employeepromotions','inventory','followup','schedules','sitesheets','requests'].forEach(v=>{
+    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','auditlog','projectpromotions','employeepromotions','inventory','followup','schedules','sitesheets','requests'].forEach(v=>{
       document.getElementById('view-'+v).style.display = (v===view)?'':'none';
     });
     document.querySelectorAll('.navlink[data-view]').forEach(a=>{
@@ -1039,6 +1039,7 @@
     if(view==='invoicereport') window.HRSales?.renderInvoiceReport();
     if(view==='debtaging'){ try{ renderDebtAging(); }catch(err){ console.error(err); } }
     if(view==='users') window.HRUsers?.render();
+    if(view==='auditlog') window.HRAudit?.render();
     if(view==='employeepromotions') renderEmployeePromotions();
     if(view==='projectpromotions') renderProjectPromotions();
     if(view==='reports'){

@@ -23,13 +23,13 @@
     hasKey(key){
       if(this.isAdmin()) return true;
       if(!this.profile) return false;
-      if(key === 'users') return false;
+      if(key === 'users' || key === 'auditlog') return false;
       if(FIN_ONLY.includes(key) && !this.canFinance()) return false;
       if(this.profile.legacy) return true; // قواعد Firestore لم تُنشر بعد: وصول كامل مؤقتاً
       return (this.profile.views || []).includes(key);
     },
     canView(view){
-      if(view === 'users') return this.isAdmin();
+      if(view === 'users' || view === 'auditlog') return this.isAdmin();
       if(this.isAdmin()) return true;
       if(view === 'reports') return REPORTS.some(r => this.hasKey('reports:' + r));
       return (ALIASES[view] || [view]).some(k => this.hasKey(k));
@@ -38,7 +38,7 @@
     firstReport(){ return REPORTS.find(r => this.canReport(r)) || null; },
     firstAllowed(){
       for(const a of document.querySelectorAll('.navlink[data-view]')){
-        if(a.dataset.view === 'users') continue;
+        if(a.dataset.view === 'users' || a.dataset.view === 'auditlog') continue;
         if(this.hasKey(this.keyOf(a))) return { view: a.dataset.view, report: a.dataset.report || null };
       }
       return null;

@@ -120,6 +120,7 @@
         <button type="button" class="nav-group-toggle"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 3v6c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>إدارة النظام</span><b>⌄</b></button>
         <div class="nav-submenu">
           <a class="navlink nav-child" data-view="users" data-admin-only style="display:none"><span>المستخدمون والصلاحيات</span></a>
+          <a class="navlink nav-child" data-view="auditlog" data-admin-only style="display:none"><span>سجل النشاط</span></a>
         </div>
       </div>
 
@@ -1636,6 +1637,10 @@
       <div class="topbar"><div class="pagetitle"><h1>المستخدمون والصلاحيات</h1><p>إنشاء مستخدمين بإيميل وكلمة مرور وتحديد التبويبات المسموحة لكل مستخدم</p></div></div>
       <div id="usersRoot"></div>
     </section>
+      <section id="view-auditlog" style="display:none">
+      <div class="topbar"><div class="pagetitle"><h1>سجل النشاط</h1><p>من أضاف أو عدّل أو حذف، ومتى، وما الذي تغيّر</p></div></div>
+      <div id="auditRoot"></div>
+    </section>
 
 </main>
 </div>
@@ -1699,8 +1704,9 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="js/data-split.js?v=20261109c" defer></script>
 <script src="js/permissions.js?v=20261102a" defer></script>
-<script src="js/firebase-init.js?v=20261109c" type="module"></script>
+<script src="js/firebase-init.js?v=20261220a" type="module"></script>
 <script src="js/access.js?v=20261109c" type="module"></script>
+<script src="js/audit-view.js?v=20261220a" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
 <script src="js/app.js?v=20261220-settle-1" defer></script>

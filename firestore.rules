@@ -63,6 +63,13 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // سجل النشاط: أي مستخدم نشط يضيف سجلاً باسمه فقط وبوقت الخادم، والمدير وحده يقرأ، ولا أحد يعدّل أو يحذف.
+    match /hr_audit/{docId} {
+      allow read: if isAdmin();
+      allow create: if isActive() && request.resource.data.uid == request.auth.uid && request.resource.data.at == request.time;
+      allow update, delete: if false;
+    }
+
     // علامة أن أول مدير تم إنشاؤه (تُكتب مرة واحدة)
     match /hr_meta/{docId} {
       allow read: if signedIn();

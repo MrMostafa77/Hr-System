@@ -2,7 +2,8 @@
 // No npm/build step is required; this project is static and GitHub/Firebase Hosting ready.
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch, runTransaction, collection, getDocs, query, where, documentId } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch, runTransaction, collection, getDocs, query, where, documentId, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
+import { diffState, clone as cloneState } from './audit.js';
 import { firebaseConfig, APP_CHECK_SITE_KEY } from './firebase-config.js';
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
 
@@ -30,7 +31,28 @@ const stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']'
 const stamp = o => ({ ...o, updatedAt: new Date().toISOString() });
 const stripStamp = o => { const { updatedAt, ...rest } = o || {}; return rest; };
 const emptyFinance = () => ({ schema: 2, employees: {}, projects: {}, coverage: {}, contracts: {}, payrollRecords: {}, projectAccounts: [], invoices: [], inventory: {}, pnl: {}, arPay: {}, settlements: [], empRequests: [] });
-const sig = { general: null, finance: null, ctr: {} };   // آخر محتوى كُتب/قُرئ لتفادي الكتابة المكررة
+const sig = { general: null, finance: null, ctr: {} };
+
+// ===== سجل النشاط (hr_audit): من فعل ماذا ومتى =====
+let auditBase = null;   // آخر حالة معروفة في قاعدة البيانات (للمقارنة)
+const setAuditBase = st => { try{ auditBase = cloneState(st); }catch(e){ auditBase = null; } };
+async function writeAudit(entries){
+  const u = auth.currentUser; if(!u || !entries.length) return;
+  const p = window.HRAuth?.profile || {};
+  for(let i = 0; i < entries.length; i += 400){
+    const batch = writeBatch(firestore);
+    entries.slice(i, i + 400).forEach(e => batch.set(doc(collection(firestore, 'hr_audit')), {
+      ...e, uid: u.uid, email: u.email || '', userName: p.name || '', at: serverTimestamp(), clientAt: new Date().toISOString()
+    }));
+    await batch.commit();
+  }
+}
+async function auditAfterSave(state){
+  try{
+    if(auditBase){ const entries = diffState(auditBase, state); if(entries.length) await writeAudit(entries); }
+  }catch(err){ console.warn('تعذر تسجيل سجل النشاط:', err); }
+  setAuditBase(state);
+}   // آخر محتوى كُتب/قُرئ لتفادي الكتابة المكررة
 
 // ===== نصوص العقود: كل عقد في مستند مستقل hr_finance/ctr_<id> (القواعد تغطيه ضمن hr_finance/{docId} بصلاحية المالية) =====
 const CTR_PREFIX = 'ctr_';
@@ -199,6 +221,11 @@ window.FB = {
   }
 };
 
+window.FB.hydrateState = (orig => async fb => { const st = await orig(fb); setAuditBase(st); return st; })(window.FB.hydrateState);
+window.FB.saveState = (orig => async st => { await orig(st); await auditAfterSave(st); })(window.FB.saveState);
+window.FB.startRealtimeSync = (orig => cb => orig(st => { if(st) setAuditBase(st); cb(st); }))(window.FB.startRealtimeSync);
+window.FB.logAudit = (section, action, label, extra) => writeAudit([{ section, entityId:'', entityLabel:label||'', action, changes: extra || [] }]).catch(() => {});
+
 function ensureLoginUI(){
   if(document.getElementById('firebaseLogin')) return;
   const box=document.createElement('div');
@@ -313,6 +340,7 @@ window.firebaseUserReady = new Promise(resolve=>{
       document.body.appendChild(bar);
     }
     window.HRAuth?.setSession(profile,user);
+    if(!sessionStorage.getItem('hrLoginLogged')){ sessionStorage.setItem('hrLoginLogged','1'); window.FB.logAudit('_auth','login',''); }
     if(!resolved){resolved=true;resolve(user);}
   });
 });
