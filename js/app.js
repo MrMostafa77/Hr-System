@@ -3052,7 +3052,7 @@
   }
   function payrollStatementForCols(e,cols,sumIn){
     const ym=cols.length?cols[0].ym:currentMonthStr();
-    if(cols.length&&cols[0].d===1&&cols.length===daysInMonth(ym)&&cols.every(c=>c.ym===ym)){ const pr=payrollRecords&&payrollRecords[ym]&&payrollRecords[ym][e.id]; if(pr&&pr.bank&&pr.bank.paidAt&&pr.snap&&pr.snap.v===2&&pr.snap.p) return payStatementFromSnap(pr.snap,cols,payrollAdjustmentFor(ym,e.id)); }   // مصروف: الأرقام مثبّتة ولا تتغير
+    if(cols.length&&cols[0].d===1&&cols.length===daysInMonth(ym)&&cols.every(c=>c.ym===ym)){ const pr=payrollRecords&&payrollRecords[ym]&&payrollRecords[ym][e.id]; if(pr&&pr.bank&&pr.bank.paidAt&&pr.snap&&pr.snap.v===2&&pr.snap.p) { const st0=payStatementFromSnap(pr.snap,cols,payrollAdjustmentFor(ym,e.id)); if(!st0.statusText) st0.statusText=empStatusInfo(e,cols).text; return st0; } }   // مصروف: الأرقام مثبّتة ولا تتغير (الحالة للعرض فقط)
     if(!payFreezeApplies(ym,cols) || employeeNotStartedFor(e,cols)) return payrollComputeStatement(e,cols,sumIn);
     const a=payrollAdjustmentFor(ym,e.id), fp=payInputsFingerprint(e,cols,a), snap=a.snap;
     if(snap && snap.v===2 && snap.fp===fp && snap.p) return payStatementFromSnap(snap,cols,a);          // نسخة مثبتة وسليمة
@@ -3082,9 +3082,16 @@
   function stEff(p){ return (p&&p.k==='settle'&&p.from)?addDaysISO(p.from,1):(p?p.from:''); }
   function empStatusRangeText(p){ if(p&&p.k==='settle'&&p.from) return ` (آخر يوم عمل ${fmtDMY(p.from)})`; return (p.from||p.to)?` (${p.from?'من '+fmtDMY(p.from):''}${p.to?' إلى '+fmtDMY(p.to):' — مفتوحة'})`:''; }
   function empStatusInfo(e,cols){
-    const per=empStatusPeriods(e); if(!per.length) return {held:false,text:''};
+    const per=empStatusPeriods(e);
+    // مخالصة محفوظة من شاشة «المخالصة» بدون حالة «مخالصة» في ملف الموظف: تُعامل كحالة مخالصة (آخر مخالصة محفوظة له)
+    if(e && !per.some(p=>p.k==='settle')){
+      const rs=(Array.isArray(settlements)?settlements:[]).filter(r=>r&&String(r.empId)===String(e.id)&&r.endISO).sort((x,y)=>String(y.savedAt||'').localeCompare(String(x.savedAt||'')));
+      if(rs.length) per.push({k:'settle',from:String(rs[0].endISO).slice(0,10),to:''});
+    }
+    if(!per.length) return {held:false,text:''};
     const a=cols&&cols.length?cols[0].iso:'', b=cols&&cols.length?cols[cols.length-1].iso:'';
-    const hit=per.filter(p=>!a || ((!p.to||p.to>=a) && (!p.from||stEff(p)<=b)));
+    // المخالصة: تاريخها = آخر يوم عمل (أثرها يبدأ من اليوم التالي) لكن لازم تظهر في مسير شهر المخالصة نفسه، فنقارن بتاريخها هي مش بتاريخ بداية أثرها
+    const hit=per.filter(p=>!a || ((!p.to||p.to>=a) && (!p.from||(p.k==='settle'?p.from:stEff(p))<=b)));
     const held=hit.some(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).hold);
     return {held, text:hit.length?((held?'راتب موقوف: ':'')+hit.map(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).label+empStatusRangeText(p)).join('، ')):''};
   }
