@@ -27,10 +27,17 @@ function filtered(){
   });
 }
 function detail(r){
-  if(r.action === 'add') return 'تمت إضافة سجل جديد';
-  if(r.action === 'delete') return 'تم حذف السجل';
-  if(r.action === 'login') return '';
-  return (r.changes || []).map(c => `<div><b>${esc(c.f)}</b>: <span style="color:#e25555">${esc(c.from) || '∅'}</span> ← <span style="color:#2e9e5b">${esc(c.to) || '∅'}</span></div>`).join('');
+  const sec = esc(secName(r.section));
+  if(r.action === 'add') return `<b>تمت إضافة</b> سجل جديد في «${sec}»`;
+  if(r.action === 'delete') return `<b>تم حذف</b> سجل من «${sec}»`;
+  if(r.action === 'login') return 'دخل النظام';
+  return (r.changes || []).map(c => {
+    const f = `<b>${esc(c.f)}</b>`, fr = esc(c.from), to = esc(c.to);
+    if(!fr && to) return `<div>${f}: أُضيف <span style="color:#2e9e5b">${to}</span></div>`;
+    if(fr && !to) return `<div>${f}: اتمسح <span style="color:#e25555">${fr}</span></div>`;
+    if(!fr && !to) return `<div>${f}</div>`;
+    return `<div>${f}: كان <span style="color:#e25555">${fr}</span> وبقى <span style="color:#2e9e5b">${to}</span></div>`;
+  }).join('');
 }
 function draw(){
   const list = filtered();
@@ -67,7 +74,7 @@ function exportCsv(){
   const q = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const lines = [['التاريخ والوقت','المستخدم','البريد','العملية','القسم','السجل','التفاصيل'].map(q).join(',')];
   filtered().forEach(r => lines.push([fmt(when(r)), r.userName, r.email, ACTION[r.action] || r.action, secName(r.section), r.entityLabel || r.entityId,
-    (r.changes || []).map(c => `${c.f}: ${c.from} ← ${c.to}`).join(' | ')].map(q).join(',')));
+    (r.changes || []).map(c => c.from ? `${c.f}: كان ${c.from} وبقى ${c.to}` : `${c.f}: ${c.to}`).join(' | ')].map(q).join(',')));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\ufeff' + lines.join('\r\n')], { type:'text/csv;charset=utf-8' }));
   a.download = 'audit-log-' + new Date().toISOString().slice(0, 10) + '.csv';
@@ -90,7 +97,7 @@ async function render(){
       <button class="btn" type="button" id="au_csv">تنزيل Excel (CSV)</button>
       <span id="au_count" class="field-note"></span>
     </div>
-    <div class="table-wrap"><table class="payroll-table"><thead><tr><th>التاريخ والوقت</th><th>المستخدم</th><th>العملية</th><th>القسم</th><th>السجل</th><th>التفاصيل (قبل ← بعد)</th></tr></thead>
+    <div class="table-wrap"><table class="payroll-table"><thead><tr><th>التاريخ والوقت</th><th>المستخدم</th><th>العملية</th><th>القسم</th><th>السجل</th><th>ماذا تغيّر</th></tr></thead>
     <tbody id="au_body"><tr><td colspan="6">جاري التحميل...</td></tr></tbody></table></div>
     <div style="margin-top:10px"><button class="btn" type="button" id="au_more">تحميل المزيد</button></div>
   </div>`;

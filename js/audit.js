@@ -1,64 +1,132 @@
-// سجل النشاط: يسجّل من أضاف/عدّل/حذف، ومتى، وما الذي تغيّر (قبل → بعد).
-// يعمل بمقارنة الحالة المحفوظة سابقاً بالحالة الجديدة عند كل حفظ، ويكتب في مجموعة hr_audit (إضافة فقط، لا تعديل ولا حذف).
+// سجل النشاط: يسجّل من أضاف/عدّل/حذف، ومتى، وما الذي تغيّر بصياغة عربية مفهومة.
+// يعمل بمقارنة الحالة المحفوظة سابقاً بالحالة الجديدة عند كل حفظ، ويكتب في hr_audit (إضافة فقط).
 export const SECTION_LABELS = {
   employees:'الموظفين', projects:'المشاريع', coverage:'التغطيات', contracts:'العقود', commencements:'المباشرات',
   projectAccounts:'حسابات المشاريع', invoices:'الفواتير', settlements:'المخالصات', empRequests:'طلبات الموظفين',
   departments:'الأقسام', regions:'المناطق', payrollRecords:'الرواتب', inventory:'المخزون', pnl:'الأرباح والخسائر',
   arPay:'دفعات العملاء', schedules:'جداول الموقع', attendance:'الحضور والانصراف', penalties:'الإجراءات والجزاءات', settings:'الإعدادات'
 };
-const SKIP_FIELDS = new Set(['updatedAt']);
-const MAX_ENTRIES = 300, MAX_FIELDS = 12, MAX_STR = 120;
+// أسماء الحقول بالعربي (أي حقل غير موجود هنا يظهر باسمه الأصلي)
+const F = {
+  firstname:'الاسم الأول', fathername:'اسم الأب', grandname:'اسم الجد', familyname:'اسم العائلة', fullname:'الاسم الكامل', name:'الاسم',
+  idnum:'رقم الهوية', nationality:'الجنسية', dob:'تاريخ الميلاد', gender:'الجنس', iddate_issue:'تاريخ إصدار الهوية', iddate_expiry:'تاريخ انتهاء الهوية',
+  idplace:'مكان الإصدار', phone:'رقم الجوال', email:'البريد الإلكتروني', address:'العنوان', emname:'اسم شخص الطوارئ', emphone:'هاتف الطوارئ',
+  empcode:'الرقم الوظيفي', jobtitle:'المسمى الوظيفي', dept:'القسم', startdate:'تاريخ المباشرة', region:'المنطقة', project:'المشروع',
+  basicsalary:'الراتب الأساسي', housingPct:'نسبة بدل السكن', housing:'بدل السكن', transportPct:'نسبة بدل المواصلات', transport:'بدل المواصلات',
+  otherallowPct:'نسبة البدلات الأخرى', otherallow:'بدلات أخرى', otherded:'استقطاعات أخرى', gosi:'التأمينات', lastwage:'الأجر الأخير',
+  bankname:'اسم البنك', iban:'الآيبان', accountno:'رقم الحساب', bankcode:'رمز البنك', bankAccountType:'نوع الحساب البنكي',
+  delegate_name:'اسم المفوض', delegate_id:'هوية المفوض', delegate_memo:'مذكرة التفويض', holder_name:'صاحب الحساب',
+  status:'الحالة', contractstatus:'حالة العقد', stopDate:'تاريخ الإيقاف', settleDate:'تاريخ المخالصة', notes:'ملاحظات', note:'ملاحظة',
+  bonus:'مكافأة', uniform:'خصم الزي', newspaper:'جريدة', advance:'سلفة', other:'أخرى', internalAction:'إجراء داخلي',
+  paidAt:'تاريخ الصرف', paid:'تم الصرف', batch:'الدفعة', reason:'السبب', posted:'ترحيل الراتب',
+  date:'التاريخ', code:'رمز الإجراء', type:'نوع الإجراء', days:'عدد الأيام', manualDays:'أيام يدوية', manualAmount:'مبلغ يدوي', amount:'المبلغ',
+  absent:'الحارس الغائب', location:'الموقع', shift:'الوردية', pay:'المستحق', bank:'البنك', account:'رقم الحساب',
+  quantity:'الكمية', price:'السعر', total:'الإجمالي', vat:'الضريبة', guards:'عدد الحراس', supervisors:'عدد المشرفين', managers:'عدد المدراء',
+  cr:'السجل التجاري', vatNo:'الرقم الضريبي', repName:'اسم الممثل', repId:'هوية الممثل', phones:'أرقام التواصل', emails:'الإيميلات',
+  customer:'العميل', client:'العميل', number:'الرقم', no:'الرقم', title:'العنوان', method:'طريقة الدفع', ref:'المرجع', supplier:'المورد', item:'الصنف', size:'المقاس'
+};
+const SKIP = new Set(['updatedAt','snap','html','customHtml','files','attachments']);
+const MAX_ENTRIES = 300, MAX_FIELDS = 14;
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
-const short = v => {
-  if(v === undefined || v === null) return '';
-  const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-  return s.length > MAX_STR ? s.slice(0, MAX_STR) + '…' : s;
+const val = v => {
+  if(v === undefined || v === null || v === '') return '';
+  if(v === true) return 'نعم';
+  if(v === false) return 'لا';
+  if(Array.isArray(v)) return v.every(x => typeof x !== 'object') ? v.join('، ') : `${v.length} عنصر`;
+  if(typeof v === 'object') return '(بيانات)';
+  const s = String(v); return s.length > 60 ? s.slice(0, 60) + '…' : s;
 };
-const labelOf = o => isObj(o) ? String(o.name || o.fullName || o.title || o.employeeName || o.projectName || o.no || o.number || '').slice(0, 80) : '';
+const labelKey = (k, section) => {
+  if(F[k]) return F[k];
+  if(section === 'attendance' && /^\d+$/.test(k)) return 'يوم ' + k;
+  return k;
+};
 
-function fieldChanges(a, b){
-  const out = [];
-  if(!isObj(a) || !isObj(b)){ if(!same(a, b)) out.push({ f:'(القيمة)', from:short(a), to:short(b) }); return out; }
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for(const k of keys){
-    if(SKIP_FIELDS.has(k) || same(a[k], b[k])) continue;
-    out.push({ f:k, from:short(a[k]), to:short(b[k]) });
-    if(out.length >= MAX_FIELDS) break;
+// يحصي فروق الأوراق (leaf) بين قيمتين
+function leafDiff(a, b, section, path, out){
+  if(out.length >= MAX_FIELDS) return;
+  if(isObj(a) && isObj(b)){
+    for(const k of new Set([...Object.keys(a), ...Object.keys(b)])){
+      if(SKIP.has(k)) continue;
+      leafDiff(a[k], b[k], section, [...path, k], out);
+    }
+    return;
   }
-  return out;
-}
-// يحوّل قسماً (مصفوفة بها id أو كائن مفاتيحه معرّفات) إلى خريطة id → عنصر
-function toMap(v){
-  if(Array.isArray(v)){
-    if(!v.every(x => isObj(x) && x.id != null)) return null;
-    const m = {}; v.forEach(x => { m[String(x.id)] = x; }); return m;
+  if(same(a, b)) return;
+  if(Array.isArray(a) && Array.isArray(b) && a.some(x => typeof x === 'object')){
+    out.push({ f: labelKey(path[path.length - 1] || '', section), from: `${a.length} عنصر`, to: `${b.length} عنصر` });
+    return;
   }
-  return isObj(v) ? v : null;
+  const keys = path.filter(k => !/^\d+$/.test(k) || section === 'attendance');
+  const parent = keys.length > 1 && F[keys[keys.length - 2]] ? F[keys[keys.length - 2]] + ' — ' : '';
+  out.push({ f: parent + labelKey(keys[keys.length - 1] || '', section), from: val(a), to: val(b) });
 }
+const mapById = list => {
+  if(!Array.isArray(list)) return null;
+  if(!list.every(x => isObj(x) && x.id != null)) return null;
+  const m = {}; list.forEach(x => { m[String(x.id)] = x; }); return m;
+};
+
 export function diffState(before, after){
+  before = before || {}; after = after || {};
   const entries = []; let overflow = 0;
   const push = e => { if(entries.length < MAX_ENTRIES) entries.push(e); else overflow++; };
-  const sections = new Set([...Object.keys(before || {}), ...Object.keys(after || {})]);
-  for(const sec of sections){
-    const a = before?.[sec], b = after?.[sec];
+  const emp = {};
+  [...(before.employees || []), ...(after.employees || [])].forEach(e => { if(e && e.id != null) emp[String(e.id)] = e.fullname || e.name || ''; });
+  const labelOf = (o, sec) => {
+    if(!isObj(o)) return '';
+    const who = o.empId != null ? emp[String(o.empId)] : '';
+    const base = o.fullname || o.name || o.title || o.projectName || o.no || o.number || '';
+    if(sec === 'penalties') return [who, o.type].filter(Boolean).join(' — ');
+    if(sec === 'coverage') return [o.absent || who, o.date].filter(Boolean).join(' — ');
+    return String(who && !base ? who : base).slice(0, 80);
+  };
+
+  for(const sec of new Set([...Object.keys(before), ...Object.keys(after)])){
+    const a = before[sec], b = after[sec];
     if(same(a, b)) continue;
-    const ma = toMap(a ?? (Array.isArray(b) ? [] : {})), mb = toMap(b ?? (Array.isArray(a) ? [] : {}));
-    if(!ma || !mb){ push({ section:sec, entityId:'', entityLabel:'', action:'edit', changes:[{ f:'(القسم كله)', from:'', to:'' }] }); continue; }
-    const ids = new Set([...Object.keys(ma), ...Object.keys(mb)]);
-    for(const id of ids){
-      const x = ma[id], y = mb[id];
-      if(same(x, y)) continue;
-      if(x === undefined) push({ section:sec, entityId:id, entityLabel:labelOf(y), action:'add', changes:[] });
-      else if(y === undefined) push({ section:sec, entityId:id, entityLabel:labelOf(x), action:'delete', changes:[] });
-      else{
-        const ch = fieldChanges(x, y);
-        if(ch.length) push({ section:sec, entityId:id, entityLabel:labelOf(y) || labelOf(x), action:'edit', changes:ch });
+
+    // أقسام: شهر → موظف → بيانات (الرواتب والحضور): كل موظف/شهر سجل مستقل
+    if(sec === 'payrollRecords' || sec === 'attendance'){
+      const A = isObj(a) ? a : {}, B = isObj(b) ? b : {};
+      for(const ym of new Set([...Object.keys(A), ...Object.keys(B)])){
+        const ra = isObj(A[ym]) ? A[ym] : {}, rb = isObj(B[ym]) ? B[ym] : {};
+        for(const id of new Set([...Object.keys(ra), ...Object.keys(rb)])){
+          if(same(ra[id], rb[id])) continue;
+          const lbl = `${emp[id] || ('موظف ' + id)} — شهر ${ym}`;
+          if(ra[id] === undefined) push({ section:sec, entityId:id, entityLabel:lbl, action:'add', changes:[] });
+          else if(rb[id] === undefined) push({ section:sec, entityId:id, entityLabel:lbl, action:'delete', changes:[] });
+          else{
+            const ch = []; leafDiff(ra[id], rb[id], sec, [], ch);
+            if(sec === 'payrollRecords' && !ch.length) ch.push({ f:'كشف الراتب', from:'', to:'تم تحديث/تثبيت الكشف' });
+            if(ch.length) push({ section:sec, entityId:id, entityLabel:lbl, action:'edit', changes:ch });
+          }
+        }
       }
+      continue;
     }
+
+    const ma = mapById(Array.isArray(a) || a == null ? (a || []) : null), mb = mapById(Array.isArray(b) || b == null ? (b || []) : null);
+    if(ma && mb){
+      for(const id of new Set([...Object.keys(ma), ...Object.keys(mb)])){
+        const x = ma[id], y = mb[id];
+        if(same(x, y)) continue;
+        if(x === undefined) push({ section:sec, entityId:id, entityLabel:labelOf(y, sec), action:'add', changes:[] });
+        else if(y === undefined) push({ section:sec, entityId:id, entityLabel:labelOf(x, sec), action:'delete', changes:[] });
+        else{
+          const ch = []; leafDiff(x, y, sec, [], ch);
+          if(ch.length) push({ section:sec, entityId:id, entityLabel:labelOf(y, sec) || labelOf(x, sec), action:'edit', changes:ch });
+        }
+      }
+      continue;
+    }
+    // أقسام أخرى (إعدادات/مخزون/أرباح...): تفاصيل الفروق على مستوى المفاتيح
+    const ch = []; leafDiff(a, b, sec, [], ch);
+    push({ section:sec, entityId:'', entityLabel:'', action:'edit', changes: ch.length ? ch : [{ f:'بيانات القسم', from:'', to:'تم التعديل' }] });
   }
-  if(overflow) entries.push({ section:'_summary', entityId:'', entityLabel:'', action:'edit', changes:[{ f:'تغييرات إضافية لم تُفصَّل', from:'', to:String(overflow) }] });
+  if(overflow) entries.push({ section:'_summary', entityId:'', entityLabel:'', action:'edit', changes:[{ f:'تغييرات إضافية لم تُفصَّل', from:'', to:String(overflow) + ' سجل' }] });
   return entries;
 }
 export { clone };
