@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch, runTransaction, collection, getDocs, query, where, documentId, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { diffState, clone as cloneState } from './audit.js?v=20261220e';
+import { diffState, clone as cloneState } from './audit.js?v=20261220f';
 import { firebaseConfig, APP_CHECK_SITE_KEY } from './firebase-config.js';
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
 
@@ -245,6 +245,28 @@ window.FB.saveState = (orig => async st => {
 })(window.FB.saveState);
 window.FB.startRealtimeSync = (orig => cb => orig(st => { if(st && !auditInflight) setAuditBase(st); cb(st); }))(window.FB.startRealtimeSync);
 window.FB.logAudit = (section, action, label, extra) => writeAudit([{ section, entityId:'', entityLabel:label||'', action, changes: extra || [] }]).catch(() => {});
+
+
+// تنبيه تحديث: لو اتنشرت نسخة جديدة والصفحة مفتوحة من قبل، يظهر شريط يطلب إعادة التحميل (حتى لا يعمل مستخدم بنسخة قديمة بلا تسجيل)
+(function(){
+  const sigOf = txt => (txt.match(/src="js\/[^"]+"/g) || []).join('|');
+  const mine = sigOf([...document.scripts].map(x => 'src="' + (x.getAttribute('src') || '') + '"').join(' '));
+  async function check(){
+    try{
+      const r = await fetch(location.pathname + '?_=' + Date.now(), { cache: 'no-store' });
+      if(!r.ok) return;
+      const theirs = sigOf(await r.text());
+      if(theirs && mine && theirs !== mine && !document.getElementById('hrUpdateBar')){
+        const b = document.createElement('div'); b.id = 'hrUpdateBar';
+        b.style.cssText = 'position:fixed;bottom:0;left:0;right:0;z-index:99998;background:#175cd3;color:#fff;padding:10px 16px;text-align:center;font-weight:700;font-size:14px;cursor:pointer';
+        b.textContent = 'يوجد تحديث جديد للنظام. احفظ شغلك ثم اضغط هنا لإعادة التحميل.';
+        b.onclick = () => location.reload();
+        document.body.appendChild(b);
+      }
+    }catch(e){}
+  }
+  setTimeout(check, 20000); setInterval(check, 300000);
+})();
 
 function ensureLoginUI(){
   if(document.getElementById('firebaseLogin')) return;

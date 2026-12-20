@@ -29,6 +29,18 @@ const F = {
 // أعمدة «متابعة موظفين»
 const FU = { contract:'العقد', commencement:'المباشرة', tawakkalna:'هوية توكلنا', iban:'الايبان البنكي', delegation:'مذكرة التفويض', gosi:'إقرار التأمينات الاجتماعية',
   medical:'الكشف الطبي', criminal:'صحيفة السوابق', address:'العنوان الوطني', photo:'الصورة الشخصية', cv:'السي في', kafala:'الكفالة الحضورية', qualification:'المؤهل العملي' };
+// جمل الإضافة/الحذف لكل قسم ({l} = اسم السجل)
+const ADD = {
+  employees:['تمت إضافة حارس جديد: {l}','تم حذف الحارس: {l}'], contracts:['تم إنشاء عقد للحارس {l}','تم حذف عقد الحارس {l}'],
+  commencements:['تم تسجيل مباشرة للحارس {l}','تم حذف مباشرة الحارس {l}'], penalties:['تم تسجيل إجراء: {l}','تم حذف إجراء: {l}'],
+  coverage:['تم تسجيل تغطية: {l}','تم حذف تغطية: {l}'], invoices:['تم إصدار فاتورة: {l}','تم حذف فاتورة: {l}'],
+  settlements:['تم تسجيل مخالصة: {l}','تم حذف مخالصة: {l}'], empRequests:['تم تسجيل طلب موظف: {l}','تم حذف طلب موظف: {l}'],
+  projects:['تمت إضافة مشروع: {l}','تم حذف مشروع: {l}'], departments:['تمت إضافة قسم: {l}','تم حذف قسم: {l}'], regions:['تمت إضافة منطقة: {l}','تم حذف منطقة: {l}'],
+  'inventory.issues':['تم صرف من المخزون للحارس {l}','تم حذف أمر صرف مخزون: {l}'], 'inventory.receipts':['تم تسجيل وارد مخزون: {l}','تم حذف وارد مخزون: {l}'],
+  'inventory.suppliers':['تمت إضافة مورد: {l}','تم حذف مورد: {l}'], 'inventory.payments':['تم تسجيل دفعة لمورد: {l}','تم حذف دفعة مورد: {l}'],
+  'inventory.items':['تمت إضافة صنف مخزون: {l}','تم حذف صنف مخزون: {l}']
+};
+const INV_SUB = { suppliers:'الموردين', receipts:'الوارد', issues:'المنصرف', payments:'مدفوعات الموردين', items:'الأصناف', settings:'إعدادات المخزون' };
 const SKIP = new Set(['updatedAt','snap','html','customHtml','files','attachments']);
 const MAX_ENTRIES = 300, MAX_FIELDS = 14;
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -108,12 +120,33 @@ export function diffState(before, after){
   const labelOf = (o, sec) => {
     if(!isObj(o)) return '';
     const who = o.empId != null ? emp[String(o.empId)] : '';
+    const supN = o.supplierId != null ? sup[String(o.supplierId)] : '';
     const base = o.fullname || o.name || o.title || o.projectName || o.no || o.number || '';
+    if(sec === 'inventory.receipts') return [supN, o.item].filter(Boolean).join(' — ') || String(o.no || '');
+    if(sec === 'inventory.payments') return [supN, o.amount != null ? o.amount + ' ريال' : ''].filter(Boolean).join(' — ');
+    if(sec === 'inventory.issues') return [who, o.item].filter(Boolean).join(' — ') || String(o.no || '');
     if(sec === 'penalties') return [who, o.type].filter(Boolean).join(' — ');
     if(sec === 'coverage') return [o.absent || who, o.date].filter(Boolean).join(' — ');
     return String(who && !base ? who : base).slice(0, 80);
   };
 
+  const sup = {};
+  [...(before.inventory?.suppliers || []), ...(after.inventory?.suppliers || [])].forEach(x => { if(x && x.id != null) sup[String(x.id)] = x.name || ''; });
+  const diffList = (sec, ma, mb, key, subLabel) => {
+    const pre = subLabel ? subLabel + ' — ' : '';
+    const tpl = ADD[key] || [`تمت إضافة سجل في «${SECTION_LABELS[sec] || sec}»: {l}`, `تم حذف سجل من «${SECTION_LABELS[sec] || sec}»: {l}`];
+    for(const id of new Set([...Object.keys(ma), ...Object.keys(mb)])){
+      const x = ma[id], y = mb[id];
+      if(same(x, y)) continue;
+      if(x === undefined){ const l = labelOf(y, key); push({ section:sec, entityId:id, entityLabel:pre + l, action:'add', changes:[], summary: tpl[0].replace('{l}', l) }); }
+      else if(y === undefined){ const l = labelOf(x, key); push({ section:sec, entityId:id, entityLabel:pre + l, action:'delete', changes:[], summary: tpl[1].replace('{l}', l) }); }
+      else{
+        const ch = []; leafDiff(x, y, sec, [], ch);
+        if(sec === 'employees'){ const nm = labelOf(y, sec); ch.forEach(c => { if(c.t && nm) c.t += ' للحارس ' + nm; }); }
+        if(ch.length) push({ section:sec, entityId:id, entityLabel:pre + (labelOf(y, key) || labelOf(x, key)), action:'edit', changes:ch });
+      }
+    }
+  };
   for(const sec of new Set([...Object.keys(before), ...Object.keys(after)])){
     const a = before[sec], b = after[sec];
     if(same(a, b)) continue;
@@ -138,21 +171,23 @@ export function diffState(before, after){
       continue;
     }
 
-    const ma = mapById(Array.isArray(a) || a == null ? (a || []) : null), mb = mapById(Array.isArray(b) || b == null ? (b || []) : null);
-    if(ma && mb){
-      for(const id of new Set([...Object.keys(ma), ...Object.keys(mb)])){
-        const x = ma[id], y = mb[id];
-        if(same(x, y)) continue;
-        if(x === undefined) push({ section:sec, entityId:id, entityLabel:labelOf(y, sec), action:'add', changes:[] });
-        else if(y === undefined) push({ section:sec, entityId:id, entityLabel:labelOf(x, sec), action:'delete', changes:[] });
+    // المخزون: مجموعة أقسام فرعية (موردين، وارد، منصرف...) كل سجل منها مستقل
+    if(sec === 'inventory' && (a == null || isObj(a)) && (b == null || isObj(b))){
+      const A = a || {}, B = b || {};
+      for(const sub of new Set([...Object.keys(A), ...Object.keys(B)])){
+        if(same(A[sub], B[sub])) continue;
+        const la = A[sub] == null ? [] : A[sub], lb = B[sub] == null ? [] : B[sub];
+        const sa = mapById(la), sb = mapById(lb);
+        if(sa && sb) diffList(sec, sa, sb, sec + '.' + sub, INV_SUB[sub]);
         else{
-          const ch = []; leafDiff(x, y, sec, [], ch);
-          if(sec === 'employees'){ const nm = labelOf(y, sec); ch.forEach(c => { if(c.t && nm) c.t += ' للحارس ' + nm; }); }
-          if(ch.length) push({ section:sec, entityId:id, entityLabel:labelOf(y, sec) || labelOf(x, sec), action:'edit', changes:ch });
+          const ch = []; leafDiff(A[sub], B[sub], sec, [sub], ch);
+          push({ section:sec, entityId:'', entityLabel:INV_SUB[sub] || sub, action:'edit', changes: ch.length ? ch : [{ f:INV_SUB[sub] || sub, from:'', to:'تم التعديل', t:`تم تعديل ${INV_SUB[sub] || sub}` }] });
         }
       }
       continue;
     }
+    const ma = mapById(Array.isArray(a) || a == null ? (a || []) : null), mb = mapById(Array.isArray(b) || b == null ? (b || []) : null);
+    if(ma && mb){ diffList(sec, ma, mb, sec, ''); continue; }
     // أقسام أخرى (إعدادات/مخزون/أرباح...): تفاصيل الفروق على مستوى المفاتيح
     const ch = []; leafDiff(a, b, sec, [], ch);
     push({ section:sec, entityId:'', entityLabel:'', action:'edit', changes: ch.length ? ch : [{ f:'بيانات القسم', from:'', to:'تم التعديل' }] });
