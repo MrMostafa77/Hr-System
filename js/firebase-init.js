@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-auth.js';
 import { getFirestore, doc, getDoc, setDoc, deleteDoc, onSnapshot, writeBatch, runTransaction, collection, getDocs, query, where, documentId, serverTimestamp } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { diffState, clone as cloneState } from './audit.js?v=20261220d';
+import { diffState, clone as cloneState } from './audit.js?v=20261220e';
 import { firebaseConfig, APP_CHECK_SITE_KEY } from './firebase-config.js';
 import { getStorage, ref, uploadBytes, getDownloadURL, deleteObject } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-storage.js';
 
@@ -60,12 +60,7 @@ async function writeAudit(entries, screen){
     await batch.commit();
   }
 }
-async function auditAfterSave(state, screen){
-  try{
-    if(auditBase){ const entries = diffState(auditBase, state); if(entries.length) await writeAudit(entries, screen); }
-  }catch(err){ console.warn('تعذر تسجيل سجل النشاط:', err); }
-  setAuditBase(state);
-}   // آخر محتوى كُتب/قُرئ لتفادي الكتابة المكررة
+let auditInflight = 0;   // آخر محتوى كُتب/قُرئ لتفادي الكتابة المكررة
 
 // ===== نصوص العقود: كل عقد في مستند مستقل hr_finance/ctr_<id> (القواعد تغطيه ضمن hr_finance/{docId} بصلاحية المالية) =====
 const CTR_PREFIX = 'ctr_';
@@ -235,8 +230,20 @@ window.FB = {
 };
 
 window.FB.hydrateState = (orig => async fb => { const st = await orig(fb); setAuditBase(st); return st; })(window.FB.hydrateState);
-window.FB.saveState = (orig => async st => { const scr = currentScreen(); await orig(st); await auditAfterSave(st, scr); })(window.FB.saveState);
-window.FB.startRealtimeSync = (orig => cb => orig(st => { if(st) setAuditBase(st); cb(st); }))(window.FB.startRealtimeSync);
+window.FB.saveState = (orig => async st => {
+  // نلتقط الحالة القديمة قبل الحفظ (تحديثات Firestore اللحظية قد تستبدلها أثناء الكتابة)
+  const scr = currentScreen(), before = auditBase;
+  auditInflight++; setAuditBase(st);
+  try{ await orig(st); }
+  catch(e){ auditBase = before; throw e; }
+  finally{ auditInflight--; }
+  try{
+    const entries = before ? diffState(before, st) : [];
+    if(entries.length) await writeAudit(entries, scr);
+    window.__auditLastError = '';
+  }catch(err){ console.error('تعذر تسجيل سجل النشاط:', err); window.__auditLastError = (err && (err.code || err.message)) || 'unknown'; }
+})(window.FB.saveState);
+window.FB.startRealtimeSync = (orig => cb => orig(st => { if(st && !auditInflight) setAuditBase(st); cb(st); }))(window.FB.startRealtimeSync);
 window.FB.logAudit = (section, action, label, extra) => writeAudit([{ section, entityId:'', entityLabel:label||'', action, changes: extra || [] }]).catch(() => {});
 
 function ensureLoginUI(){

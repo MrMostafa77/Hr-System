@@ -1,6 +1,6 @@
 // شاشة «سجل النشاط» (للمدير فقط)
 import { collection, getDocs, query, orderBy, limit, startAfter } from 'https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore.js';
-import { SECTION_LABELS } from './audit.js?v=20261220d';
+import { SECTION_LABELS } from './audit.js?v=20261220e';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ACTION = { add:'إضافة', edit:'تعديل', delete:'حذف', login:'تسجيل دخول' };
@@ -50,7 +50,7 @@ function draw(){
     <td>${esc(secName(r.section))}</td>
     <td>${esc(r.entityLabel || r.entityId || '')}</td>
     <td style="font-size:13px">${detail(r)}</td></tr>`).join('') || '<tr><td colspan="7">لا توجد سجلات مطابقة.</td></tr>';
-  document.getElementById('au_count').textContent = `${list.length} سجل معروض من ${rows.length} محمّل` + (done ? ' (كل السجل)' : '');
+  document.getElementById('au_count').textContent = `${list.length} سجل معروض من ${rows.length} محمّل` + (done ? ' (كل السجل)' : '') + ' — آخر تحديث ' + new Date().toLocaleTimeString('en-GB') + (window.__auditLastError ? ' — ⚠ تعذر تسجيل آخر حفظ: ' + window.__auditLastError : '');
   document.getElementById('au_more').style.display = done ? 'none' : '';
   const sel = document.getElementById('au_user'), cur = sel.value;
   const users = [...new Map(rows.map(r => [r.uid, r.userName || r.email])).entries()];
@@ -69,7 +69,7 @@ async function load(more){
     draw();
   }catch(err){
     console.error(err);
-    document.getElementById('au_body').innerHTML = '<tr><td colspan="7">تعذر تحميل السجل. تأكد من نشر firestore.rules الجديدة.</td></tr>';
+    document.getElementById('au_body').innerHTML = `<tr><td colspan="7">تعذر تحميل السجل (${esc(err.code || err.message)}). تأكد من نشر firestore.rules الجديدة.</td></tr>`;
   }finally{ btn.disabled = false; }
 }
 function exportCsv(){
