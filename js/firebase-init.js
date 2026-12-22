@@ -230,15 +230,35 @@ window.FB = {
 };
 
 window.FB.hydrateState = (orig => async fb => { const st = await orig(fb); setAuditBase(st); return st; })(window.FB.hydrateState);
+// رسالة رفض الصلاحيات: تظهر مرة واحدة، ثم نعيد تحميل البيانات من السحابة لإلغاء التغيير المحلي المرفوض
+let lastDeniedAt = 0;
+function notifyDenied(msg){
+  const now = Date.now();
+  if(now - lastDeniedAt < 3000) return;
+  lastDeniedAt = now;
+  const t = document.getElementById('toast');
+  if(t){ t.textContent = msg; t.classList.add('show'); setTimeout(() => t.classList.remove('show'), 4500); }
+  // لا نعيد التحميل أكثر من مرة كل 20 ثانية (حتى لا نقع في حلقة لو كان التغيير تلقائياً)
+  const last = Number(sessionStorage.getItem('hrPermReloadAt') || 0);
+  if(now - last > 20000){ sessionStorage.setItem('hrPermReloadAt', String(now)); setTimeout(() => location.reload(), 2500); }
+}
 window.FB.saveState = (orig => async st => {
   // نلتقط الحالة القديمة قبل الحفظ (تحديثات Firestore اللحظية قد تستبدلها أثناء الكتابة)
   const scr = currentScreen(), before = auditBase;
+  let entries = [];
+  try{ entries = before ? diffState(before, st) : []; }catch(e){ console.error('diffState', e); }
+  // فحص الصلاحيات (إضافة/تعديل/حذف + مستويات المالية) قبل أي كتابة في قاعدة البيانات
+  const A = window.HRAuth;
+  if(before && A && A.profile && !A.isAdmin() && !A.profile.legacy){
+    let denied = null;
+    try{ denied = A.checkWrite(entries, before, st); }catch(e){ console.error('checkWrite', e); }
+    if(denied){ notifyDenied(denied); const err = new Error(denied); err.code = 'hr-perm-denied'; throw err; }
+  }
   auditInflight++; setAuditBase(st);
   try{ await orig(st); }
   catch(e){ auditBase = before; throw e; }
   finally{ auditInflight--; }
   try{
-    const entries = before ? diffState(before, st) : [];
     if(entries.length) await writeAudit(entries, scr);
     window.__auditLastError = '';
   }catch(err){ console.error('تعذر تسجيل سجل النشاط:', err); window.__auditLastError = (err && (err.code || err.message)) || 'unknown'; }

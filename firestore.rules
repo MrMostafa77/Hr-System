@@ -11,6 +11,10 @@ service cloud.firestore {
     function hasAnyView(keys) { return isActive() && viewsOf().hasAny(keys); }
     // صلاحية البيانات المالية: المدير أو مستخدم لديه finance = true
     function canFinance() { return isAdmin() || (isActive() && get(userDoc()).data.get('finance', false) == true); }
+    // صلاحية الكتابة: مستخدم «عرض فقط» (canWrite = false) لا يكتب شيئاً. الحقل غير الموجود (مستخدم قديم) = مسموح.
+    function userCanWrite() { return isAdmin() || (isActive() && get(userDoc()).data.get('canWrite', true) == true); }
+    // كتابة البيانات المالية: المدير، أو صاحب صلاحية المالية ومستواه ليس «عرض فقط» في كل المناطق (finCanWrite).
+    function canFinanceWrite() { return isAdmin() || (canFinance() && get(userDoc()).data.get('finCanWrite', true) == true); }
     // ملفات الموظفين (هويات/عقود/مرفقات): المدير أو المالية أو من لديه تبويب من تبويبات شؤون الموظفين
     function canEmployeeFiles() {
       return isAdmin() || canFinance()
@@ -28,18 +32,20 @@ service cloud.firestore {
     // الكتابة تشترط النسق الجديد schema == 2 وعدم احتواء مفاتيح مالية، فيُمنع أي كود قديم مخزّن بالمتصفح من إعادة كتابة كل شيء هنا.
     match /hr_system/main {
       allow read: if isActive();
-      allow write: if (isAdmin() || (isActive() && viewsOf().size() > 0))
+      allow write: if (isAdmin() || (userCanWrite() && viewsOf().size() > 0))
         && request.resource.data.get('schema', 0) == 2
         && !request.resource.data.keys().hasAny(['payrollRecords', 'projectAccounts', 'invoices']);
     }
     // ملفات الموظفين (مرفقات base64)
     match /hr_system/main/employee_files/{fileId} {
-      allow read, write: if canEmployeeFiles();
+      allow read: if canEmployeeFiles();
+      allow write: if canEmployeeFiles() && userCanWrite();
     }
 
     // البيانات المالية: فقط المدير أو من لديه صلاحية المالية
     match /hr_finance/{docId} {
-      allow read, write: if canFinance();
+      allow read: if canFinance();
+      allow write: if canFinanceWrite();
     }
 
     // الصلاحيات: المستخدم يقرأ مستنده فقط، والمدير يقرأ ويكتب الكل
@@ -58,8 +64,8 @@ service cloud.firestore {
     }
     match /hr_counters/{docId} {
       allow read: if isActive();
-      allow create: if canIssueCodes() && request.resource.data.n is int && request.resource.data.n >= 1;
-      allow update: if canIssueCodes() && request.resource.data.n is int && request.resource.data.n > resource.data.n;
+      allow create: if canIssueCodes() && userCanWrite() && request.resource.data.n is int && request.resource.data.n >= 1;
+      allow update: if canIssueCodes() && userCanWrite() && request.resource.data.n is int && request.resource.data.n > resource.data.n;
       allow delete: if false;
     }
 

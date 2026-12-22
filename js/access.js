@@ -39,14 +39,37 @@ function buildCatalog(){
   return groups;
 }
 
+const ACTS = [['view','عرض'],['add','إضافة'],['edit','تعديل'],['delete','حذف']];
+const LEVEL_LABELS = { view:'عرض فقط', add:'عرض + إدخال جديد', edit:'عرض + إدخال + تعديل', full:'كامل (مع الحذف)' };
+
+// جدول صلاحيات التبويبات: لكل تبويب أربع خانات (عرض / إضافة / تعديل / حذف)
 function permsHtml(){
-  return buildCatalog().map(g => `
-    <fieldset class="u-perm-group" style="border:1px solid var(--line,rgba(128,128,128,.3));border-radius:10px;padding:10px 14px;margin:0 0 10px">
-      <legend style="padding:0 6px;font-weight:700">${esc(g.title)}</legend>
-      <div style="display:flex;flex-wrap:wrap;gap:8px 22px">
-        ${g.items.map(i => `<label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" class="u-perm" value="${esc(i.key)}"> ${esc(i.label)}</label>`).join('')}
-      </div>
+  return buildCatalog().map((g, gi) => `
+    <fieldset class="u-perm-group">
+      <legend>${esc(g.title)}</legend>
+      <div class="table-wrap"><table class="u-perm-table">
+        <thead><tr><th>التبويب</th>${ACTS.map(([k, l]) => `<th><label class="u-colhead"><input type="checkbox" class="u-col" data-g="${gi}" data-act="${k}"> ${l}</label></th>`).join('')}</tr></thead>
+        <tbody>${g.items.map(i => `<tr data-key="${esc(i.key)}"><td>${esc(i.label)}</td>${ACTS.map(([k]) => `<td><input type="checkbox" class="u-perm" data-key="${esc(i.key)}" data-act="${k}" data-g="${gi}"></td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div>
     </fieldset>`).join('');
+}
+
+// مستويات المالية: لكل منطقة بيانات مستوى مستقل
+function finHtml(){
+  const areas = window.HRAuth.FIN_AREAS || [];
+  const opts = Object.entries(LEVEL_LABELS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  return `
+    <div class="u-fin-box">
+      <div class="u-fin-preset">
+        <b>مستوى كل البيانات المالية:</b>
+        <select id="u_fin_all"><option value="">— اختر لتطبيقه على الكل —</option>${opts}</select>
+      </div>
+      <div class="table-wrap"><table class="u-perm-table">
+        <thead><tr><th>نوع البيانات المالية</th><th>المستوى المسموح</th></tr></thead>
+        <tbody>${areas.map(a => `<tr><td>${esc(a.label)}</td><td><select class="u-fin-level" data-area="${esc(a.key)}">${opts}</select></td></tr>`).join('')}</tbody>
+      </table></div>
+      <small class="field-note"><b>عرض فقط:</b> يرى البيانات ولا يغيّر شيئاً. <b>إدخال جديد:</b> يضيف سجلات جديدة ولا يعدّل الموجود. <b>تعديل:</b> يضيف ويعدّل ولا يحذف. <b>كامل:</b> يضيف ويعدّل ويحذف. المستوى هنا يُطبَّق مع صلاحية التبويب: لازم الاتنين يسمحوا بالعملية.</small>
+    </div>`;
 }
 
 function formHtml(){
@@ -64,13 +87,15 @@ function formHtml(){
       </div>
       <div id="u_fin_wrap" style="margin-top:12px">
         <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="u_finance" style="margin-top:4px">
-          <span><b>صلاحية البيانات المالية</b><br><small>الرواتب والبدلات، الحسابات البنكية والآيبان، أسعار وتكاليف المشاريع، مسيرات الرواتب، حسابات المشاريع، ومبالغ التغطيات. بدونها لا تصل هذه البيانات لجهازه أصلاً (محمية بقواعد قاعدة البيانات)، وتُخفى شاشتا «حسابات المشاريع» و«تقارير الرواتب».</small></span>
+          <span><b>صلاحية البيانات المالية</b><br><small>الرواتب والبدلات، الحسابات البنكية والآيبان، أسعار وتكاليف المشاريع، مسيرات الرواتب، حسابات المشاريع، ومبالغ التغطيات. بدونها لا تصل هذه البيانات لجهازه أصلاً (محمية بقواعد قاعدة البيانات)، وتُخفى شاشتا «حسابات المشاريع» و«تقارير الرواتب». وبعد تفعيلها حدّد مستوى كل نوع بيانات.</small></span>
         </label>
+        <div id="u_fin_levels" style="display:none;margin-top:10px">${finHtml()}</div>
       </div>
       <div id="u_perms_wrap" style="margin-top:12px">
         <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
-          <b>التبويبات المسموحة</b>
-          <button type="button" class="btn btn-sm" id="u_all">تحديد الكل</button>
+          <b>صلاحيات التبويبات</b>
+          <button type="button" class="btn btn-sm" id="u_all_view">عرض فقط للكل</button>
+          <button type="button" class="btn btn-sm" id="u_all">كل الصلاحيات للكل</button>
           <button type="button" class="btn btn-sm" id="u_none">إلغاء الكل</button>
         </div>
         ${permsHtml()}
@@ -93,9 +118,60 @@ function setRoleUi(){
   const isAdmin = document.getElementById('u_role').value === 'admin';
   document.getElementById('u_perms_wrap').style.display = isAdmin ? 'none' : '';
   document.getElementById('u_fin_wrap').style.display = isAdmin ? 'none' : '';
+  const fl = document.getElementById('u_fin_levels');
+  if(fl) fl.style.display = (!isAdmin && document.getElementById('u_finance').checked) ? '' : 'none';
 }
-function checkedViews(){ return [...document.querySelectorAll('.u-perm:checked')].map(c => c.value); }
-function setChecked(views){ document.querySelectorAll('.u-perm').forEach(c => c.checked = views.includes(c.value)); }
+// التبويب «مسموح عرضه» = خانة عرض مفعّلة؛ الإجراءات = الخانات الأخرى (ولا إجراء بدون عرض)
+const permBox = (key, act) => [...document.querySelectorAll('.u-perm')].find(c => c.dataset.key === key && c.dataset.act === act);
+function checkedViews(){ return [...document.querySelectorAll('.u-perm[data-act="view"]:checked')].map(c => c.dataset.key); }
+function checkedActs(){
+  const out = {};
+  document.querySelectorAll('.u-perm:checked').forEach(c => {
+    if(c.dataset.act === 'view') return;
+    if(!permBox(c.dataset.key, 'view')?.checked) return;
+    (out[c.dataset.key] = out[c.dataset.key] || []).push(c.dataset.act);
+  });
+  return out;
+}
+function setChecked(views, acts){
+  // acts = undefined (مستخدم قديم): يُعرض كل الإجراءات على تبويباته كما هو فعلياً
+  document.querySelectorAll('.u-perm').forEach(c => {
+    const k = c.dataset.key, a = c.dataset.act;
+    if(a === 'view') c.checked = views.includes(k);
+    else c.checked = views.includes(k) && (acts ? (acts[k] || []).includes(a) : true);
+  });
+}
+function finLevelsFrom(u){
+  const out = {};
+  (window.HRAuth.FIN_AREAS || []).forEach(a => { out[a.key] = u && u.fin ? (u.fin[a.key] || 'view') : (u ? 'full' : 'view'); });
+  return out;
+}
+function setFinLevels(levels){ document.querySelectorAll('.u-fin-level').forEach(sel => { sel.value = levels[sel.dataset.area] || 'view'; }); }
+function getFinLevels(){ const o = {}; document.querySelectorAll('.u-fin-level').forEach(sel => { o[sel.dataset.area] = sel.value; }); return o; }
+function finLevelSummary(u){
+  if(u.role === 'admin') return 'كامل';
+  if(!u.finance) return null;
+  if(!u.fin) return 'كامل';
+  const v = Object.values(u.fin);
+  if(!v.length || v.every(x => x === 'view')) return 'عرض فقط';
+  if(v.length >= (window.HRAuth.FIN_AREAS || []).length && v.every(x => x === 'full')) return 'كامل';
+  return 'مخصصة';
+}
+function onPermChange(ev){
+  const c = ev.target.closest('.u-perm'); if(!c) return;
+  const k = c.dataset.key;
+  if(c.dataset.act === 'view' && !c.checked){ document.querySelectorAll('.u-perm').forEach(x => { if(x.dataset.key === k) x.checked = false; }); }
+  else if(c.dataset.act !== 'view' && c.checked){ const v = permBox(k, 'view'); if(v) v.checked = true; }
+}
+function onColToggle(ev){
+  const h = ev.target.closest('.u-col'); if(!h) return;
+  document.querySelectorAll('.u-perm').forEach(c => {
+    if(c.dataset.g !== h.dataset.g || c.dataset.act !== h.dataset.act) return;
+    c.checked = h.checked;
+    if(h.dataset.act !== 'view' && h.checked){ const v = permBox(c.dataset.key, 'view'); if(v) v.checked = true; }
+    if(h.dataset.act === 'view' && !h.checked) document.querySelectorAll('.u-perm').forEach(x => { if(x.dataset.key === c.dataset.key) x.checked = false; });
+  });
+}
 
 function resetForm(){
   editingUid = null;
@@ -107,7 +183,7 @@ function resetForm(){
   document.getElementById('u_submit').textContent = 'إنشاء المستخدم';
   document.getElementById('u_cancel').style.display = 'none';
   document.getElementById('u_finance').checked = false;
-  setChecked([]); setRoleUi();
+  setChecked([], {}); setFinLevels(finLevelsFrom(null)); setRoleUi();
 }
 
 async function loadUsers(){
@@ -122,8 +198,8 @@ async function loadUsers(){
         <td>${esc(u.name || '—')}</td>
         <td dir="ltr" style="text-align:right">${esc(u.email || '')}</td>
         <td>${u.role === 'admin' ? '<span class="pill pill-blue">مدير</span>' : '<span class="pill pill-gray">مستخدم</span>'}</td>
-        <td>${u.role === 'admin' ? 'الكل' : (u.views || []).length + ' تبويب'}</td>
-        <td>${(u.role === 'admin' || u.finance) ? '<span class="pill pill-blue">مسموحة</span>' : '<span class="pill pill-gray">محجوبة</span>'}</td>
+        <td>${u.role === 'admin' ? 'الكل' : (u.views || []).length + ' تبويب' + (u.acts ? ' — ' + Object.keys(u.acts).filter(k => (u.acts[k] || []).length).length + ' بصلاحيات كتابة' : ' (كتابة كاملة)')}</td>
+        <td>${finLevelSummary(u) ? '<span class="pill pill-blue">' + esc(finLevelSummary(u)) + '</span>' : '<span class="pill pill-gray">محجوبة</span>'}</td>
         <td>${u.disabled ? '<span class="pill pill-danger">موقوف</span>' : '<span class="pill pill-blue">نشط</span>'}</td>
         <td><div class="row-actions">
           <button class="btn btn-sm" data-u-edit="${esc(u.uid)}">تعديل</button>
@@ -165,7 +241,12 @@ async function onSubmit(ev){
   const password = document.getElementById('u_pass').value;
   const role = document.getElementById('u_role').value;
   const views = role === 'admin' ? [] : checkedViews();
+  const acts = role === 'admin' ? {} : checkedActs();
   const finance = role === 'admin' ? true : document.getElementById('u_finance').checked;
+  const fin = (role === 'admin' || !finance) ? {} : getFinLevels();
+  // أعلام تستخدمها قواعد Firestore لمنع الكتابة عن مستخدم «عرض فقط» حتى لو عدّل الصفحة من المتصفح
+  const canWrite = role === 'admin' || Object.values(acts).some(a => a.length);
+  const finCanWrite = role === 'admin' || (finance && Object.values(fin).some(l => l !== 'view'));
   if(role === 'user' && !views.length){ msg('اختر تبويباً واحداً على الأقل.', 'err'); return; }
   const btn = document.getElementById('u_submit');
   btn.disabled = true; msg('جاري الحفظ...');
@@ -173,12 +254,12 @@ async function onSubmit(ev){
     const fs = window.FB.firestore;
     if(editingUid){
       if(editingUid === window.HRAuth.user?.uid && role !== 'admin'){ msg('لا يمكنك إزالة صلاحية المدير من حسابك.', 'err'); return; }
-      await updateDoc(doc(fs, 'hr_users', editingUid), { name, role, views, finance, updatedAt: new Date().toISOString() });
+      await updateDoc(doc(fs, 'hr_users', editingUid), { name, role, views, acts, finance, fin, canWrite, finCanWrite, updatedAt: new Date().toISOString() });
       msg('تم تحديث المستخدم.', 'ok');
     }else{
       const uid = await createAuthUser(email, password);
       await setDoc(doc(fs, 'hr_users', uid), {
-        email, name, role, views, finance, disabled: false,
+        email, name, role, views, acts, finance, fin, canWrite, finCanWrite, disabled: false,
         createdAt: new Date().toISOString(), createdBy: window.HRAuth.user?.email || ''
       });
       msg('تم إنشاء المستخدم. يمكنه الدخول الآن بالبريد وكلمة المرور.', 'ok');
@@ -206,8 +287,9 @@ async function onTableClick(ev){
       document.getElementById('u_pass_wrap').style.display = 'none';
       document.getElementById('u_pass').required = false;
       document.getElementById('u_role').value = u.role === 'admin' ? 'admin' : 'user';
-      setChecked(u.views || []);
+      setChecked(u.views || [], u.acts);
       document.getElementById('u_finance').checked = !!u.finance;
+      setFinLevels(finLevelsFrom(u));
       setRoleUi();
       document.getElementById('uFormTitle').textContent = 'تعديل صلاحيات: ' + (u.email || '');
       document.getElementById('u_submit').textContent = 'حفظ التعديلات';
@@ -396,7 +478,12 @@ async function render(){
   document.getElementById('userForm').addEventListener('submit', onSubmit);
   document.getElementById('u_role').addEventListener('change', setRoleUi);
   document.getElementById('u_all').onclick = () => document.querySelectorAll('.u-perm').forEach(c => c.checked = true);
+  document.getElementById('u_all_view').onclick = () => document.querySelectorAll('.u-perm').forEach(c => c.checked = c.dataset.act === 'view');
   document.getElementById('u_none').onclick = () => document.querySelectorAll('.u-perm').forEach(c => c.checked = false);
+  document.getElementById('u_perms_wrap').addEventListener('change', ev => { onPermChange(ev); onColToggle(ev); });
+  document.getElementById('u_finance').addEventListener('change', setRoleUi);
+  document.getElementById('u_fin_all').addEventListener('change', ev => { if(ev.target.value) document.querySelectorAll('.u-fin-level').forEach(sel => { sel.value = ev.target.value; }); });
+  setFinLevels(finLevelsFrom(null));
   document.getElementById('u_cancel').onclick = resetForm;
   document.getElementById('usersBody').addEventListener('click', onTableClick);
   setRoleUi();
