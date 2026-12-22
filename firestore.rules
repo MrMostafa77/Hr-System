@@ -76,6 +76,15 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // كشوف الموظفين على الواتساب (للعرض فقط): مستند لكل موظف/شهر باسم رمز عشوائي طويل لا يُخمَّن.
+    // القراءة بالرمز نفسه مسموحة لأي شخص معه الرابط طالما لم ينتهِ (get فقط، بدون list)، والقائمة والكتابة لصاحب صلاحية المالية.
+    match /hr_statements/{token} {
+      allow get: if resource.data.expiresAt > request.time;
+      allow list: if canFinance();
+      allow create, update: if canFinanceWrite() && request.resource.data.ym is string && request.resource.data.expiresAt is timestamp;
+      allow delete: if canFinanceWrite();
+    }
+
     // علامة أن أول مدير تم إنشاؤه (تُكتب مرة واحدة)
     match /hr_meta/{docId} {
       allow read: if signedIn();

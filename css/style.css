@@ -3427,3 +3427,10 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .pay-disb-chip.paid{border-color:rgba(22,163,74,.6);background:rgba(22,163,74,.1)}
 .pay-disb-chip.unpaid{border-color:rgba(217,130,43,.65);background:rgba(217,130,43,.1)}
 .pay-disb-chip b{margin:0 3px}
+
+/* كشوف الواتساب */
+.stm-acts{white-space:nowrap}
+.stm-acts .btn{padding:5px 10px;font-size:13px;margin:2px 0}
+.stm-acts .btn[disabled]{opacity:.45;cursor:not-allowed}
+.pill.pill-green{color:#43d487;border-color:#2e9d60}
+body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}

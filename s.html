@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>كشف الموظف</title>
+<style>
+:root{--bg:#f3f6fb;--card:#fff;--ink:#12263f;--mut:#5f7189;--line:#dbe4f0;--brand:#175cd3;--ok:#0f8a4d;--bad:#c22b2b}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1522;--card:#16202f;--ink:#e8eef7;--mut:#9fb0c6;--line:#263449;--brand:#6aa3ff;--ok:#43d487;--bad:#ff6b6b}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:Tahoma,"Segoe UI",Arial,sans-serif;line-height:1.7;font-size:15px}
+.wrap{max-width:720px;margin:0 auto;padding:14px 14px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px;box-shadow:0 2px 10px rgba(0,0,0,.05)}
+h1{font-size:19px;margin:0 0 4px}h2{font-size:16px;margin:0 0 10px}
+.co{color:var(--mut);font-size:13px}
+.tag{display:inline-block;font-size:12px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut);margin-inline-start:6px}
+.emp{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;font-size:14px}
+.emp div span{color:var(--mut);font-size:12px;display:block}
+.net{text-align:center;padding:14px;border-radius:12px;background:linear-gradient(135deg,rgba(23,92,211,.12),rgba(15,138,77,.12));margin-top:12px}
+.net small{color:var(--mut)}.net b{display:block;font-size:30px;color:var(--ok);letter-spacing:.5px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right}
+td.n,th.n{text-align:left;font-variant-numeric:tabular-nums;white-space:nowrap}
+tr.tot td{font-weight:800;border-top:2px solid var(--line);border-bottom:0}
+.pos td.n{color:var(--ok)}.neg td.n{color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{border:1px solid var(--line);border-radius:10px;padding:4px 10px;font-size:13px}.chip b{margin-inline-start:4px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-top:6px;direction:rtl}
+.cal .h{font-size:11px;color:var(--mut);text-align:center}
+.cal .d{border:1px solid var(--line);border-radius:8px;min-height:46px;padding:3px 2px;text-align:center;font-size:12px;color:var(--mut)}
+.cal .d b{display:block;font-size:14px;margin-top:2px;color:var(--ink)}
+.cal .e{border:0}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--mut)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-inline-end:4px;vertical-align:middle}
+.empty{color:var(--mut);padding:6px 0}
+.note{font-size:12px;color:var(--mut);text-align:center;margin-top:18px}
+.msg{text-align:center;padding:40px 16px}
+.btn{display:block;margin:10px auto 0;padding:8px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;font:inherit}
+@media print{.btn{display:none}body{background:#fff}.card{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="msg">جاري تحميل الكشف...</div></div>
+<script type="module" src="js/statement-view.js?v=1"></script>
+</body>
+</html>

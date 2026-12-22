@@ -45,3 +45,4 @@ HR Management System — GitHub + Firebase
 - البيانات المالية: مستوى لكل نوع (عرض فقط / إدخال جديد / تعديل / كامل) في الحقل fin.
 - الفحص يتم في المتصفح قبل الحفظ (js/permissions.js + firebase-init.js)، وقواعد Firestore تمنع الكتابة كلياً عن «عرض فقط» (canWrite / finCanWrite).
 - مستخدم قديم بلا acts/fin يبقى على صلاحياته الكاملة كما كانت. يلزم نشر firestore.rules.
+- كشوف الواتساب: hr_statements/{token} (مستند لكل موظف/شهر برمز عشوائي، قراءة get للعامة طالما لم ينتهِ، والقائمة والكتابة للمالية). الصفحة العامة s.html + js/statement-view.js، والشاشة js/statements.js.

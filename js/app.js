@@ -58,6 +58,43 @@
   let pnl = {};   // تقرير الأرباح والخسائر: إدخالات يدوية {شهر:{مشروع:{rev,ops}}}
   let currentView = 'dashboard';
   window.getCurrentView = () => currentView;
+  // ===== جسر كشوف الواتساب (قراءة فقط): بيانات مسير/حضور/إجراءات موظف في شهر، لشاشة js/statements.js =====
+  window.HRStmtBridge = {
+    company(){ return String((settings&&settings.company)||'').trim(); },
+    monthLabel(ym){ return monthLabel(ym); },
+    // الأشهر التي فيها موظف واحد على الأقل تم صرف راتبه
+    months(){ return Object.keys(payrollRecords||{}).filter(ym=>/^\d{4}-\d{2}$/.test(ym) && Object.keys(payrollRecords[ym]||{}).some(id=>payIsPaid(ym,id))).sort().reverse(); },
+    // الموظفون الذين تم صرف راتبهم في الشهر
+    people(ym){
+      const cols=monthCols(ym);
+      return (employees||[]).filter(e=>payIsPaid(ym,e.id)).map(e=>{
+        let net=0; try{ net=Number(payrollStatementForCols(e,cols).net)||0; }catch(_){}
+        return {id:String(e.id),name:e.fullname||'',empcode:e.empcode||'',phone:String(e.phone||''),project:e.project||'',dept:e.dept||'',region:e.region||'',job:e.jobtitle||'',net};
+      });
+    },
+    // محتوى الكشف الذي يظهر للموظف (بدون أي حقل داخلي أو ملاحظات إدارية). Firestore لا يقبل مصفوفات متداخلة، فكل عنصر كائن.
+    build(id,ym){
+      const e=(employees||[]).find(x=>String(x.id)===String(id)); if(!e) return null;
+      const cols=monthCols(ym), p=payrollStatementForCols(e,cols), a=p.adjustment||payrollAdjustmentFor(ym,e.id)||{};
+      const rec=(payrollRecords&&payrollRecords[ym]&&payrollRecords[ym][e.id])||{};
+      const n=v=>Math.round((Number(v)||0)*100)/100;
+      const row=(l,v)=>({l,v:n(v)});
+      const other=(Number(p.uniform)||0)+(Number(a.newspaper)||0)+(Number(a.other)||0);
+      const earn=[row('الأساسي',p.basic),row('بدل السكن',p.housing),row('بدل المواصلات',p.transport),row('بدلات أخرى',p.otherAllow),row('إضافي',p.overtime),row('تطبيق',p.appAdd),row('تغطيات',p.covAdd),row('مكافآت',a.bonus)];
+      const ded=[row('خصم عدم المباشرة / عدم الدوام',p.nonWorkDed),row('التأمينات',p.gosi),row('خصم الغياب',p.absence),row('الجزاءات',p.penalty),row('الانسحاب',p.withdrawal),row('السلف',a.advance),row('خصومات أخرى',other)];
+      const codes=cols.map(c=>attCodeAt(ym,e.id,c.d)||'');
+      const counts={}, legend={}; codes.forEach(c=>{ if(c){ counts[c]=(counts[c]||0)+1; legend[c]=ATT_CODE_LABELS[c]||c; } });
+      const first=new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7))-1,1).getDay();
+      const acts=(penalties||[]).filter(x=>String(x.empId)===String(e.id)&&String(x.date||'').slice(0,7)===ym)
+        .sort((x,y)=>String(x.date||'').localeCompare(String(y.date||'')))
+        .map(x=>({date:String(x.date||'').slice(0,10),kind:penCodeText(x),type:String(x.type||''),days:(x.days==null||x.days==='')?'':String(x.days),notes:String(x.notes||'')}));
+      return {v:1,ym,empId:String(e.id),name:e.fullname||'',empcode:String(e.empcode||''),job:e.jobtitle||'',project:e.project||'',
+        company:String((settings&&settings.company)||'').trim(),monthLabel:monthLabel(ym),paidAt:String((rec.bank&&rec.bank.paidAt)||''),
+        earn,earned:n(p.totalEarned),ded,deduction:n(p.deduction),net:n(p.net),day:n(p.day),
+        workDays:Number(p.workDays)||0,absenceDays:Number(p.absenceDays)||0,nonWorkDays:Number(p.nonWorkDays)||0,
+        att:{first,codes,counts,legend},acts};
+    }
+  };
   let currentProfileId = null;
   let pendingDeleteId = null;
   let currentDocType = 'iban';
@@ -993,7 +1030,7 @@
     const isLandscape=['projects','allprojects','allcontracts','coverage','support','schedules'].includes(view);
     st.textContent=`@media print { @page { size: A4 ${isLandscape?'landscape':'portrait'} !important; margin: ${isLandscape?'8mm':'10mm'} !important; } }`;
     document.head.appendChild(st);
-    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','auditlog','projectpromotions','employeepromotions','inventory','followup','schedules','sitesheets','requests'].forEach(v=>{
+    ['dashboard','regions','projects','allprojects','employees','all-employees','departments','add','attendance','actions','coverage','support','documents','contracts','allcontracts','commencements','commencement-list','projectaccounts','reports','sales','salesorder','allinvoices','salesorderreport','invoicereport','debtaging','users','auditlog','stmts','projectpromotions','employeepromotions','inventory','followup','schedules','sitesheets','requests'].forEach(v=>{
       document.getElementById('view-'+v).style.display = (v===view)?'':'none';
     });
     document.querySelectorAll('.navlink[data-view]').forEach(a=>{
@@ -1041,6 +1078,7 @@
     if(view==='debtaging'){ try{ renderDebtAging(); }catch(err){ console.error(err); } }
     if(view==='users') window.HRUsers?.render();
     if(view==='auditlog') window.HRAudit?.render();
+    if(view==='stmts') window.HRStmts?.render();
     if(view==='employeepromotions') renderEmployeePromotions();
     if(view==='projectpromotions') renderProjectPromotions();
     if(view==='reports'){
