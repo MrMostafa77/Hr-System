@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=perm1">
+<link rel="stylesheet" href="css/style.css?v=disb1">
 </head>
 <body>
 
@@ -1537,8 +1537,10 @@
           <div class="payroll-filter-group"><label>المنطقة</label><select id="payrollRegionFilter"><option value="">كل المناطق</option></select></div>
           <div class="payroll-filter-group"><label>حالة الترحيل</label><select id="payrollPostFilter"><option value="">الكل</option><option value="posted">المرحّلون فقط</option><option value="unposted">غير المرحّلين فقط</option></select></div>
           <div class="payroll-filter-group"><label>حالة الموظف</label><select id="payrollStatusFilter"><option value="">كل الحالات</option></select></div>
+          <div class="payroll-filter-group"><label>حالة الصرف</label><select id="payrollDisbFilter"><option value="">الكل</option><option value="paid">تم الصرف</option><option value="unpaid">لم يُصرف بعد</option><option value="posted">مرحّل للبنك ولم يُصرف</option><option value="none">غير مرحّل</option><option value="returned">مرتد</option></select></div>
           <span class="pill pill-gray" id="payrollCount">0 موظف</span>
         </div>
+        <div class="pay-disb-summary" id="payDisbSummary"></div>
         <div class="payroll-info-note">تظهر هنا الأشهر من تاريخ أول مباشرة حتى الشهر الحالي (الحضور التلقائي «ح» + أي تعديلات يدوية).</div>
         <div class="payroll-info-note" id="payrollDiag" style="font-size:12px;opacity:.85"></div>
         <div class="pay-sel-bar" id="paySelBar" style="display:none"><span>حدّد الموظفين من الخانات بجانب أسمائهم — <b id="paySelCount">0</b> محدد</span><button class="btn btn-sm btn-primary" id="paySelExportBtn">ترحيل المحدد على كشف البنك</button><button class="btn btn-sm" id="paySelUnpostBtn">عدم ترحيل المحدد</button><button class="btn btn-sm" id="paySelCancelBtn">إلغاء</button></div>
@@ -1709,7 +1711,7 @@
 <script src="js/audit-view.js?v=20261220f" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261220-settle-1" defer></script>
+<script src="js/app.js?v=20261222-disb-1" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){
