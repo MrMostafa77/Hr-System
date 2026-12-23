@@ -4739,7 +4739,7 @@
     try{ payDisbRefreshUi(baseList,baseStmts,dState); }catch(err){ console.error(err); }
     { const np=list.filter(e=>payIsPosted(ym,e.id)).length; document.getElementById('payrollCount').textContent=`${list.length} موظف — مرحّل ${np} | غير مرحّل ${list.length-np}`; }
     body.innerHTML=list.map((e,i)=>{
-      const p=stmts[i],a=p.adjustment||{},action=a.internalAction||'';
+      const p=stmts[i],a=p.adjustment||{};
       const red=v=>Number(v)>0?' style="color:#b42318;font-weight:700"':'';
       return `<tr data-pay-row="${escapeAttr(e.id)}"${p.held?' class="pay-held"':''}>
       <td class="mono g1 st1">${i+1}</td><td class="g1 st2"><label class="pay-sel"><input type="checkbox" data-pay-sel="${escapeAttr(e.id)}" ${paySelected.has(String(e.id))?'checked':''}></label><b>${escapeHtml(e.fullname||'—')}</b><small class="pay-code">${escapeHtml(e.empcode||'')}</small></td><td class="g1">${escapeHtml(isReliefEmp(e)?(pf||'بديل راحات (متنقل)'):(e.project||e.region||'—'))}</td><td class="g1">${escapeHtml(e.jobtitle||'—')}</td>
@@ -4752,7 +4752,7 @@
       <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="advance" data-emp="${escapeAttr(e.id)}" value="${Number(a.advance)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td>
       <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="other" data-emp="${escapeAttr(e.id)}" value="${Number(a.other)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td>
       <td class="mono g3 tot" ${red(p.deduction)}>${fmt(p.deduction)}</td><td class="mono g4 tot" style="font-weight:700;color:var(--teal)">${fmt(p.net)}</td>
-      <td class="g5">${payrollRecords[p.ym]?.[e.id]?.bank?(payrollRecords[p.ym]?.[e.id]?.bank?.returned?'<small class="pay-status-note unposted">⚠ مرتد (مقفول)</small>':payIsPaid(p.ym,e.id)?'<small class="pay-status-note posted">🔒 تم الصرف</small>':'<small class="pay-status-note posted">✓ مرحّل للبنك</small>'):'<small class="pay-status-note unposted">○ غير مرحّل</small>'}${p.statusText?`<small class="pay-status-note${p.held?' held':''}">${escapeHtml(p.statusText)}</small>`:''}<select class="pay-action-select" data-pay-field="internalAction" data-emp="${escapeAttr(e.id)}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}><option value="">—</option><option ${action==='إيقاف راتب الموظف'?'selected':''}>إيقاف راتب الموظف</option><option ${action==='إيقاف المدير العام'?'selected':''}>إيقاف المدير العام</option><option ${action==='ملاحظات'?'selected':''}>ملاحظات</option></select>${action==='ملاحظات'?`<input class="pay-note-input" data-pay-field="note" data-emp="${escapeAttr(e.id)}" value="${escapeAttr(a.note||'')}" placeholder="الملاحظة">`:''}</td>
+      <td class="g5"><div class="pay-badges">${(()=>{ const st=payDisbState(p.ym,e.id), m={paid:['ok','🔒 تم الصرف'],posted:['info','✓ مرحّل للبنك'],returned:['bad','⚠ مرتد'],none:['mute','○ غير مرحّل']}[st]; return `<span class="pay-badge ${m[0]}">${m[1]}</span><span class="pay-badge ${p.held?'bad':p.statusText?'warn':'ok'}">${escapeHtml(p.statusText||'على رأس العمل')}</span>`; })()}</div></td>
       </tr>`;
     }).join('')||'<tr><td colspan="27" class="empty-note">لا يوجد موظفون مطابقون.</td></tr>';
     { const ymL=document.getElementById('payrollMonth')?.value; body.querySelectorAll('tr[data-pay-row]').forEach(tr=>{ if(payPaidLock(ymL,tr.dataset.payRow)){ tr.classList.add('pay-paid'); tr.querySelectorAll('[data-pay-field]').forEach(el=>{ el.disabled=true; el.title='تم الصرف — ألغِ الصرف من كشف البنك للتعديل'; }); } }); }
@@ -4760,7 +4760,22 @@
     body.querySelectorAll('[data-pay-sel]').forEach(cb=>cb.addEventListener('change',()=>{ cb.checked?paySelected.add(cb.dataset.paySel):paySelected.delete(cb.dataset.paySel); paySelRefresh(); }));
     try{ renderPayrollTotals(list,stmts); }catch(err){ console.error(err); }
     paySelRefresh();
+    payPinApply();
   }
+  /* تثبيت رأس الجدول: الجدول يأخذ تمريره الخاص ويبقى صفّا العناوين في الأعلى */
+  let payPinned=false; try{ payPinned=localStorage.getItem('pay_pin_head')==='1'; }catch(_){}
+  function payPinApply(){
+    const tbl=document.querySelector('.payroll-statement-table'), btn=document.getElementById('payPinBtn'); if(!tbl||!btn) return;
+    tbl.parentElement.classList.toggle('pay-pinned',payPinned);
+    const first=tbl.tHead&&tbl.tHead.rows[0]; if(first&&first.offsetHeight) tbl.style.setProperty('--pay-head1',first.offsetHeight+'px');
+    btn.classList.toggle('btn-primary',payPinned); btn.setAttribute('aria-pressed',String(payPinned));
+    btn.textContent=payPinned?'📌 إلغاء تثبيت الرأس':'📌 تثبيت رأس الجدول';
+  }
+  document.getElementById('payPinBtn')?.addEventListener('click',()=>{
+    payPinned=!payPinned; try{ localStorage.setItem('pay_pin_head',payPinned?'1':'0'); }catch(_){}
+    payPinApply();
+    if(payPinned) document.querySelector('.payroll-statement-table')?.parentElement.scrollIntoView({behavior:'smooth',block:'start'});
+  });
   /* إجماليات شاشة المسير: تتغير مع كل الفلاتر (الشهر/المشروع/المنطقة/البحث/حالة الترحيل) */
   function renderPayrollTotals(list,stmts){
     const foot=document.getElementById('reportTableFoot'), bar=document.getElementById('payTotalsBar');

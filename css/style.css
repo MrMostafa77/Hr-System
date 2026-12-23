@@ -3527,3 +3527,29 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
   #view-reports .pay-actions{width:100%;}
   #view-reports .pay-menu-list{inset-inline-end:auto;inset-inline-start:0;}
 }
+
+/* صف المعلومات المختصر + مستطيلات الإجماليات */
+#view-reports .pay-info-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;}
+#view-reports .pay-info-row .pay-disb-summary{margin:0;gap:8px;}
+#view-reports .pay-info-row .pay-disb-chip{padding:3px 12px;font-size:12px;}
+#view-reports .pay-info-row #payPinBtn{margin-inline-start:auto;}
+.hr-source-readonly #view-reports #payrollCount::after{content:' — وضع العرض فقط';}
+#view-reports .pay-totals-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px;}
+#view-reports .pay-totals-bar>div{display:flex;flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-width:0;padding:5px 12px;border-radius:8px;}
+#view-reports .pay-totals-bar small{margin:0;font-size:11px;}
+#view-reports .pay-totals-bar b{margin:0;font-size:13px;}
+/* عمود الحالة */
+#view-reports .pay-badges{display:flex;justify-content:center;gap:5px;}
+#view-reports .pay-badge{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid;white-space:nowrap;}
+#view-reports .pay-badge.ok{color:#1c9a66;border-color:rgba(28,154,102,.5);background:rgba(28,154,102,.12);}
+#view-reports .pay-badge.info{color:var(--teal);border-color:var(--teal);background:var(--teal-soft);}
+#view-reports .pay-badge.warn{color:#c07d0c;border-color:rgba(217,142,20,.55);background:rgba(217,142,20,.13);}
+#view-reports .pay-badge.bad{color:var(--red);border-color:var(--red);background:var(--red-soft);}
+#view-reports .pay-badge.mute{color:var(--ink-soft);border-color:var(--border);background:var(--border-soft);}
+/* تثبيت رأس الجدول */
+@media screen{
+  #view-reports .table-wrap.pay-pinned{max-height:calc(100vh - 24px);overflow:auto;}
+  #view-reports .pay-pinned .payroll-statement-table thead th{position:sticky;top:0;z-index:6;}
+  #view-reports .pay-pinned .payroll-statement-table thead tr:nth-child(2) th{top:var(--pay-head1,32px);}
+  #view-reports .pay-pinned .payroll-statement-table thead th.st1,#view-reports .pay-pinned .payroll-statement-table thead th.st2{z-index:8;}
+}
