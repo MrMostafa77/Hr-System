@@ -3469,3 +3469,19 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
 #view-attendance .att-table th:nth-child(4),#view-attendance .att-table td:nth-child(4){min-width:74px!important;width:auto!important}
 #view-attendance .att-table td.name-col{white-space:normal!important;line-height:1.35}
 #view-attendance .att-table td.status-col{white-space:normal!important;font-size:12px}
+
+/* ===== إجراءات الموظفين: التاريخ في سطر واحد + تحديد/طباعة متعددة + تعديل ===== */
+#penaltyTableBody td.pen-date{white-space:nowrap;min-width:96px;text-align:center}
+#view-actions .table-wrap th.pen-ck,#penaltyTableBody td.pen-ck{width:34px;text-align:center}
+#view-actions .pen-ck input{width:17px;height:17px;cursor:pointer}
+#penaltyTableBody tr.is-sel td{background:rgba(37,99,235,.09)}
+.pen-print-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+.pen-print-bar .btn:disabled{opacity:.45;cursor:not-allowed}
+#penaltyForm.is-editing{outline:2px dashed #d97706;outline-offset:6px;border-radius:10px}
+.pen-sum{width:100%;border-collapse:collapse;table-layout:auto;margin:6px 0 12px}
+.pen-sum th,.pen-sum td{font-size:10.5px!important;padding:4px 5px!important;text-align:center;vertical-align:middle;border:1px solid #999}
+.pen-sum th{background:#e6edf7;color:#000;font-weight:700}
+.pen-sum td.s{text-align:start}
+.pen-sum td.d{white-space:nowrap}
+.pen-sum small{font-size:9.5px;color:#444}
+.pen-sum tfoot td{background:#f3f6fb;font-size:11.5px!important}

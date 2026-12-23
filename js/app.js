@@ -6271,6 +6271,7 @@
   }
   /* ===== إجراءات الموظفين: مشروع ← حارس ← إجراء من لائحة المشروع ===== */
   const actState={daysManual:false, amountManual:false};
+  let actEditId=null; const penSel=new Set(); let penVisible=[];   // تعديل إجراء + تحديد الإجراءات للطباعة
   const $a=id=>document.getElementById(id);
   const ACT_OTHER='__other';
   function penaltyCodeForName(name){ return /انسحاب/.test(name) ? 'س' : (/غياب/.test(name) ? 'غ' : 'ج'); }
@@ -6768,6 +6769,112 @@
   window.addEventListener('scroll', empCtxClose, true);
   window.addEventListener('resize', empCtxClose);
 
+  /* ===== تعديل إجراء موجود (يُحمَّل في نفس النموذج ويُحفظ مكانه) ===== */
+  function actEditUi(on){
+    const b=$a('p_submitBtn'), c=$a('p_cancelEditBtn');
+    if(b) b.textContent=on?'حفظ التعديل':(actBulkOn()?'حفظ الإجراء المجمع':'إضافة إجراء');
+    if(c) c.hidden=!on;
+    $a('penaltyForm')?.classList.toggle('is-editing',!!on);
+  }
+  function actEditCancel(){ actEditId=null; actEditUi(false); actResetForm(); }
+  function actEnsureOption(sel,val,label){ if(sel && val!=='' && ![...sel.options].some(o=>o.value===String(val))){ const o=document.createElement('option'); o.value=String(val); o.textContent=label||String(val); sel.appendChild(o); } }
+  function actEditLoad(p){
+    const emp=employees.find(e=>String(e.id)===String(p.empId));
+    if(!emp){ showToast('الموظف غير موجود'); return; }
+    if(payPaidLock(String(p.date||'').slice(0,7),p.empId)){ payPaidLockToast(); return; }
+    if($a('p_bulk')?.checked){ $a('p_bulk').checked=false; actBulkSyncMode(); }
+    actEditId=p.id;
+    const proj=p.project||emp.project||'';
+    actRefreshProjects(); actEnsureOption($a('p_project'),proj,proj); $a('p_project').value=proj;
+    actOnProject();
+    actEnsureOption($a('p_emp'),emp.id,(emp.fullname||'')+(emp.empcode?' — '+emp.empcode:'')); $a('p_emp').value=String(emp.id);
+    $a('p_date').value=String(p.date||'').slice(0,10);
+    const ts=$a('p_type'), tv=String(p.type||'');
+    if(tv && [...ts.options].some(o=>o.value===tv)){ ts.value=tv; if($a('p_typeOther')) $a('p_typeOther').value=''; }
+    else if(tv){ ts.value=ACT_OTHER; if($a('p_typeOther')) $a('p_typeOther').value=tv; }
+    else { ts.value=''; if($a('p_typeOther')) $a('p_typeOther').value=''; }
+    $a('p_code').value=penRecCode(p);
+    actState.daysManual=!!p.manualDays;
+    actState.amountManual=(p.manualAmount!=null && p.manualAmount!=='');
+    $a('p_days').value=(p.days==null?'':String(p.days));
+    actUpdateCalc();
+    if(actState.amountManual) $a('p_amount').value=String(p.manualAmount);
+    $a('p_notes').value=p.notes||'';
+    actSyncEmpSearch(); actSyncButtons();
+    actEditUi(true);
+    $a('penaltyForm')?.scrollIntoView({behavior:'smooth',block:'start'});
+    showToast('تعديل الإجراء — عدّل البيانات ثم اضغط «حفظ التعديل»');
+  }
+  $a('p_cancelEditBtn')?.addEventListener('click',actEditCancel);
+  $a('p_bulk')?.addEventListener('change',()=>{ if(actBulkOn() && actEditId) actEditCancel(); });
+
+  /* ===== طباعة أكثر من إجراء: كل إجراء في صفحة، أو كلها في كشف واحد ===== */
+  function penSelRefresh(){
+    const n=penSel.size, c=$a('penSelCount'); if(c) c.textContent=n+' محدد';
+    const head=$a('penSelHead');
+    if(head){ const vis=penVisible.filter(id=>penSel.has(id)).length; head.checked=penVisible.length>0 && vis===penVisible.length; head.indeterminate=vis>0 && vis<penVisible.length; }
+    ['penPrintSep','penPrintOne'].forEach(id=>{ const b=$a(id); if(b) b.disabled=!n; });
+  }
+  function penSelRecs(){
+    return [...penSel].map(id=>penalties.find(x=>String(x.id)===String(id))).filter(Boolean)
+      .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||'')) || String((employees.find(e=>e.id===a.empId)||{}).fullname||'').localeCompare(String((employees.find(e=>e.id===b.empId)||{}).fullname||''),'ar'));
+  }
+  function penPrintSeparate(){
+    const recs=penSelRecs(); if(!recs.length){ showToast('حدّد إجراءً واحداً على الأقل'); return; }
+    closePayrollPreview();
+    let changed=false; const pages=[]; let skipped=0;
+    recs.forEach(p=>{
+      const emp=employees.find(e=>e.id===p.empId); if(!emp){ skipped++; return; }
+      const had=!!p.minuteNo, no=actMinuteNo(p,emp,true); if(!had) changed=true;
+      pages.push(actionSheetPage(emp,{...p,project:p.project||emp.project},no));
+    });
+    if(changed) savePenalties();
+    if(!pages.length){ showToast('لا يوجد موظفون للإجراءات المحددة'); return; }
+    covMinFile='محاضر_اجراءات_'+todayISO();
+    covMinOpen(pages.join(''),pages.length,'محاضر إجراءات موظفين ('+pages.length+')');
+    if(skipped) showToast('تم تجاهل '+skipped+' إجراء لموظف محذوف');
+  }
+  function penSummaryPages(recs){
+    const rows=recs.map((p,i)=>{
+      const emp=employees.find(e=>e.id===p.empId)||{fullname:'موظف محذوف'};
+      const rec={...p,project:p.project||emp.project};
+      const calc=emp.id?actionCalc(emp,rec):{days:'',amount:0,item:null,isDed:false,isAdd:false};
+      const manual=(p.manualAmount!=null&&p.manualAmount!=='')||p.manualDays;
+      const daysTxt=(calc.item&&!manual)?policyDaysText(calc.item):(calc.days===''||calc.days==null?'—':String(calc.days)+' يوم');
+      const amt=(calc.isDed||calc.isAdd)?calc.amount:0;
+      return {i:i+1,emp,p,calc,daysTxt,amt,
+        tr:`<tr><td>${i+1}</td><td class="s"><b>${escapeHtml(emp.fullname||'')}</b>${emp.empcode?`<br><small>${escapeHtml(emp.empcode)}</small>`:''}</td><td class="s">${escapeHtml(rec.project||'—')}</td><td class="d">${p.date?escapeHtml(fmtDMY(String(p.date).slice(0,10))):''}</td><td>${escapeHtml(penCodeText(p))}</td><td class="s">${escapeHtml(p.type||'')}</td><td>${escapeHtml(daysTxt)}</td><td class="d">${amt?(calc.isAdd?'+ ':'')+escapeHtml(ppNf(amt)):'—'}</td><td class="s">${escapeHtml(p.notes||'')}</td></tr>`};
+    });
+    const ded=rows.filter(r=>r.calc.isDed).reduce((a,r)=>a+r.amt,0), add=rows.filter(r=>r.calc.isAdd).reduce((a,r)=>a+r.amt,0);
+    const PER=16, chunks=[]; for(let i=0;i<rows.length;i+=PER) chunks.push(rows.slice(i,i+PER));
+    const head='<thead><tr><th>م</th><th>الموظف</th><th>المشروع</th><th>التاريخ</th><th>الإجراء</th><th>السبب</th><th>الأيام</th><th>المبلغ (ريال)</th><th>ملاحظات</th></tr></thead>';
+    const box=t=>`<div class="cov-sign"><b>${t}</b><span>الاسم: ..............................</span><span>التوقيع: ..............................</span><span>التاريخ: ..............................</span></div>`;
+    return chunks.map((ch,ci)=>{
+      const last=ci===chunks.length-1;
+      const foot=last?`<tfoot><tr><td colspan="7" class="s"><b>إجمالي الخصومات</b></td><td colspan="2" class="d"><b>${escapeHtml(ppNf(ded))} ريال</b></td></tr>${add?`<tr><td colspan="7" class="s"><b>إجمالي الإضافات</b></td><td colspan="2" class="d"><b>+ ${escapeHtml(ppNf(add))} ريال</b></td></tr>`:''}</tfoot>`:'';
+      const body=`<p>كشف بالإجراءات المتخذة بحق الموظفين الموضحة بياناتهم أدناه (${rows.length} إجراء)${chunks.length>1?` — صفحة ${ci+1} من ${chunks.length}`:''}.</p>
+        <table class="doc-mini-table pen-sum">${head}<tbody>${ch.map(r=>r.tr).join('')}</tbody>${foot}</table>
+        ${last?`<p>يقر الموقعون أدناه بصحة البيانات الواردة في هذا الكشف، وعليه جرى التوقيع.</p><div class="cov-sign-row">${box('إعداد')}${box('مدير المشروع')}${box('الموارد البشرية')}</div>`:''}`;
+      return covPageShell('كشف إجراءات موظفين',body);
+    });
+  }
+  function penPrintOnePage(){
+    const recs=penSelRecs(); if(!recs.length){ showToast('حدّد إجراءً واحداً على الأقل'); return; }
+    closePayrollPreview();
+    const pages=penSummaryPages(recs);
+    covMinFile='كشف_اجراءات_'+todayISO();
+    covMinOpen(pages.join(''),pages.length,'كشف إجراءات موظفين ('+recs.length+' إجراء)');
+  }
+  $a('penPrintSep')?.addEventListener('click',penPrintSeparate);
+  $a('penPrintOne')?.addEventListener('click',penPrintOnePage);
+  $a('penSelAll')?.addEventListener('click',()=>{ penVisible.forEach(id=>penSel.add(id)); renderPenalties(); });
+  $a('penSelNone')?.addEventListener('click',()=>{ penSel.clear(); renderPenalties(); });
+  $a('penSelHead')?.addEventListener('change',ev=>{ penVisible.forEach(id=>{ if(ev.target.checked) penSel.add(id); else penSel.delete(id); }); renderPenalties(); });
+  $a('penaltyTableBody')?.addEventListener('change',ev=>{
+    const cb=ev.target.closest('input[data-pen-sel]'); if(!cb) return;
+    const id=String(cb.dataset.penSel); if(cb.checked) penSel.add(id); else penSel.delete(id);
+    cb.closest('tr')?.classList.toggle('is-sel',cb.checked); penSelRefresh();
+  });
   document.getElementById('penFilterMonth')?.addEventListener('change',()=>renderPenalties());
   document.getElementById('penFilterProject')?.addEventListener('change',()=>renderPenalties());
   ['penFilterStatus','penFilterType'].forEach(id=>document.getElementById(id)?.addEventListener('change',()=>renderPenalties()));
@@ -6815,18 +6922,23 @@
       const addAmt = (emp && ACT_ADD_CODES.includes(pcode)) ? recordAddAmount(p, pcode, empDayRateOn(emp,p.date)) : 0;
       const manual = (p.manualAmount!=null && p.manualAmount!=='') || p.manualDays;
       const daysText = (!manual && recInfo.item) ? policyDaysText(recInfo.item) : (p.days??'');
-      return `<tr data-emp="${escapeAttr(p.empId)}">
+      return `<tr data-emp="${escapeAttr(p.empId)}"${penSel.has(String(p.id))?' class="is-sel"':''}>
+        <td class="pen-ck"><input type="checkbox" data-pen-sel="${escapeAttr(p.id)}"${penSel.has(String(p.id))?' checked':''} title="تحديد للطباعة"></td>
         <td>${escapeHtml(emp ? emp.fullname : 'موظف محذوف')}</td>
         <td>${escapeHtml(p.project||emp?.project||'—')}</td>
-        <td class="mono">${escapeHtml(p.date||'')}</td>
+        <td class="mono pen-date">${escapeHtml(p.date?fmtDMY(String(p.date).slice(0,10)):'')}</td>
         <td><b>${escapeHtml(penCodeText(p))}</b>${p.batchId?'<span class="pill-batch" title="ضمن إجراء مجمع">مجمع</span>':''}</td>
         <td>${escapeHtml(p.type||'')}</td>
         <td class="mono">${escapeHtml(String(daysText))}${manual?' <small>(يدوي)</small>':''}</td>
         <td class="mono">${penAmount?escapeHtml(fmt(penAmount)):(addAmt?`<span style="color:#067647;font-weight:700">+ ${escapeHtml(fmt(addAmt))}</span>`:'—')}</td>
         <td>${escapeHtml(p.notes||'')}</td>
-        <td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-show="${p.id}" title="عرض الإجراء">عرض</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${p.id}" title="حذف">✕</button>${p.batchId?` <button class="btn btn-sm btn-ghost btn-danger" data-delbatch="${escapeAttr(p.batchId)}" title="حذف كل إجراءات هذه الدفعة المجمعة">حذف الدفعة</button>`:''}</td>
+        <td style="white-space:nowrap"><button class="btn btn-sm btn-ghost" data-edit="${p.id}" title="تعديل الإجراء">تعديل</button> <button class="btn btn-sm btn-ghost" data-show="${p.id}" title="عرض الإجراء">عرض</button> <button class="btn icon-btn btn-ghost btn-danger" data-del="${p.id}" title="حذف">✕</button>${p.batchId?` <button class="btn btn-sm btn-ghost btn-danger" data-delbatch="${escapeAttr(p.batchId)}" title="حذف كل إجراءات هذه الدفعة المجمعة">حذف الدفعة</button>`:''}</td>
       </tr>`;
-    }).join('') || '<tr><td colspan="9" class="empty-note">'+((fM||fP||fS||fT||fQ)?'لا توجد إجراءات مطابقة للفلتر.':'لا توجد جزاءات مسجلة.')+'</td></tr>';
+    }).join('') || '<tr><td colspan="10" class="empty-note">'+((fM||fP||fS||fT||fQ)?'لا توجد إجراءات مطابقة للفلتر.':'لا توجد جزاءات مسجلة.')+'</td></tr>';
+    penVisible=sorted.map(p=>String(p.id)); penSelRefresh();
+    body.querySelectorAll('[data-edit]').forEach(btn=>btn.addEventListener('click',()=>{
+      const p=penalties.find(x=>x.id===btn.dataset.edit); if(p) actEditLoad(p);
+    }));
     body.querySelectorAll('[data-show]').forEach(btn=>btn.addEventListener('click',()=>{
       const p=penalties.find(x=>x.id===btn.dataset.show); const emp=p&&employees.find(e=>e.id===p.empId);
       if(!emp){ showToast('الموظف غير موجود'); return; }
@@ -6864,6 +6976,20 @@
     if(ACT_ADD_CODES.includes(rec.code) && rec.manualAmount==null && !(Number(rec.days)>0)){ showToast('حدد عدد الأيام أو المبلغ'); return; }
     if(['غ','س','ج'].includes(rec.code) && rec.manualAmount==null && !(Number(rec.days)>0) && !(policyItemByName(policyForProjectName(rec.project),rec.type)?.fixed && !rec.manualDays)){
       showToast('حدد عدد أيام الخصم أو المبلغ'); return;
+    }
+    if(actEditId){
+      const idx=penalties.findIndex(x=>x.id===actEditId);
+      if(idx>=0){
+        const orig=penalties[idx];
+        if(payPaidLock(String(orig.date||'').slice(0,7),orig.empId)){ payPaidLockToast(); return; }
+        const upd={...orig, empId:emp.id, project:rec.project, date:rec.date, code:rec.code, type:rec.type, days:rec.days, notes:rec.notes};
+        if(rec.manualDays) upd.manualDays=true; else delete upd.manualDays;
+        if(rec.manualAmount!=null) upd.manualAmount=rec.manualAmount; else delete upd.manualAmount;
+        penalties[idx]=upd; savePenalties();
+        actEditCancel(); renderPenalties(); showToast('تم تعديل الإجراء');
+        return;
+      }
+      actEditId=null; actEditUi(false);
     }
     const out={id:'p'+Date.now(), empId:emp.id, project:rec.project, date:rec.date, code:rec.code, type:rec.type, days:rec.days, notes:rec.notes};
     if(rec.manualDays) out.manualDays=true;

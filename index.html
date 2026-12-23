@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=att-flt1">
+<link rel="stylesheet" href="css/style.css?v=pen-ed1">
 </head>
 <body>
 
@@ -689,7 +689,7 @@
             <div class="field full"><small id="p_calcNote" class="act-calc-note"></small></div>
             <div class="field full" id="p_bulkWrap" hidden><div id="p_bulkBox" class="act-bulk-box"></div></div>
             <div class="field full"><label>ملاحظات</label><input type="text" id="p_notes"></div>
-            <div class="field full" style="flex-direction:row;gap:8px"><button type="submit" class="btn btn-primary btn-sm" id="p_submitBtn">إضافة إجراء</button><button type="button" class="btn btn-sm" id="viewActionBtn">عرض الإجراء</button></div>
+            <div class="field full" style="flex-direction:row;gap:8px"><button type="submit" class="btn btn-primary btn-sm" id="p_submitBtn">إضافة إجراء</button><button type="button" class="btn btn-sm" id="p_cancelEditBtn" hidden>إلغاء التعديل</button><button type="button" class="btn btn-sm" id="viewActionBtn">عرض الإجراء</button></div>
           </form>
           <aside class="act-policy" id="actPolicyPanel"></aside>
         </div>
@@ -701,7 +701,14 @@
           <div class="payroll-filter-group"><label>بحث بالاسم</label><input type="search" id="penFilterSearch" placeholder="اسم الموظف أو رقمه"></div>
           <span class="pill pill-gray" id="penFilterCount">0 إجراء</span>
         </div>
-        <div class="table-wrap"><table><thead><tr><th>الموظف</th><th>المشروع</th><th>التاريخ</th><th>الإجراء</th><th>السبب</th><th>الأيام</th><th>المبلغ (ريال)</th><th>ملاحظات</th><th></th></tr></thead><tbody id="penaltyTableBody"></tbody></table></div>
+        <div class="pen-print-bar" id="penPrintBar">
+          <span class="pill pill-gray" id="penSelCount">0 محدد</span>
+          <button type="button" class="btn btn-sm" id="penSelAll">تحديد كل المعروض</button>
+          <button type="button" class="btn btn-sm" id="penSelNone">إلغاء التحديد</button>
+          <button type="button" class="btn btn-primary btn-sm" id="penPrintSep" title="لكل إجراء محضر كامل في ورقة منفصلة">🖨 طباعة المحدد — كل إجراء في صفحة</button>
+          <button type="button" class="btn btn-primary btn-sm" id="penPrintOne" title="كل الإجراءات المحددة في كشف واحد (صفحة واحدة)">🖨 طباعة المحدد — كشف في صفحة واحدة</button>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th class="pen-ck"><input type="checkbox" id="penSelHead" title="تحديد كل المعروض"></th><th>الموظف</th><th>المشروع</th><th>التاريخ</th><th>الإجراء</th><th>السبب</th><th>الأيام</th><th>المبلغ (ريال)</th><th>ملاحظات</th><th></th></tr></thead><tbody id="penaltyTableBody"></tbody></table></div>
       </div>
     </section>
 
@@ -1718,7 +1725,7 @@
 <script src="js/statements.js?v=20261222-wa-2" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261222-attflt-1" defer></script>
+<script src="js/app.js?v=20261222-pen-1" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){
