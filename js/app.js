@@ -5735,6 +5735,7 @@
     }
     const miss=hrMissingText(e);
     if(miss) return `غير مضاف على الحضور والرواتب: ${miss}. أضف له عقدًا ومباشرة.`+dupTxt;
+    if(cols.length && !attHasDuty(e,cols)) return 'لا يوجد له أي يوم دوام أو تغطية في الفترة المعروضة.'+dupTxt;
     if(projectQ==='__relief__') return 'ليس بديل راحات (المسمى الوظيفي: '+(e.jobtitle||'—')+').';
     if(projectQ && String(e.project||'')!==projectQ) return `مشروعه «${e.project||'—'}» وليس المشروع المختار.`+dupTxt;
     if(regionQ && String(e.region||'')!==regionQ) return `منطقته «${e.region||'—'}» وليست المنطقة المختارة.`;
@@ -5763,6 +5764,19 @@
     const ks=attEmpStatusKeys(e,cols);
     return ks.length?ks.map(k=>(EMP_STATUS_LIST.find(x=>x.k===k)||{}).label||k).join('، '):'على رأس العمل';
   }
+  function attHasDuty(e,cols){ return !cols.length || cols.some(c=>{ const k=attCodeAt(c.ym,e.id,c.d); return !!k && k!=='-'; }); }
+  // سبب ظهور الاسم في الكشف (يظهر عند البحث عنه)
+  function attWhyShown(e,cols){
+    const id=String(e.id), first=cols[0]?.iso||'', last=cols[cols.length-1]?.iso||'', out=[];
+    const covs=(coverage||[]).filter(c=>String(covGuardAttId(c)||'')===id && String(c.date||'').slice(0,10)>=first && String(c.date||'').slice(0,10)<=last);
+    const manual=cols.filter(c=>attManualAt(c.ym,e.id,c.d)).length;
+    const start=attStartDateFor(e.id);
+    const autoH=cols.filter(c=>attCodeAt(c.ym,e.id,c.d)==='ح' && !attManualAt(c.ym,e.id,c.d)).length;
+    if(start && autoH) out.push(`${autoH} يوم «ح» تلقائي لأن له عقدًا ومباشرة بتاريخ ${fmtDMY(start)} ولا توجد حالة توقفه`);
+    if(covs.length) out.push(`${covs.length} تغطية مسجلة: ${covs.slice(0,6).map(c=>`${fmtDMY(String(c.date).slice(0,10))}${c.location?' — '+c.location:''}`).join('، ')}`);
+    if(manual) out.push(`${manual} يوم مُدخل يدويًا`);
+    return out.join(' | ')||'له رموز من الإجراءات المسجلة عليه في هذه الفترة';
+  }
   function attFilteredList(){
     const searchQ=(document.getElementById('attSearch')?.value||'').trim().toLowerCase();
     const regionQ=document.getElementById('attRegionFilter')?.value||'';
@@ -5774,6 +5788,7 @@
     const main=baseAll.filter(e=>{
       if(isReliefEmp(e)) return false;   // بديل الراحات يُعرض أسفل بصف لكل مشروع داوم فيه
       if(empStoppedForCols(e,endCols)) return false;   // انتهى عمله قبل هذه الفترة (إيقاف/استقالة/تغيب)
+      if(!attHasDuty(e,endCols)) return false;   // لا يوجد له أي يوم مسجل في الفترة المعروضة
       const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
       if(!((!searchQ || name.includes(searchQ) || code.includes(searchQ)) &&
              (!regionQ || String(e.region||'')===regionQ) &&
@@ -5861,6 +5876,7 @@
       const statusQd=document.getElementById('attStatusFilter')?.value||'';
       const miss=employees.filter(e=>!shown.has(String(e.id)) && (String(e.fullname||'').toLowerCase().includes(searchQ)||String(e.empcode||'').toLowerCase().includes(searchQ))).slice(0,10);
       diagHtml=miss.map(e=>`<tr class="att-diag-row"><td colspan="60">ⓘ <b>${escapeHtml(e.fullname||'')}</b>${e.empcode?` (${escapeHtml(e.empcode)})`:''} غير ظاهر: ${escapeHtml(attWhyHidden(e,cols,projectQ,regionQ,statusQd))}</td></tr>`).join('');
+      diagHtml+=list.filter(x=>!x.isRel).slice(0,10).map(e=>`<tr class="att-diag-row"><td colspan="60">ⓘ <b>${escapeHtml(e.fullname||'')}</b> ظاهر بسبب: ${escapeHtml(attWhyShown(e,cols))}</td></tr>`).join('');
     }
     if(list.length===0){ body.innerHTML = (diagHtml||'<tr><td colspan="60" class="empty-note">لا توجد نتائج مطابقة.</td></tr>'); return; }
     const anchorYm = cols.length ? cols[0].ym : currentMonthStr();
