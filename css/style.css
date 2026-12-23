@@ -3446,11 +3446,10 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
 #fuSection .fu-table thead th.fu-pct-th{min-width:86px}
 #fuSection .fu-table thead th.fu-rep-th{min-width:76px}
 #fuSection .fu-table td{border-bottom:1px solid rgba(128,140,160,.25)}
-#fuSection.fu-pinned .fu-table thead th{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--surface);box-shadow:0 2px 0 rgba(128,140,160,.45),0 8px 10px -8px rgba(0,0,0,.55)}
+#fuSection.fu-pinned .fu-table thead th{position:sticky;top:var(--tabs-h,0px);z-index:6;background:var(--surface);box-shadow:0 2px 0 rgba(128,140,160,.45),0 8px 10px -8px rgba(0,0,0,.55)}
 #fuSection.fu-pinned,#fuSection.fu-pinned .table-wrap.fu-wrap,#view-followup{overflow:visible!important}
 #fuPin{white-space:nowrap}
 @media (max-width:1100px){#fuSection .fu-table thead th{min-width:54px;font-size:11px}}
-@media print{#fuSection.fu-pinned .fu-table thead th{position:static;box-shadow:none}}
 
 /* ===== الحضور والانصراف: فلاتر متناسقة + الكود تحت الاسم ===== */
 #view-attendance .attendance-filters{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px 12px!important;align-items:end!important;margin-bottom:12px}
@@ -3593,3 +3592,6 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
 #bankPdfHost thead th b,#bankPdfHost thead th span{display:block;}
 #bankPdfHost .bk-total,#bankPdfHost thead th.bk-total-head{background:#c3d3ee;font-weight:700;}
 #bankPdfHost tfoot td{font-weight:700;background:#eef2f9;}
+/* الرواتب وكشف البنك: الجدول المثبّت يقف تحت شريط التبويبات */
+@media screen{#view-reports .table-wrap.pay-pinned{scroll-margin-top:var(--tabs-h,0px);max-height:calc(100vh - var(--tabs-h,0px) - 16px);}}
+@media print{#fuSection.fu-pinned .fu-table thead th{position:static;box-shadow:none}}

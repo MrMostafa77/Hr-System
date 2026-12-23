@@ -8537,6 +8537,8 @@
     }
     schSave(); renderSchedules(); showToast('تم توزيع الراحات تلقائياً');
   }
+  // ارتفاع شريط التبويبات المفتوحة الملتصق أعلى الشاشة: رؤوس الجداول المثبّتة تقف تحته لا خلفه
+  { const bar=document.querySelector('.pj-tabs-wrap'); if(bar){ const set=()=>document.documentElement.style.setProperty('--tabs-h',bar.offsetHeight+'px'); set(); if(window.ResizeObserver) new ResizeObserver(set).observe(bar); } }
   /* تثبيت رأس جدول متابعة الموظفين أثناء النزول (الزرار 📌) — الاختيار يُحفظ في المتصفح */
   function fuApplyPin(){
     const on=localStorage.getItem('hrFuPin')!=='0';
