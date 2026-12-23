@@ -3485,3 +3485,15 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
 .pen-sum td.d{white-space:nowrap}
 .pen-sum small{font-size:9.5px;color:#444}
 .pen-sum tfoot td{background:#f3f6fb;font-size:11.5px!important}
+
+/* ===== التغطيات: فلاتر في سطر واحد متناسق + البحث تحتها ===== */
+#view-coverage .cov-filter-bar{display:flex;flex-direction:column;gap:10px;margin:0 0 12px}
+#view-coverage .cov-filter-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px 12px;align-items:end}
+#view-coverage .cov-filter-row2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 16px;align-items:end}
+#view-coverage .cov-ff{display:flex;flex-direction:column;gap:4px;min-width:0}
+#view-coverage .cov-ff label{font-size:11.5px;color:var(--ink-soft);font-weight:700}
+#view-coverage .cov-ff select,#view-coverage .cov-ff input{width:100%;min-width:0;height:40px;box-sizing:border-box;padding:7px 10px;margin:0}
+#view-coverage .cov-total-line{font-size:13px;color:var(--ink-soft);white-space:nowrap;padding-bottom:10px}
+@media(max-width:1000px){#view-coverage .cov-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){#view-coverage .cov-filter-row{grid-template-columns:1fr}#view-coverage .cov-filter-row2{grid-template-columns:1fr}}
+body.print-landscape-coverage #view-coverage .cov-filter-row,body.print-landscape-coverage #view-coverage .cov-ff label{display:none!important}

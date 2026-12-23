@@ -7221,12 +7221,13 @@
   // فلاتر التغطيات الجديدة (شهر/مشروع/اسم/حالة الموظف القائم بالتغطية) — تُطبَّق على العرض والمحضر والتصدير
   function covPassFilters(c){
     const g=id=>document.getElementById(id)?.value||'';
-    const fM=g('covFilterMonth'), fP=g('covFilterProject'), fT=g('covFilterType'), fQ=normalizeArabicSearch(g('covFilterSearch'));
+    const fM=g('covFilterMonth'), fP=g('covFilterProject'), fT=g('covFilterType'), fPay=g('covFilterPay'), fQ=normalizeArabicSearch(g('covFilterSearch'));
     const ym=String(c.date||'').slice(0,7);
     if(fM&&ym!==fM) return false;
     if(fP&&String(c.location||'').trim()!==fP) return false;
     if(fQ && !normalizeArabicSearch([c.guardName,c.absentName,c.absent].join(' ')).includes(fQ)) return false;
     if(fT && String(c.penaltyType||'').trim()!==fT) return false;
+    if(fPay && String(c.paystatus||'')!==fPay) return false;   // السداد: cash كاش / payroll مع الرواتب / transfer حوالة
     return true;
   }
   function renderCoverageFilterOptions(){
@@ -7274,7 +7275,7 @@
     updateCoverageAmount(false); window.scrollTo({top:0,behavior:'smooth'}); showToast('تم فتح التغطية للتعديل');
   }
   document.getElementById('covFilterStatus').addEventListener('change',renderCoverage);
-  ['covFilterMonth','covFilterProject','covFilterType'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderCoverage));
+  ['covFilterMonth','covFilterProject','covFilterType','covFilterPay'].forEach(id=>document.getElementById(id)?.addEventListener('change',renderCoverage));
   document.getElementById('covFilterSearch')?.addEventListener('input',renderCoverage);
   document.getElementById('c_location').addEventListener('change',()=>{renderCoveragePenaltyOptions('',true);});
   document.getElementById('c_status').addEventListener('change',()=>renderCoveragePenaltyOptions('',true));

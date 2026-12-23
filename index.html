@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=pen-ed1">
+<link rel="stylesheet" href="css/style.css?v=cov-flt1">
 </head>
 <body>
 
@@ -736,7 +736,19 @@
           <div class="field full" style="flex-direction:row;gap:8px;flex-wrap:wrap;"><button type="submit" class="btn btn-primary btn-sm">حفظ التغطية</button><button type="button" class="btn btn-sm" id="covSaveNewBtn">حفظ وإضافة جديدة</button><button type="button" class="btn btn-sm" id="covResetBtn">إضافة جديدة</button></div>
         </form>
       </div>
-      <div class="filters" style="flex-wrap:wrap;gap:8px"><select id="covFilterMonth"><option value="">كل الأشهر</option></select><select id="covFilterProject"><option value="">كل المشاريع</option></select><select id="covFilterStatus" title="حالة التغطية"><option value="">كل حالات التغطية</option></select><select id="covFilterType" title="نوع المخالفة / الغياب"><option value="">كل الأسباب</option></select><input type="search" id="covFilterSearch" placeholder="بحث باسم الحارس القائم أو الغائب"><div style="margin-inline-start:auto;font-size:13px;color:var(--ink-soft);">إجمالي المستحقات: <b class="mono" id="covTotal">0</b> ﷼</div></div>
+      <div class="cov-filter-bar">
+        <div class="cov-filter-row">
+          <div class="cov-ff"><label>الشهر</label><select id="covFilterMonth"><option value="">كل الأشهر</option></select></div>
+          <div class="cov-ff"><label>المشروع</label><select id="covFilterProject"><option value="">كل المشاريع</option></select></div>
+          <div class="cov-ff"><label>حالة التغطية</label><select id="covFilterStatus" title="حالة التغطية"><option value="">كل حالات التغطية</option></select></div>
+          <div class="cov-ff"><label>السبب / نوع المخالفة</label><select id="covFilterType" title="نوع المخالفة / الغياب"><option value="">كل الأسباب</option></select></div>
+          <div class="cov-ff"><label>السداد</label><select id="covFilterPay" title="طريقة السداد"><option value="">كل طرق السداد</option><option value="cash">كاش</option><option value="payroll">مع الرواتب</option><option value="transfer">حوالة</option></select></div>
+        </div>
+        <div class="cov-filter-row2">
+          <div class="cov-ff cov-ff-search"><label>بحث بالاسم</label><input type="search" id="covFilterSearch" placeholder="بحث باسم الحارس القائم أو الغائب"></div>
+          <div class="cov-total-line">إجمالي المستحقات: <b class="mono" id="covTotal">0</b> ﷼</div>
+        </div>
+      </div>
       <div class="table-wrap"><table class="cov-table"><thead><tr><th>الحارس المغطّي</th><th>الوردية</th><th>الموقع</th><th>التاريخ</th><th>الحارس الغائب</th><th>الحالة</th><th>المخالفة والخصم على الغائب</th><th>المستحق</th><th>السداد</th><th>صاحب الحساب</th><th>البنك</th><th>رقم الحساب</th><th class="no-print"></th></tr></thead><tbody id="covTableBody"></tbody></table></div>
     </section>
 
@@ -1725,7 +1737,7 @@
 <script src="js/statements.js?v=20261222-wa-2" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261222-pen-1" defer></script>
+<script src="js/app.js?v=20261222-covflt-1" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){
