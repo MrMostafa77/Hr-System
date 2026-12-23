@@ -3496,4 +3496,4 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
 #view-coverage .cov-total-line{font-size:13px;color:var(--ink-soft);white-space:nowrap;padding-bottom:10px}
 @media(max-width:1000px){#view-coverage .cov-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#view-coverage .cov-filter-row{grid-template-columns:1fr}#view-coverage .cov-filter-row2{grid-template-columns:1fr}}
-body.print-landscape-coverage #view-coverage .cov-filter-row,body.print-landscape-coverage #view-coverage .cov-ff label{display:none!important}
+@media print{body.print-landscape-coverage #view-coverage .cov-filter-row,body.print-landscape-coverage #view-coverage .cov-ff label{display:none!important}}
