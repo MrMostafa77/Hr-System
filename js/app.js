@@ -1012,7 +1012,7 @@
     }
     currentView = view;
     try{ pjTabsSync(view); }catch(e){ console.error('tabs',e); }
-    document.querySelector('main')?.classList.toggle('wide-data-view', view==='attendance' || view==='reports' || view==='projectaccounts' || view==='all-employees' || view==='debtaging');
+    document.querySelector('main')?.classList.toggle('wide-data-view', view==='attendance' || view==='followup' || view==='reports' || view==='projectaccounts' || view==='all-employees' || view==='debtaging');
     document.body.classList.toggle('hr-source-readonly', !!hrSourceReadOnly);
     // Printing orientation for wide data screens. Projects, All Contracts and Coverage
     // are intentionally landscape so their full tables/columns fit on the printed page.
@@ -5611,6 +5611,8 @@
     region.innerHTML='<option value="">كل المناطق</option>'+regionsList.map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
     project.innerHTML='<option value="">كل المشاريع</option><option value="__relief__">بديل راحات</option>'+projectsList.map(v=>`<option value="${escapeAttr(v)}">${escapeHtml(v)}</option>`).join('');
     region.value=rv; project.value=pv;
+    const es=document.getElementById('attEmpStatusFilter');
+    if(es && !es.dataset.ready){ es.innerHTML='<option value="">كل الحالات</option><option value="__duty">على رأس العمل</option>'+EMP_STATUS_LIST.map(x=>`<option value="${escapeAttr(x.k)}">${escapeHtml(x.label)}</option>`).join(''); es.dataset.ready='1'; }
   }
   function attIcon(name){
     const icons={
@@ -5672,14 +5674,37 @@
     if(projectQ==='__relief__') return 'ليس بديل راحات (المسمى الوظيفي: '+(e.jobtitle||'—')+').';
     if(projectQ && String(e.project||'')!==projectQ) return `مشروعه «${e.project||'—'}» وليس المشروع المختار.`+dupTxt;
     if(regionQ && String(e.region||'')!==regionQ) return `منطقته «${e.region||'—'}» وليست المنطقة المختارة.`;
+    if(document.getElementById('attEmpStatusFilter')?.value) return 'حالته لا تطابق فلتر «حالة الموظف» المختار.';
     if(statusQ) return 'لا يطابق فلتر الحالة المختار.';
     return 'غير معروف.'+dupTxt;
+  }
+  // حالات الموظف (مخالصة/إيقاف/استقالة/إجازة...) التي تقع داخل الفترة المعروضة
+  function attEmpStatusKeys(e,cols){
+    if(!e||!cols||!cols.length) return [];
+    const a=cols[0].iso, b=cols[cols.length-1].iso, per=empStatusPeriods(e);
+    if(!per.some(p=>p.k==='settle')){
+      const rs=(Array.isArray(settlements)?settlements:[]).filter(r=>r&&String(r.empId)===String(e.id)&&r.endISO).sort((x,y)=>String(y.savedAt||'').localeCompare(String(x.savedAt||'')));
+      if(rs.length) per.push({k:'settle',from:String(rs[0].endISO).slice(0,10),to:''});
+    }
+    const ks=per.filter(p=>(!p.to||p.to>=a) && (!p.from||(p.k==='settle'?p.from:stEff(p))<=b)).map(p=>p.k);
+    return ks.filter((k,i)=>ks.indexOf(k)===i);
+  }
+  function attEmpStatusMatch(e,cols,f){
+    if(!f) return true;
+    const ks=attEmpStatusKeys(e,cols);
+    return f==='__duty'?!ks.length:ks.includes(f);
+  }
+  function attEmpStatusText(e,cols){
+    if(!e||e.isCov||e.isRel||e.__relDays) return '—';
+    const ks=attEmpStatusKeys(e,cols);
+    return ks.length?ks.map(k=>(EMP_STATUS_LIST.find(x=>x.k===k)||{}).label||k).join('، '):'على رأس العمل';
   }
   function attFilteredList(){
     const searchQ=(document.getElementById('attSearch')?.value||'').trim().toLowerCase();
     const regionQ=document.getElementById('attRegionFilter')?.value||'';
     const projectQ=document.getElementById('attProjectFilter')?.value||'';
     const statusQ=document.getElementById('attStatusFilter')?.value||'';
+    const empStQ=document.getElementById('attEmpStatusFilter')?.value||'';
     const statusCols=statusQ?attColumns():null, endCols=attColumns();
     const baseAll=attBaseList();
     const main=baseAll.filter(e=>{
@@ -5689,6 +5714,7 @@
       if(!((!searchQ || name.includes(searchQ) || code.includes(searchQ)) &&
              (!regionQ || String(e.region||'')===regionQ) &&
              (!projectQ || (!isReliefEmp(e) && String(e.project||'')===projectQ)))) return false;
+      if(empStQ && !attEmpStatusMatch(e,endCols,empStQ)) return false;
       if(statusQ){
         const sm=attSummaryForCols(statusCols, e.id);
         // «دوام» = أي يوم عمل فعلي (حضور أو تغطية أو إضافي)
@@ -5720,6 +5746,7 @@
         if(regionQ && String(e.region||'')!==regionQ) return;
         const gd=days.get(id);
         if(statusQ && statusQ!=='ط' && statusQ!=='دوام') return;
+        if(empStQ && !attEmpStatusMatch(e,endCols,empStQ)) return;
         main.push({...e,isCov:true,covProject:String(projectQ).trim(),covLabel:'تغطية في هذا المشروع — من مشروع '+(e.project||'—'),__guestDays:gd});
       });
     }
@@ -5729,6 +5756,7 @@
       if(endCols.length && empStoppedForCols(e,endCols)) return;
       const name=String(e.fullname||'').toLowerCase(), code=String(e.empcode||'').toLowerCase();
       if(searchQ && !(name.includes(searchQ)||code.includes(searchQ))) return;
+      if(empStQ && !attEmpStatusMatch(e,endCols,empStQ)) return;
       reliefProjDaysFor(e,endCols).forEach((days,proj)=>{
         if(relPf && !sameProjectName(proj,relPf)) return;
         const reg=(projects.find(p=>sameProjectName(p?.name,proj))?.region)||e.region||'';
@@ -5753,7 +5781,7 @@
     const regionQ=document.getElementById('attRegionFilter')?.value||'';
     const projectQ=document.getElementById('attProjectFilter')?.value||'';
     const head = document.getElementById('attHeadRow');
-    let headHtml = '<th class="name-col">الحارس</th><th>الكود</th><th>المنطقة</th><th>المشروع</th>';
+    let headHtml = '<th class="name-col">الحارس</th><th>المنطقة</th><th>المشروع</th>';
     cols.forEach(c=>{
       const fri = new Date(c.iso+'T00:00:00').getDay()===5;
       headHtml += `<th class="att-day-th${fri?' att-fri':''}"><span class="att-th-date">${c.d}/${Number(c.ym.slice(5))}</span>${fri?'<span class="att-th-fri">جمع</span>':''}</th>`;
@@ -5776,8 +5804,7 @@
       const gdays=e.__guestDays||null;
       const rel=e.__relDays?e:null;
       const sum = rel ? relRowSum(rel,cols) : (gdays ? {'ح':0,'غ':0,'ط':gdays.size,'ج':0,'راحة':0,'ض':0,'س':0,'جمع':0} : attSummaryForCols(cols, e.id));
-      let cells = `<td class="name-col">${escapeHtml(e.fullname)}${rel?'<span class="att-cov-badge">بديل راحات</span>':''}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}</td>
-        <td class="mono">${escapeHtml(e.empcode||'—')}</td>
+      let cells = `<td class="name-col">${escapeHtml(e.fullname)}${rel?'<span class="att-cov-badge">بديل راحات</span>':''}${e.isCov?`<span class="att-cov-badge">${escapeHtml(e.covLabel||'تغطيات — ليس موظفاً مضافاً')}</span>`:''}${e.empcode?`<small class="att-emp-code mono">${escapeHtml(e.empcode)}</small>`:''}</td>
         <td>${escapeHtml(e.region||'—')}</td>
         <td>${escapeHtml(rel?rel.__relProj:((e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||'—'))))}</td>`;
       cols.forEach(c=>{
@@ -5796,7 +5823,7 @@
         <td class="sum-col" data-sum="ض" data-emp="${e.id}">${sum['ض']}</td>
         <td class="sum-col" data-sum="س" data-emp="${e.id}">${sum['س']}</td>
         <td class="sum-col" data-sum="جمع" data-emp="${e.id}">${sum['جمع']}</td>`;
-      cells += `<td class="status-col" data-status-emp="${e.id}">${escapeHtml(attStatusFor(anchorYm, e.id))}</td>`;
+      cells += `<td class="status-col" data-status-emp="${e.id}">${escapeHtml(attEmpStatusText(e,cols))}</td>`;
       if(rel){ cells += `<td class="act-col"><div class="att-actions"><span class="pill pill-gray" title="أيام بديل الراحات تُسجَّل من «إجراءات الموظفين» أو «التغطيات» على المشروع">من الإجراءات</span>${attUndoBtnHtml(cols, e.id, rel.__relDays)}</div></td>`; return `<tr data-att-rel="${escapeAttr(e.id)}" class="att-cov-row">${cells}</tr>`; }
       if(e.isCov){ cells += `<td class="act-col"><span class="pill pill-gray">تغطيات</span></td>`; return `<tr data-att-cov="${escapeAttr(e.id)}" class="att-cov-row">${cells}</tr>`; }
       cells += `<td class="act-col"><div class="att-actions">
@@ -5872,7 +5899,7 @@
   document.getElementById('attSearch').addEventListener('input', renderAttendance);
   document.getElementById('attRegionFilter').addEventListener('change', renderAttendance);
   document.getElementById('attProjectFilter').addEventListener('change', renderAttendance);
-  document.getElementById('attStatusFilter')?.addEventListener('change', renderAttendance);
+  document.getElementById('attEmpStatusFilter')?.addEventListener('change', renderAttendance);
   document.getElementById('attExportBtn')?.addEventListener('click', ()=>{
     const cols=attColumns();
     const headers=['الموظف','الكود','المنطقة','المشروع',...cols.map(c=>`${c.d}/${Number(c.ym.slice(5))}`),'دوام','حضور','غياب','تغطية','جزاء','راحات','إضافي','انسحاب','جمع'];
@@ -8319,6 +8346,23 @@
     }
     schSave(); renderSchedules(); showToast('تم توزيع الراحات تلقائياً');
   }
+  /* تثبيت رأس جدول متابعة الموظفين أثناء النزول (الزرار 📌) — الاختيار يُحفظ في المتصفح */
+  function fuApplyPin(){
+    const on=localStorage.getItem('hrFuPin')!=='0';
+    const sec=document.getElementById('fuSection'); if(!sec) return;
+    sec.classList.toggle('fu-pinned',on);
+    const b=document.getElementById('fuPin');
+    if(b){ b.setAttribute('aria-pressed',on?'true':'false'); b.classList.toggle('btn-primary',on); b.textContent=on?'📌 رأس الجدول مثبّت':'📌 تثبيت رأس الجدول'; }
+    // الـ sticky يتعطّل لو أي عنصر أب فيه overflow غير visible؛ نفكّه مؤقتاً أثناء التثبيت ونرجعه عند الإلغاء
+    let el=document.getElementById('fuHead')?.closest('table');
+    while(el && el!==document.documentElement){
+      if(on){
+        const cs=getComputedStyle(el);
+        if((cs.overflowX!=='visible'||cs.overflowY!=='visible') && el!==document.body){ el.dataset.fuOv=el.style.overflow||'-'; el.style.overflow='visible'; }
+      } else if(el.dataset.fuOv){ el.style.overflow=el.dataset.fuOv==='-'?'':el.dataset.fuOv; delete el.dataset.fuOv; }
+      el=el.parentElement;
+    }
+  }
   function renderFollowup(){
     const body=document.getElementById('fuBody'), head=document.getElementById('fuHead'); if(!body||!head) return;
     const ps=document.getElementById('fuProject');
@@ -8338,6 +8382,7 @@
       document.getElementById('fuSelectAll')?.addEventListener('click',()=>followupBulk(true));
       document.getElementById('fuClearAll')?.addEventListener('click',()=>followupBulk(false));
       document.getElementById('fuAllReport')?.addEventListener('click',followupShowAll);
+      document.getElementById('fuPin')?.addEventListener('click',()=>{ localStorage.setItem('hrFuPin',localStorage.getItem('hrFuPin')==='0'?'1':'0'); fuApplyPin(); });
       body.addEventListener('change',ev=>{
         const rowCb=ev.target.closest('input[data-fu-row]');
         if(rowCb){
@@ -8384,6 +8429,7 @@
       const sel=followupSel.has(String(e.id));
       return `<tr class="${sel?'is-sel':''}"><td class="fu-ck"><input type="checkbox" data-fu-row="${escapeAttr(e.id)}"${sel?' checked':''} title="تحديد الحارس"></td><td class="fu-name"><b>${escapeHtml(e.fullname||'—')}</b>${st.length?` <span class="pill pill-gray">${escapeHtml(st.join(' / '))}</span>`:''}<small>${escapeHtml(e.project||'بدون مشروع')}${e.empcode?' · <span class="mono">'+escapeHtml(e.empcode)+'</span>':''}</small></td>${cells}<td class="fu-pct ${cls}"><div class="fu-bar"><i style="width:${pr.pct}%"></i></div><b class="mono">${pr.pct}%</b><small class="mono">${pr.done}/${pr.total}</small></td><td><button type="button" class="btn btn-sm fu-rep-btn" data-fu-report="${escapeAttr(e.id)}">${pr.done<pr.total?'الناقص ('+(pr.total-pr.done)+')':'تقرير'}</button></td></tr>`;
     }).join('') || `<tr><td colspan="${FOLLOWUP_COLS.length+4}" class="fu-empty">لا يوجد موظفون مطابقون</td></tr>`;
+    fuApplyPin();
     const stEl=document.getElementById('fuStats');
     const selN=list.filter(e=>followupSel.has(String(e.id))).length;
     const rb=document.getElementById('fuAllReport'); if(rb) rb.textContent=selN?`تقرير النواقص (المحدد: ${selN})`:'تقرير النواقص (الكل)';

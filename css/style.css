@@ -3434,3 +3434,38 @@ td.att-manual-td::after{content:"";position:absolute;top:2px;left:2px;width:6px;
 .stm-acts .btn[disabled]{opacity:.45;cursor:not-allowed}
 .pill.pill-green{color:#43d487;border-color:#2e9d60}
 body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
+
+/* ===== متابعة الموظفين: عناوين أعمدة واضحة + تثبيت رأس الجدول ===== */
+#fuSection .fu-table{table-layout:auto;width:100%;border-collapse:separate;border-spacing:0}
+#fuSection .fu-table thead th{
+  white-space:normal;word-break:normal;overflow-wrap:normal;hyphens:none;
+  line-height:1.4;font-size:12px;font-weight:700;padding:10px 4px;vertical-align:middle;text-align:center;
+  min-width:62px;background:var(--surface);border-bottom:2px solid rgba(128,140,160,.45)}
+#fuSection .fu-table thead th.fu-ck{min-width:34px;width:34px}
+#fuSection .fu-table thead th.fu-name{min-width:160px;text-align:start;padding-inline:10px}
+#fuSection .fu-table thead th.fu-pct-th{min-width:86px}
+#fuSection .fu-table thead th.fu-rep-th{min-width:76px}
+#fuSection .fu-table td{border-bottom:1px solid rgba(128,140,160,.25)}
+#fuSection.fu-pinned .fu-table thead th{position:sticky;top:env(safe-area-inset-top,0px);z-index:6;background:var(--surface);box-shadow:0 2px 0 rgba(128,140,160,.45),0 8px 10px -8px rgba(0,0,0,.55)}
+#fuSection.fu-pinned,#fuSection.fu-pinned .table-wrap.fu-wrap,#view-followup{overflow:visible!important}
+#fuPin{white-space:nowrap}
+@media (max-width:1100px){#fuSection .fu-table thead th{min-width:54px;font-size:11px}}
+@media print{#fuSection.fu-pinned .fu-table thead th{position:static;box-shadow:none}}
+
+/* ===== الحضور والانصراف: فلاتر متناسقة + الكود تحت الاسم ===== */
+#view-attendance .attendance-filters{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:10px 12px!important;align-items:end!important;margin-bottom:12px}
+#view-attendance .attendance-filters .att-filter-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+#view-attendance .attendance-filters .att-filter-field input,
+#view-attendance .attendance-filters .att-filter-field select,
+#view-attendance .attendance-filters .att-filter-field .btn{width:100%;height:40px;box-sizing:border-box;margin:0}
+#view-attendance .attendance-filters .att-filter-field .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap}
+@media(max-width:1000px){#view-attendance .attendance-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:560px){#view-attendance .attendance-filters{grid-template-columns:1fr!important}}
+/* الكود الوظيفي أسفل اسم الموظف */
+#view-attendance .att-emp-code{display:block;margin-top:2px;font-size:11px;color:var(--ink-soft);font-weight:400;letter-spacing:.2px}
+/* بعد حذف عمود الكود: المنطقة = العمود 2 والمشروع = العمود 3 وأول يوم = العمود 4 */
+#view-attendance .att-table th:nth-child(2),#view-attendance .att-table td:nth-child(2){min-width:120px!important;width:120px!important}
+#view-attendance .att-table th:nth-child(3),#view-attendance .att-table td:nth-child(3){min-width:150px!important;width:150px!important}
+#view-attendance .att-table th:nth-child(4),#view-attendance .att-table td:nth-child(4){min-width:74px!important;width:auto!important}
+#view-attendance .att-table td.name-col{white-space:normal!important;line-height:1.35}
+#view-attendance .att-table td.status-col{white-space:normal!important;font-size:12px}
