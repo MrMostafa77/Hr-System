@@ -1418,7 +1418,7 @@ textarea::placeholder{
    ===================================================================== */
 html[data-theme="light"]{
   --bg:#F3F8FF; --surface:#FFFFFF; --surface-2:#F0F6FF;
-  --ink:#0B4DB0; --ink-soft:#3F72C4; --muted:#3F72C4;
+  --ink:#062C66; --ink-soft:#203F73; --muted:#203F73;
   --border:#B7D0F3; --border-soft:#E4EEFC;
   --navy:#1257C2; --navy-2:#1769C2;
   --teal:#1769C2; --teal-soft:#E3EEFD;
@@ -1433,24 +1433,24 @@ html[data-theme="light"] body::after{background:linear-gradient(180deg,#F8FBFF,#
 
 /* --- الشريط الجانبي --- */
 html[data-theme="light"] .sidebar{background:#FFFFFF!important;color:var(--ink);border-left:1px solid var(--border);box-shadow:-4px 0 18px rgba(23,105,194,.08);}
-html[data-theme="light"] .brand-text b{color:#0B4DB0;}
-html[data-theme="light"] .brand-text span{color:#3F72C4;}
+html[data-theme="light"] .brand-text b{color:#062C66;}
+html[data-theme="light"] .brand-text span{color:#203F73;}
 html[data-theme="light"] .navlink,
-html[data-theme="light"] .nav-group-toggle{color:#0B4DB0;}
+html[data-theme="light"] .nav-group-toggle{color:#062C66;}
 html[data-theme="light"] .navlink svg,
 html[data-theme="light"] .nav-group-toggle svg{opacity:1;}
 html[data-theme="light"] .navlink:hover,
-html[data-theme="light"] .nav-group-toggle:hover{background:#EAF2FE;color:#0B4DB0;}
+html[data-theme="light"] .nav-group-toggle:hover{background:#EAF2FE;color:#062C66;}
 html[data-theme="light"] .navlink.active,
-html[data-theme="light"] .nav-group .nav-child.active{background:#DCEAFD;color:#0B4DB0;border-color:#9DBFEF;box-shadow:inset 3px 0 0 #1769C2;}
-html[data-theme="light"] .nav-group.expanded>.nav-group-toggle{background:#EAF2FE;color:#0B4DB0;border-color:#B7D0F3;}
+html[data-theme="light"] .nav-group .nav-child.active{background:#DCEAFD;color:#062C66;border-color:#9DBFEF;box-shadow:inset 3px 0 0 #1769C2;}
+html[data-theme="light"] .nav-group.expanded>.nav-group-toggle{background:#EAF2FE;color:#062C66;border-color:#B7D0F3;}
 html[data-theme="light"] .nav-group-toggle b,
 html[data-theme="light"] .nav-section-label,
 html[data-theme="light"] .sidebar-foot,
-html[data-theme="light"] .theme-toggle{color:#3F72C4;}
+html[data-theme="light"] .theme-toggle{color:#203F73;}
 html[data-theme="light"] .sidebar-foot{border-top-color:var(--border);}
 html[data-theme="light"] .nav-child:before{background:#6D9AD8;}
-html[data-theme="light"] .firebase-user-bar{background:#EAF2FE;border-color:var(--border);color:#0B4DB0;}
+html[data-theme="light"] .firebase-user-bar{background:#EAF2FE;border-color:var(--border);color:#062C66;}
 
 /* --- الكروت والجداول --- */
 html[data-theme="light"] .card,
@@ -1464,22 +1464,22 @@ html[data-theme="light"] #view-dashboard .stat-card:hover,
 html[data-theme="light"] #view-dashboard .section-card:hover{box-shadow:0 10px 26px rgba(23,105,194,.16);border-color:#1769C2;}
 html[data-theme="light"] #view-dashboard .stat-card .n{text-shadow:none;}
 html[data-theme="light"] #view-dashboard .topbar{border-bottom-color:var(--border);}
-html[data-theme="light"] thead th{color:#0B4DB0;background:#E4EEFC;}
+html[data-theme="light"] thead th{color:#062C66;background:#E4EEFC;}
 html[data-theme="light"] tbody tr:hover{background:#F0F6FF;}
 html[data-theme="light"] .navlink.active{box-shadow:inset 3px 0 0 #1769C2;}
 
 /* --- الرئيسية --- */
 html[data-theme="light"] #view-dashboard .dashboard-hero-title{background:linear-gradient(135deg,#FFFFFF,#E3EEFD);border-color:#9DBFEF;box-shadow:0 6px 24px rgba(23,105,194,.12);backdrop-filter:none;-webkit-backdrop-filter:none;}
-html[data-theme="light"] #view-dashboard .dashboard-hero-title h2{color:#0B4DB0;text-shadow:none;}
-html[data-theme="light"] #view-dashboard .dashboard-hero-title span{color:#3F72C4;}
+html[data-theme="light"] #view-dashboard .dashboard-hero-title h2{color:#062C66;text-shadow:none;}
+html[data-theme="light"] #view-dashboard .dashboard-hero-title span{color:#203F73;}
 html[data-theme="light"] #view-dashboard .dashboard-hero-glow{background:rgba(67,142,226,.14);}
-html[data-theme="light"] #view-dashboard .dashboard-clock{color:#0B4DB0;text-shadow:none;}
-html[data-theme="light"] #view-dashboard .dashboard-live{color:#3F72C4;}
+html[data-theme="light"] #view-dashboard .dashboard-clock{color:#062C66;text-shadow:none;}
+html[data-theme="light"] #view-dashboard .dashboard-live{color:#203F73;}
 html[data-theme="light"] #view-dashboard .stat-no-contracts{background:linear-gradient(145deg,#FDECEA,#FFF6F4)!important;border-color:#E9A79F!important;}
 html[data-theme="light"] #view-dashboard .stat-no-contracts .n{color:#C0392B!important;text-shadow:none;}
 html[data-theme="light"] #view-dashboard .dashboard-quick-actions{background:#FFFFFF;border-color:#B7D0F3;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:0 2px 12px rgba(23,105,194,.08);}
-html[data-theme="light"] #view-dashboard .quick-action-title{color:#0B4DB0;}
-html[data-theme="light"] #view-dashboard .quick-action-card{background:linear-gradient(145deg,#FFFFFF,#EAF2FE);border-color:#B7D0F3;color:#0B4DB0;}
+html[data-theme="light"] #view-dashboard .quick-action-title{color:#062C66;}
+html[data-theme="light"] #view-dashboard .quick-action-card{background:linear-gradient(145deg,#FFFFFF,#EAF2FE);border-color:#B7D0F3;color:#062C66;}
 html[data-theme="light"] #view-dashboard .quick-action-card:hover{background:linear-gradient(145deg,#EAF2FE,#D9E8FC);border-color:#1769C2;box-shadow:0 10px 24px rgba(23,105,194,.16);}
 html[data-theme="light"] #view-dashboard .quick-icon{background:#E3EEFD;border-color:#B7D0F3;color:#1769C2;}
 
@@ -1487,58 +1487,58 @@ html[data-theme="light"] #view-dashboard .quick-icon{background:#E3EEFD;border-c
 html[data-theme="light"] input:not(#_):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]),
 html[data-theme="light"] select:not(#_),
 html[data-theme="light"] textarea:not(#_){
-  color:#0B4DB0!important; background:#FFFFFF!important; caret-color:#0B4DB0!important; border-color:#9DBFEF!important;
+  color:#062C66!important; background:#FFFFFF!important; caret-color:#0B4DB0!important; border-color:#9DBFEF!important;
 }
 html[data-theme="light"] input:not(#_):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus,
 html[data-theme="light"] select:not(#_):focus,
 html[data-theme="light"] textarea:not(#_):focus{
-  color:#0B4DB0!important; background:#FFFFFF!important; border-color:#1769C2!important; box-shadow:0 0 0 3px rgba(23,105,194,.16)!important;
+  color:#062C66!important; background:#FFFFFF!important; border-color:#1769C2!important; box-shadow:0 0 0 3px rgba(23,105,194,.16)!important;
 }
 html[data-theme="light"] input:not(#_):not([type="checkbox"]):not([type="radio"]):not([type="file"]):disabled,
 html[data-theme="light"] input:not(#_):not([type="checkbox"]):not([type="radio"]):not([type="file"])[readonly],
 html[data-theme="light"] select:not(#_):disabled,
 html[data-theme="light"] textarea:not(#_):disabled,
 html[data-theme="light"] textarea:not(#_)[readonly]{
-  color:#0B4DB0!important; background:#EEF4FE!important; opacity:1;
+  color:#062C66!important; background:#EEF4FE!important; opacity:1;
 }
 html[data-theme="light"] input::placeholder,
-html[data-theme="light"] textarea::placeholder{color:#7FA3DA!important;opacity:1!important;}
-html[data-theme="light"] select option{background:#FFFFFF;color:#0B4DB0;}
+html[data-theme="light"] textarea::placeholder{color:#5C7AAC!important;opacity:1!important;}
+html[data-theme="light"] select option{background:#FFFFFF;color:#062C66;}
 html[data-theme="light"] .field label,
-html[data-theme="light"] label{color:#0B4DB0;}
+html[data-theme="light"] label{color:#062C66;}
 
 /* --- الأزرار --- */
-html[data-theme="light"] .btn{background:#FFFFFF;color:#0B4DB0;border-color:#9DBFEF;}
+html[data-theme="light"] .btn{background:#FFFFFF;color:#062C66;border-color:#9DBFEF;}
 html[data-theme="light"] .btn:hover{border-color:#1769C2;color:#1769C2;background:#F0F6FF;}
 html[data-theme="light"] .btn-primary{background:#1769C2;border-color:#1769C2;color:#FFFFFF;}
 html[data-theme="light"] .btn-primary:hover{background:#0F58A8;border-color:#0F58A8;color:#FFFFFF;}
-html[data-theme="light"] .btn-ghost{background:transparent;border-color:transparent;color:#3F72C4;}
-html[data-theme="light"] .btn-ghost:hover{background:#E4EEFC;color:#0B4DB0;}
+html[data-theme="light"] .btn-ghost{background:transparent;border-color:transparent;color:#203F73;}
+html[data-theme="light"] .btn-ghost:hover{background:#E4EEFC;color:#062C66;}
 
 /* --- حالات وشارات --- */
 html[data-theme="light"] .pill-gold,
-html[data-theme="light"] .status-مؤقت{background:#EAF2FE;color:#2F5FA8;}
+html[data-theme="light"] .status-مؤقت{background:#EAF2FE;color:#1A3766;}
 html[data-theme="light"] .status-sاري{background:rgba(23,140,90,.12)!important;color:#12734A!important;border-color:rgba(23,140,90,.35)!important;}
 html[data-theme="light"] .status-بدون_عقد{background:rgba(192,57,43,.10)!important;color:#C0392B!important;border-color:rgba(192,57,43,.35)!important;}
-html[data-theme="light"] .derived-field{background:#E3EEFD!important;color:#0B4DB0!important;}
-html[data-theme="light"] #view-add .derived-field{background:#F0F6FF!important;color:#0B4DB0!important;}
+html[data-theme="light"] .derived-field{background:#E3EEFD!important;color:#062C66!important;}
+html[data-theme="light"] #view-add .derived-field{background:#F0F6FF!important;color:#062C66!important;}
 
 /* --- الحضور: ألوان الأكواد تفضل مميزة --- */
 html[data-theme="light"] select.att-select.code-ج:not(#_){background:#F6E0DA!important;color:#8A3A22!important;border-color:#C1522F!important;}
 html[data-theme="light"] select.att-select.code-ط:not(#_){background:#E7EBF0!important;color:#365C91!important;border-color:#7C8FD6!important;}
-html[data-theme="light"] select.att-select.code-راحة:not(#_){background:#EAF2FE!important;color:#2F5FA8!important;border-color:#5F8FD8!important;}
+html[data-theme="light"] select.att-select.code-راحة:not(#_){background:#EAF2FE!important;color:#1A3766!important;border-color:#5F8FD8!important;}
 html[data-theme="light"] select.att-select.code-اضافي:not(#_){background:#EDEBF9!important;color:#5A3E9E!important;border-color:#8B72CE!important;}
 html[data-theme="light"] select.att-select.code-انسحاب:not(#_){background:#F2E2EE!important;color:#8E3A78!important;border-color:#C062AA!important;}
 html[data-theme="light"] select.att-select.code-عيد:not(#_){background:#DDF3EE!important;color:#146B54!important;border-color:#3FA88C!important;}
 
 /* --- حسابات المشاريع / المناقصة --- */
 html[data-theme="light"] .pa-results.three-results>div,
-html[data-theme="light"] .final-cost-summary>div{background:#F0F6FF;border-color:#B7D0F3;color:#0B4DB0;}
+html[data-theme="light"] .final-cost-summary>div{background:#F0F6FF;border-color:#B7D0F3;color:#062C66;}
 html[data-theme="light"] .offer-grid>div{background:#EAF2FE;}
 html[data-theme="light"] .account-breakdown>div{border-color:#B7D0F3;}
 html[data-theme="light"] .tender-table{background:#FFFFFF;border-color:#B7D0F3;}
 html[data-theme="light"] .tender-row{border-top-color:#D3E3F8;}
-html[data-theme="light"] .tender-row>span:first-child{color:#0B4DB0;}
+html[data-theme="light"] .tender-row>span:first-child{color:#062C66;}
 html[data-theme="light"] .tender-head{background:#DCEAFD;}
 html[data-theme="light"] .tender-row.highlight{background:#EAF2FE;}
 html[data-theme="light"] .tender-row.total{background:#CFE2FB;}
@@ -1546,15 +1546,15 @@ html[data-theme="light"] .type-row{background:#F0F6FF;border-color:#B7D0F3;}
 html[data-theme="light"] .pa-role-block{background:#F0F6FF;border-color:#B7D0F3;}
 html[data-theme="light"] .pa-role-summary{border-top-color:#D3E3F8;}
 html[data-theme="light"] .pa-role-title{border-bottom-color:#D3E3F8;}
-html[data-theme="light"] .pa-role-title b{color:#0B4DB0;}
+html[data-theme="light"] .pa-role-title b{color:#062C66;}
 html[data-theme="light"] .small-btn{border-color:#1769C2;}
 
 /* --- شاشة الدخول --- */
 html[data-theme="light"] #firebaseLogin{background:rgba(232,241,255,.88);}
 html[data-theme="light"] .firebase-login-card{box-shadow:0 20px 60px rgba(23,105,194,.22);}
 html[data-theme="light"] .project-summary-row b,
-html[data-theme="light"] .all-contracts-summary b{color:#0B4DB0;}
-html[data-theme="light"] .project-calc-box b{color:#0B4DB0;}
+html[data-theme="light"] .all-contracts-summary b{color:#062C66;}
+html[data-theme="light"] .project-calc-box b{color:#062C66;}
 
 /* =====================================================================
    LIGHT THEME — لمسات جمالية (مريحة للعين)
@@ -1566,7 +1566,7 @@ html[data-theme="light"]{
   --shadow-lg:0 4px 8px rgba(11,77,176,.06),0 20px 44px rgba(23,105,194,.17);
   --grad-blue:linear-gradient(135deg,#3A93F0 0%,#1769C2 55%,#0F4FA8 100%);
 }
-html[data-theme="light"] ::selection{background:#BBD6FA;color:#0B4DB0;}
+html[data-theme="light"] ::selection{background:#BBD6FA;color:#062C66;}
 
 /* خلفية ناعمة بتدرجات زرقاء هادية */
 html[data-theme="light"] body::after{
@@ -1613,19 +1613,19 @@ html[data-theme="light"] .table-wrap{
   box-shadow:var(--shadow-sm);overflow-x:auto;
 }
 html[data-theme="light"] .section-card h3{
-  font-size:15px;color:#0B4DB0;padding-bottom:10px;border-bottom:1px dashed #D3E3F8;margin-bottom:14px;
+  font-size:15px;color:#062C66;padding-bottom:10px;border-bottom:1px dashed #D3E3F8;margin-bottom:14px;
 }
 html[data-theme="light"] .section-card h3::before{
   content:"";width:5px;height:18px;border-radius:4px;background:linear-gradient(180deg,#3A93F0,#1257C2);flex:0 0 5px;
 }
 
 /* --- عناوين الصفحات --- */
-html[data-theme="light"] .pagetitle h1{font-size:23px;color:#0B4DB0;letter-spacing:.2px;}
+html[data-theme="light"] .pagetitle h1{font-size:23px;color:#062C66;letter-spacing:.2px;}
 html[data-theme="light"] .pagetitle h1::after{
   content:"";display:block;width:44px;height:4px;border-radius:4px;margin-top:7px;
   background:linear-gradient(90deg,#1769C2,#7DB6F5);
 }
-html[data-theme="light"] .pagetitle p{color:#5A85C9;}
+html[data-theme="light"] .pagetitle p{color:#2B4A80;}
 
 /* --- الرئيسية: العنوان الكبير --- */
 html[data-theme="light"] #view-dashboard .dashboard-hero-title{
@@ -1645,7 +1645,7 @@ html[data-theme="light"] #view-dashboard .dashboard-hero-title h2{
   -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;
   text-shadow:none;
 }
-html[data-theme="light"] #view-dashboard .dashboard-hero-title span{color:#4A78C0;font-size:15px;letter-spacing:.3px;}
+html[data-theme="light"] #view-dashboard .dashboard-hero-title span{color:#2B4A80;font-size:15px;letter-spacing:.3px;}
 html[data-theme="light"] #view-dashboard .dashboard-hero-title:hover{
   transform:translateY(-3px);border-color:rgba(23,105,194,.4);box-shadow:var(--shadow-lg),0 0 0 4px rgba(58,147,240,.10);
 }
@@ -1654,7 +1654,7 @@ html[data-theme="light"] #view-dashboard .dashboard-hero-title:hover{
 html[data-theme="light"] #view-dashboard .dashboard-clock-wrap{
   background:#FFFFFF;border:1px solid #D3E3F8;border-radius:16px;padding:7px 20px 6px;box-shadow:var(--shadow-sm);
 }
-html[data-theme="light"] #view-dashboard .dashboard-clock{font-size:21px;color:#0B4DB0;}
+html[data-theme="light"] #view-dashboard .dashboard-clock{font-size:21px;color:#062C66;}
 
 /* --- كروت الإحصائيات --- */
 @media(min-width:881px){
@@ -1671,8 +1671,8 @@ html[data-theme="light"] .stat-card::after{
 html[data-theme="light"] #view-dashboard .stat-card::before{
   background:radial-gradient(220px 90px at 100% 0%,rgba(58,147,240,.12),transparent 70%);
 }
-html[data-theme="light"] .stat-card .n{font-size:30px;color:#0B4DB0;letter-spacing:.3px;}
-html[data-theme="light"] .stat-card .l{color:#4A78C0;font-size:12.8px;}
+html[data-theme="light"] .stat-card .n{font-size:30px;color:#062C66;letter-spacing:.3px;}
+html[data-theme="light"] .stat-card .l{color:#2B4A80;font-size:12.8px;}
 /* ألوان مختلفة هادية لكل كرت */
 html[data-theme="light"] .stat-card.accent{--bar:#1769C2;background:linear-gradient(160deg,#F2F8FF,#DCEBFD)!important;}
 html[data-theme="light"] .stat-card.gold{--bar:#5B6FE0;background:linear-gradient(160deg,#F6F7FF,#E3E8FF)!important;}
@@ -1696,12 +1696,12 @@ html[data-theme="light"] #view-dashboard .dashboard-quick-actions{
   background:linear-gradient(180deg,#FFFFFF,#F5F9FF);border:1px solid rgba(23,105,194,.16);border-radius:22px;
   box-shadow:inset 0 3px 0 #1769C2,var(--shadow-md);padding:20px 20px 22px;
 }
-html[data-theme="light"] #view-dashboard .quick-action-title{color:#0B4DB0;font-size:17px;}
+html[data-theme="light"] #view-dashboard .quick-action-title{color:#062C66;font-size:17px;}
 html[data-theme="light"] #view-dashboard .quick-action-title::after{
   content:"";display:block;width:46px;height:4px;border-radius:4px;margin:8px auto 0;background:linear-gradient(90deg,#1769C2,#7DB6F5);
 }
 html[data-theme="light"] #view-dashboard .quick-action-card{
-  background:#FFFFFF;border:1px solid #D3E3F8;border-radius:16px;color:#0B4DB0;
+  background:#FFFFFF;border:1px solid #D3E3F8;border-radius:16px;color:#062C66;
   box-shadow:0 1px 2px rgba(11,77,176,.05),0 6px 16px rgba(23,105,194,.07);
 }
 html[data-theme="light"] #view-dashboard .quick-action-card:hover{
@@ -1720,7 +1720,7 @@ html[data-theme="light"] .dep-row .bar i{background:linear-gradient(90deg,#1769C
 html[data-theme="light"] .dep-row .count{color:#1769C2;font-weight:700;}
 html[data-theme="light"] .expiring-item{border-bottom-color:#E4EEFC;padding:11px 12px;margin:0 -6px;border-radius:10px;transition:background .15s;}
 html[data-theme="light"] .expiring-item:hover{background:#F0F6FF;}
-html[data-theme="light"] .expiring-item .what{color:#5A85C9;}
+html[data-theme="light"] .expiring-item .what{color:#2B4A80;}
 html[data-theme="light"] .pill{padding:4px 11px;}
 html[data-theme="light"] .pill-gold{background:#FFF3D9;color:#96651A;}
 html[data-theme="light"] .pill-red{background:#FDE7E4;color:#B93A2C;}
@@ -1728,9 +1728,9 @@ html[data-theme="light"] .pill-teal{background:#E0EEFF;color:#1257C2;}
 
 /* --- الجداول --- */
 html[data-theme="light"] thead th{
-  background:linear-gradient(180deg,#F0F6FF,#E0ECFC);color:#0B4DB0;font-weight:700;border-bottom:1px solid #C9DDF7;padding:12px 14px;
+  background:linear-gradient(180deg,#F0F6FF,#E0ECFC);color:#062C66;font-weight:700;border-bottom:1px solid #C9DDF7;padding:12px 14px;
 }
-html[data-theme="light"] tbody td{border-bottom-color:#E9F1FD;color:#0B4DB0;}
+html[data-theme="light"] tbody td{border-bottom-color:#E9F1FD;color:#062C66;}
 html[data-theme="light"] tbody tr:nth-child(even){background:#F8FBFF;}
 html[data-theme="light"] tbody tr:hover{background:#EAF3FF;}
 
@@ -1793,7 +1793,7 @@ html[data-theme="light"] .si-row{background:#EEF5FF}
 .pay-auto-hint{margin:0 0 14px;padding:11px 14px;border-radius:12px;border:1px solid var(--border);background:var(--teal-soft);color:var(--ink);font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
 .pay-auto-hint[hidden]{display:none}
 .pay-auto-hint::before{content:"✓";display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--teal);color:#fff;font-size:12px;flex:0 0 20px}
-html[data-theme="light"] .pay-auto-hint{background:linear-gradient(90deg,#EAF3FF,#F5F9FF);border-color:#B7D0F3;color:#0B4DB0}
+html[data-theme="light"] .pay-auto-hint{background:linear-gradient(90deg,#EAF3FF,#F5F9FF);border-color:#B7D0F3;color:#062C66}
 
 /* ===== المشاريع: تواصل متعدد / جداول / سعة ===== */
 .multi-list{display:flex;flex-direction:column;gap:8px}
