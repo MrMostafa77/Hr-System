@@ -3497,3 +3497,33 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
 @media(max-width:1000px){#view-coverage .cov-filter-row{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){#view-coverage .cov-filter-row{grid-template-columns:1fr}#view-coverage .cov-filter-row2{grid-template-columns:1fr}}
 @media print{body.print-landscape-coverage #view-coverage .cov-filter-row,body.print-landscape-coverage #view-coverage .cov-ff label{display:none!important}}
+
+/* ===== تقارير الرواتب: شريط الأزرار والفلاتر ===== */
+#view-reports .pay-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:5px;background:var(--surface);border:1px solid var(--border);border-radius:14px;}
+#view-reports .pay-actions .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 12px;font-size:12.5px;white-space:nowrap;}
+#view-reports .pay-menu{position:relative;}
+#view-reports .pay-menu summary{list-style:none;cursor:pointer;user-select:none;}
+#view-reports .pay-menu summary::-webkit-details-marker{display:none;}
+#view-reports .pay-menu summary.btn{background:var(--teal);border-color:var(--teal);color:#fff;}
+#view-reports .pay-caret{font-size:10px;transition:transform .18s;}
+#view-reports .pay-menu[open] .pay-caret{transform:rotate(180deg);}
+#view-reports .pay-menu-list{position:absolute;top:calc(100% + 8px);inset-inline-end:0;z-index:60;min-width:240px;padding:6px;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 14px 34px rgba(10,25,55,.22);}
+#view-reports .pay-menu-list .pay-menu-item{width:100%;justify-content:flex-start;border-color:transparent;box-shadow:none;background:transparent;color:var(--ink);}
+#view-reports .pay-menu-list .pay-menu-item:hover{background:var(--teal-soft);color:var(--teal);transform:none;}
+#view-reports .pay-menu-list .pay-menu-item.btn-primary{background:var(--teal-soft);color:var(--teal);}
+#view-reports .pay-menu-title{padding:6px 10px 3px;font-size:11px;font-weight:700;color:var(--ink-soft);}
+#view-reports .pay-menu-sep{margin-top:4px;border-top:1px solid var(--border-soft);padding-top:9px;}
+#view-reports .pay-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end;padding:12px;background:var(--border-soft);border:1px solid var(--border);border-radius:12px;}
+#view-reports .pay-filters .payroll-filter-group{min-width:0;margin:0;}
+#view-reports .pay-filters .payroll-search-wide{grid-column:span 2;}
+#view-reports .pay-filters select,#view-reports .pay-filters input{width:100%;min-width:0;height:38px;min-height:38px;margin:0;font-size:13px;background-color:var(--surface);}
+#view-reports .pay-filters #payrollCount{grid-column:1/-1;justify-self:start;}
+@media(min-width:1250px){
+  #view-reports .pay-filters{grid-template-columns:repeat(7,minmax(0,1fr));}
+  #view-reports .pay-filters .payroll-search-wide{grid-column:auto;}
+}
+@media(max-width:600px){
+  #view-reports .pay-filters{grid-template-columns:1fr 1fr;}
+  #view-reports .pay-actions{width:100%;}
+  #view-reports .pay-menu-list{inset-inline-end:auto;inset-inline-start:0;}
+}

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=cov-flt1">
+<link rel="stylesheet" href="css/style.css?v=pay-ui-1">
 </head>
 <body>
 
@@ -1538,20 +1538,29 @@
           <button class="btn mobile-menu-btn icon-btn" data-menu>
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
           </button>
-          <button class="btn" id="payrollRecalcBtn" title="للشهور المنتهية فقط: يعيد الحساب بالرواتب الحالية ويثبّته من جديد">إعادة احتساب الشهر</button>
-          <button class="btn" id="payrollPreviewAllBtn">معاينة المسير</button>
-          <button class="btn" id="payrollBankAllBtn" title="ترحيل كل موظفي الشهر المعروضين على كشف البنك (بدون تنزيل Excel — التنزيل من صفحة كشف البنك)">ترحيل الرواتب كلها</button>
-          <button class="btn" id="payrollBankSelBtn" title="اختيار موظفين بعينهم وترحيلهم على كشف البنك">ترحيل موظفين معينين</button>
-          <button class="btn" id="payrollUnpostAllBtn" title="إلغاء ترحيل كل الموظفين المعروضين من كشف البنك">عدم ترحيل الكل</button>
-          <button class="btn" id="payrollUnpostSelBtn" title="اختيار موظفين بعينهم وإلغاء ترحيلهم من كشف البنك">عدم ترحيل موظفين معينين</button>
-          <button class="btn" id="printReportBtn">
+          <div class="pay-actions">
+            <button class="btn" id="payrollPreviewAllBtn"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z"/></svg>معاينة المسير</button>
+            <button class="btn" id="printReportBtn">
             <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-5a1 1 0 011-1h16a1 1 0 011 1v5a1 1 0 01-1 1h-2M6 14h12v7H6z"/></svg>
             طباعة الكشف
           </button>
+            <button class="btn" id="payrollRecalcBtn" title="للشهور المنتهية فقط: يعيد الحساب بالرواتب الحالية ويثبّته من جديد"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 11-3-6.700M21 3v6h-6"/></svg>إعادة احتساب الشهر</button>
+            <details class="pay-menu" id="payPostMenu">
+              <summary class="btn btn-primary"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>ترحيل الرواتب<span class="pay-caret">▾</span></summary>
+              <div class="pay-menu-list">
+                <div class="pay-menu-title">ترحيل على كشف البنك</div>
+                <button class="btn pay-menu-item" id="payrollBankAllBtn" title="ترحيل كل موظفي الشهر المعروضين على كشف البنك (بدون تنزيل Excel — التنزيل من صفحة كشف البنك)"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 13l4 4L19 7"/></svg>ترحيل الرواتب كلها</button>
+                <button class="btn pay-menu-item" id="payrollBankSelBtn" title="اختيار موظفين بعينهم وترحيلهم على كشف البنك"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 11l2 2 4-4M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0"/></svg>ترحيل موظفين معينين</button>
+                <div class="pay-menu-title pay-menu-sep">إلغاء الترحيل</div>
+                <button class="btn pay-menu-item" id="payrollUnpostAllBtn" title="إلغاء ترحيل كل الموظفين المعروضين من كشف البنك"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>عدم ترحيل الكل</button>
+                <button class="btn pay-menu-item" id="payrollUnpostSelBtn" title="اختيار موظفين بعينهم وإلغاء ترحيلهم من كشف البنك"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 11h6M9 11a4 4 0 100-8 4 4 0 000 8zM2 21a7 7 0 0114 0"/></svg>عدم ترحيل موظفين معينين</button>
+              </div>
+            </details>
+          </div>
         </div>
       </div>
       <div class="card section-card full-page-data-card" style="margin-bottom:18px;">
-        <div class="att-toolbar payroll-toolbar">
+        <div class="att-toolbar payroll-toolbar pay-filters">
           <div class="payroll-filter-group"><label>شهر المسير</label><select id="payrollMonth"></select></div>
           <div class="payroll-filter-group payroll-search-wide"><label>البحث بالكود أو الاسم</label><input type="search" id="payrollSearch" placeholder="بحث بالكود أو الاسم"></div>
           <div class="payroll-filter-group"><label>المشروع</label><select id="payrollProjectFilter"><option value="">كل المشاريع</option></select></div>
@@ -1737,7 +1746,7 @@
 <script src="js/statements.js?v=20261222-wa-2" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261222-covflt-1" defer></script>
+<script src="js/app.js?v=20261223-payui-1" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){

@@ -4707,7 +4707,7 @@
     if(pnlPanel)pnlPanel.style.display=pnlMode?'':'none';
     if(bankPanel)bankPanel.style.display=bankMode?'':'none';   // كل تقرير في تبويبه فقط: لا يبقى كشف البنك ظاهرًا في تقارير الموظفين/المشاريع
     // أزرار الشريط العلوي خاصة بمسير الرواتب فقط
-    ['payrollRecalcBtn','payrollPreviewAllBtn','payrollBankAllBtn','payrollBankSelBtn','printReportBtn'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=(projectMode||employeeMode||coverageMode||bankMode||delMode||pnlMode)?'none':''; });
+    ['payrollRecalcBtn','payrollPreviewAllBtn','payrollBankAllBtn','payrollBankSelBtn','printReportBtn','payPostMenu'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=(projectMode||employeeMode||coverageMode||bankMode||delMode||pnlMode)?'none':''; });
     if(card)card.style.display=(projectMode||employeeMode||coverageMode||bankMode||delMode||pnlMode)?'none':'';
     { const sb=document.getElementById('paySelBar'); if(sb&&(projectMode||employeeMode||coverageMode||bankMode||delMode||pnlMode)) sb.style.display='none'; }
     if(panel)panel.style.display=projectMode?'':'none';
@@ -5204,6 +5204,9 @@
     if(!confirm(`إلغاء ترحيل ${nm} من كشف البنك لشهر ${monthLabel(bankState.month)}؟`)) return;
     delete rec.bank; persistCloud(`تم إلغاء ترحيل ${nm}`); renderBankReport();
   });
+  // قائمة «ترحيل الرواتب»: تُغلق بعد اختيار أمر أو بالضغط خارجها أو بزر Esc
+  document.addEventListener('click',ev=>{ const m=document.getElementById('payPostMenu'); if(m&&m.open&&(!m.contains(ev.target)||ev.target.closest('.pay-menu-item'))) m.open=false; });
+  document.addEventListener('keydown',ev=>{ const m=document.getElementById('payPostMenu'); if(ev.key==='Escape'&&m) m.open=false; });
   document.getElementById('payrollBankAllBtn')?.addEventListener('click',()=>{
     const ym=document.getElementById('payrollMonth')?.value; if(!ym){ showToast('لا يوجد شهر مسير متاح'); return; }
     const list=payrollFilteredList(ym); if(!list.length){ showToast('لا يوجد موظفون مطابقون للترحيل'); return; }
