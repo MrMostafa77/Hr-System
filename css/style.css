@@ -3604,3 +3604,14 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
   #view-attendance .table-wrap.att-pinned .att-table thead th:not(.att-fri){background:var(--border-soft);}
   #view-attendance .table-wrap.att-pinned .att-table thead th.name-col{z-index:8;}
 }
+
+/* الثيم الأبيض: كتابة القائمة الجانبية أغمق */
+html[data-theme="light"] .sidebar .nav-child,
+html[data-theme="light"] .sidebar .nav-group-toggle,
+html[data-theme="light"] .sidebar nav button,
+html[data-theme="light"] .sidebar nav a{color:#062C66!important;opacity:1!important;font-weight:700;}
+html[data-theme="light"] .sidebar .nav-group-toggle b,
+html[data-theme="light"] .sidebar .nav-section-label,
+html[data-theme="light"] .sidebar .sidebar-foot,
+html[data-theme="light"] .sidebar .brand-text span,
+html[data-theme="light"] .sidebar .theme-toggle{color:#203F73!important;opacity:1!important;}
