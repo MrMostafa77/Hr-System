@@ -5765,6 +5765,18 @@
     return ks.length?ks.map(k=>(EMP_STATUS_LIST.find(x=>x.k===k)||{}).label||k).join('، '):'على رأس العمل';
   }
   function attHasDuty(e,cols){ return !cols.length || cols.some(c=>{ const k=attCodeAt(c.ym,e.id,c.d); return !!k && k!=='-'; }); }
+  // مصدر رمز «ط» في يوم معيّن: تغطيات / دعم / إجراءات / مخزّن في الحضور نفسه
+  function attTaSource(empId,c){
+    const id=String(empId), day=x=>String(x||'').slice(0,10)===c.iso, src=[];
+    (coverage||[]).filter(r=>String(covGuardAttId(r)||'')===id && day(r.date)).forEach(r=>{
+      const ab=r.absentName||(employees.find(x=>String(x.id)===String(r.absentId))||{}).fullname||'';
+      src.push(`من تبويب ${covIsSupport(r)?'الدعم':'التغطيات'}${r.location?' — '+r.location:''}${ab?' — بدل '+ab:''}`);
+    });
+    (penalties||[]).filter(p=>String(p.empId)===id && day(p.date) && penRecCode(p)==='ط').forEach(p=>src.push(`من إجراءات الموظفين${p.type?' — '+p.type:''}${p.project?' — '+p.project:''}`));
+    const raw=attendance[c.ym]?.[empId]?.[c.d];
+    if(!src.length && raw==='ط') src.push('مخزّنة في كشف الحضور نفسه بدون أي تغطية أو إجراء (إدخال يدوي، أو بقايا سجل اتمسح)');
+    return src.join(' + ')||'مصدر غير معروف';
+  }
   // سبب ظهور الاسم في الكشف (يظهر عند البحث عنه)
   function attWhyShown(e,cols){
     const id=String(e.id), first=cols[0]?.iso||'', last=cols[cols.length-1]?.iso||'', out=[];
@@ -5775,6 +5787,7 @@
     if(start && autoH) out.push(`${autoH} يوم «ح» تلقائي لأن له عقدًا ومباشرة بتاريخ ${fmtDMY(start)} ولا توجد حالة توقفه`);
     if(covs.length) out.push(`${covs.length} تغطية مسجلة: ${covs.slice(0,6).map(c=>`${fmtDMY(String(c.date).slice(0,10))}${c.location?' — '+c.location:''}`).join('، ')}`);
     if(manual) out.push(`${manual} يوم مُدخل يدويًا`);
+    cols.filter(c=>attCodeAt(c.ym,e.id,c.d)==='ط').slice(0,10).forEach(c=>out.push(`«ط» يوم ${fmtDMY(c.iso)}: ${attTaSource(e.id,c)}`));
     return out.join(' | ')||'له رموز من الإجراءات المسجلة عليه في هذه الفترة';
   }
   function attFilteredList(){
@@ -5892,7 +5905,7 @@
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
         const man = (rel ? rel.__relDays.has(c.iso) : (!gdays && !e.isCov)) && attManualAt(c.ym, e.id, c.d);
         const autoC = man ? (attSystemCode(c.ym, e.id, c.d)||'—') : '';
-        cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:''} disabled>${opts}</select></td>`;
+        cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${code==='ط'?`title="${escapeAttr(attTaSource(e.id,c))}"`:(man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:'')} disabled>${opts}</select></td>`;
       });
       cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${rel?relRowWork(rel,cols):(gdays?gdays.size:attWorkDays(cols, e.id))}</td>
         <td class="sum-col" data-sum="ح" data-emp="${e.id}">${sum['ح']}</td>
