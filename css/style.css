@@ -3595,3 +3595,12 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
 /* الرواتب وكشف البنك: الجدول المثبّت يقف تحت شريط التبويبات */
 @media screen{#view-reports .table-wrap.pay-pinned{scroll-margin-top:var(--tabs-h,0px);max-height:calc(100vh - var(--tabs-h,0px) - 16px);}}
 @media print{#fuSection.fu-pinned .fu-table thead th{position:static;box-shadow:none}}
+
+/* تثبيت رأس جدول الحضور والانصراف */
+.att-pin-row{margin:0 0 8px;}
+@media screen{
+  #view-attendance .table-wrap.att-pinned{overflow:auto;max-height:calc(100vh - var(--tabs-h,0px) - 16px);scroll-margin-top:var(--tabs-h,0px);}
+  #view-attendance .table-wrap.att-pinned .att-table thead th{position:sticky;top:0;z-index:6;}
+  #view-attendance .table-wrap.att-pinned .att-table thead th:not(.att-fri){background:var(--border-soft);}
+  #view-attendance .table-wrap.att-pinned .att-table thead th.name-col{z-index:8;}
+}

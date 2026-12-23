@@ -4776,6 +4776,19 @@
     payPinApply();
     if(payPinned) document.querySelector('.payroll-statement-table')?.parentElement.scrollIntoView({behavior:'smooth',block:'start'});
   });
+  let attPinned=false; try{ attPinned=localStorage.getItem('att_pin_head')==='1'; }catch(_){}
+  function attPinApply(){
+    const wrap=document.querySelector('#view-attendance .att-table')?.parentElement, btn=document.getElementById('attPinBtn'); if(!wrap||!btn) return;
+    wrap.classList.toggle('att-pinned',attPinned);
+    btn.classList.toggle('btn-primary',attPinned); btn.setAttribute('aria-pressed',String(attPinned));
+    btn.textContent=attPinned?'📌 إلغاء تثبيت الرأس':'📌 تثبيت رأس الجدول';
+  }
+  document.getElementById('attPinBtn')?.addEventListener('click',()=>{
+    attPinned=!attPinned; try{ localStorage.setItem('att_pin_head',attPinned?'1':'0'); }catch(_){}
+    attPinApply();
+    if(attPinned) document.querySelector('#view-attendance .att-table')?.parentElement.scrollIntoView({behavior:'smooth',block:'start'});
+  });
+  attPinApply();
   let bankPinned=false; try{ bankPinned=localStorage.getItem('bank_pin_head')==='1'; }catch(_){}
   function bankPinApply(){
     const btn=document.getElementById('bankPinBtn'); if(!btn) return;
