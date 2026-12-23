@@ -4776,6 +4776,18 @@
     payPinApply();
     if(payPinned) document.querySelector('.payroll-statement-table')?.parentElement.scrollIntoView({behavior:'smooth',block:'start'});
   });
+  let bankPinned=false; try{ bankPinned=localStorage.getItem('bank_pin_head')==='1'; }catch(_){}
+  function bankPinApply(){
+    const btn=document.getElementById('bankPinBtn'); if(!btn) return;
+    document.querySelector('#bankOutput .table-wrap')?.classList.toggle('pay-pinned',bankPinned);
+    btn.classList.toggle('btn-primary',bankPinned); btn.setAttribute('aria-pressed',String(bankPinned));
+    btn.textContent=bankPinned?'📌 إلغاء تثبيت الرأس':'📌 تثبيت رأس الجدول';
+  }
+  document.getElementById('bankPinBtn')?.addEventListener('click',()=>{
+    bankPinned=!bankPinned; try{ localStorage.setItem('bank_pin_head',bankPinned?'1':'0'); }catch(_){}
+    bankPinApply();
+    if(bankPinned) document.querySelector('#bankOutput .table-wrap')?.scrollIntoView({behavior:'smooth',block:'start'});
+  });
   /* إجماليات شاشة المسير: تتغير مع كل الفلاتر (الشهر/المشروع/المنطقة/البحث/حالة الترحيل) */
   function renderPayrollTotals(list,stmts){
     const foot=document.getElementById('reportTableFoot'), bar=document.getElementById('payTotalsBar');
@@ -5053,7 +5065,7 @@
     const heads=[['Employee IBAN','أيبان الموظف'],['Employee Name','إسم الموظف'],['Employee Number','الرقم الوظيفي'],['ID Number','رقم الهوية'],['Total Salary','الراتب الإجمالي'],['Basic Salary','الراتب الأساسي'],['Housing Allowance','بدل السكن'],['Other Earnings','بدلات أخرى'],['Deductions','الخصومات'],['Employee Remarks','ملاحظات الموظف'],['Employee Job Title','الوظيفة']];
     const body=rows.map((x,i)=>{ const paid=!!x.paid, elig=bankEligible(x); return `<tr${x.returned?' class="bk-returned"':paid?' class="bk-paid"':''}>${selOn?(elig?`<td class="no-print"><input type="checkbox" data-bank-sel="${escapeAttr(x.id)}" ${bankSel.ids.has(String(x.id))?'checked':''}></td>`:'<td class="no-print"></td>'):''}<td class="bk-ltr">${x.iban?escapeHtml(x.iban):'<span class="bk-warn">بدون آيبان</span>'}</td><td class="bk-name">${escapeHtml(x.name||'—')}${x.delegated&&x.guard&&x.guard!==x.name?`<br><small class="bk-small">تفويض عن: ${escapeHtml(x.guard)}</small>`:''}${x.mergedN?`<br><small class="bk-small">مجمّع من ${x.mergedN}: ${escapeHtml(x.guard)}</small>`:''}</td><td class="bk-num">${escapeHtml(x.empnoAll||x.empno||String(i+1))}</td><td class="bk-num">${escapeHtml(x.idnum||'')}</td><td class="bk-num bk-total">${bankNum(x.total)}</td><td class="bk-num">${bankNum(x.basic)}</td><td class="bk-num">${bankNum(x.housing)}</td><td class="bk-num">${bankNum(x.other)}</td><td class="bk-num">${bankNum(x.ded)}</td><td>${escapeHtml(x.remarks)}</td><td>${escapeHtml(x.job||'')}</td><td class="bk-small">${x.at?escapeHtml(fmtDMY(String(x.at).slice(0,10))):''}</td><td class="bk-small">${bankStatusHtml(x)}</td><td class="bk-num">${bankBatchCell(x)}</td><td>${escapeHtml(x.project||'—')}</td>${act?`<td class="no-print">${bankActionsHtml(x)}</td>`:''}</tr>`}).join('');
     return `<div class="bank-sheet"><div class="bank-banner"><b>ARB WPS Payroll Payments File</b><span>ملف دفع الرواتب لمصرف الراجحي</span></div>
-      <div class="table-wrap"><table class="bank-table"><thead><tr>${selOn?'<th class="no-print"></th>':''}${heads.map(h=>`<th><b>${h[0]}</b><span>${h[1]}</span></th>`).join('')}<th><b>Posted</b><span>تاريخ الترحيل</span></th><th><b>Payment</b><span>حالة الصرف</span></th><th><b>Batch</b><span>الدفعة</span></th><th><b>Project</b><span>المشروع</span></th>${act?'<th class="no-print"></th>':''}</tr></thead>
+      <div class="table-wrap"><table class="bank-table"><thead><tr>${selOn?'<th class="no-print"></th>':''}${heads.map(h=>`<th${h[0]==='Total Salary'?' class="bk-total-head"':''}><b>${h[0]}</b><span>${h[1]}</span></th>`).join('')}<th><b>Posted</b><span>تاريخ الترحيل</span></th><th><b>Payment</b><span>حالة الصرف</span></th><th><b>Batch</b><span>الدفعة</span></th><th><b>Project</b><span>المشروع</span></th>${act?'<th class="no-print"></th>':''}</tr></thead>
       <tbody>${body||`<tr><td colspan="${(act?16:15)+(selOn?1:0)}" class="empty-note">لا يوجد موظفون مرحّلون مطابقون للفلاتر.</td></tr>`}</tbody>
       <tfoot><tr class="bank-foot"><td colspan="${4+(selOn?1:0)}">الإجمالي — ${rows.length} ${bankState.merge?'سطر (مجمّع)':'موظف'}</td><td class="bk-num bk-total">${bankNum(t.total)}</td><td class="bk-num">${bankNum(t.basic)}</td><td class="bk-num">${bankNum(t.housing)}</td><td class="bk-num">${bankNum(t.other)}</td><td class="bk-num">${bankNum(t.ded)}</td><td colspan="${act?7:6}"></td></tr></tfoot></table></div></div>`;
   }
@@ -5080,14 +5092,18 @@
         bs.value=bankState.batch;
       }
       const mb=document.getElementById('bankMergeBtn');
-      if(mb){ mb.textContent='تجميع الأسماء/الآيبانات: '+(bankState.merge?'مفعّل':'معطّل'); mb.classList.toggle('btn-primary',bankState.merge); }
+      if(mb){ mb.textContent='تجميع المتشابه: '+(bankState.merge?'مفعّل':'معطّل'); mb.classList.toggle('btn-primary',bankState.merge); }
     }
     const rawRows=bankFilteredRows(), t=bankTotals(rawRows), rows=bankState.merge?bankMergeRows(rawRows):rawRows;
     { const vis=new Set(rawRows.map(x=>String(x.id))); [...bankSel.ids].forEach(id=>{ if(!vis.has(id)) bankSel.ids.delete(id); }); }
     const bSum=a=>r2(a.reduce((q,x)=>q+(Number(x.total)||0),0)), bOk=rawRows.filter(x=>x.paid&&!x.returned), bRt=rawRows.filter(x=>x.returned), bUn=rawRows.filter(x=>!x.paid);
     const cnt=document.getElementById('bankCount'); if(cnt) cnt.textContent=bankState.merge?`${rows.length} سطر مجمّع (${rawRows.length} موظف من ${all.length})`:`${rows.length} من ${all.length} موظف`;
-    if(!months.length){ out.innerHTML='<div class="empty-note">لا توجد رواتب مرحّلة بعد. من «تقارير الرواتب» اضغط «ترحيل الرواتب كلها» أو «ترحيل موظفين معينين» وستظهر هنا.</div>'; return; }
-    out.innerHTML=`<div class="bank-summary"><div><small>عدد الموظفين</small><b>${rawRows.length}</b></div><div class="main"><small>إجمالي الرواتب (Total Salary)</small><b>${bankNum(t.total)}</b></div><div><small>الأساسي</small><b>${bankNum(t.basic)}</b></div><div><small>بدل السكن</small><b>${bankNum(t.housing)}</b></div><div><small>بدلات أخرى</small><b>${bankNum(t.other)}</b></div><div><small>الخصومات</small><b>${bankNum(t.ded)}</b></div><div class="bk-sum-ok"><small>مصروف فعلًا (${bOk.length})</small><b>${bankNum(bSum(bOk))}</b></div><div class="${bRt.length?'bk-sum-ret':''}"><small>مرتد — يحتاج إعادة صرف (${bRt.length})</small><b>${bankNum(bSum(bRt))}</b></div><div><small>لم يُصرف بعد (${bUn.length})</small><b>${bankNum(bSum(bUn))}</b></div></div>`+bankSheetHtml(rows,false);
+    if(!months.length){ { const st=document.getElementById('bankStats'); if(st) st.innerHTML=''; } out.innerHTML='<div class="empty-note">لا توجد رواتب مرحّلة بعد. من «تقارير الرواتب» اضغط «ترحيل الرواتب كلها» أو «ترحيل موظفين معينين» وستظهر هنا.</div>'; return; }
+    const card=(label,val,cls='',sub='')=>`<div class="pay-stat ${cls}"><small title="${label}">${label}</small><b>${val}</b>${sub?`<em>${sub}</em>`:''}</div>`;
+    const stats=document.getElementById('bankStats');
+    if(stats) stats.innerHTML=card('عدد الموظفين',rawRows.length,'',bankState.merge?`${rows.length} سطر مجمّع`:`من ${all.length}`)+card('إجمالي الرواتب',bankNum(t.total),'main')+card('الأساسي',bankNum(t.basic))+card('بدل السكن',bankNum(t.housing))+card('بدلات أخرى',bankNum(t.other))+card('الخصومات',bankNum(t.ded),'ded')+card('✔ مصروف فعلًا',bankNum(bSum(bOk)),'paid',`${bOk.length} موظف`)+card('⚠ مرتد',bankNum(bSum(bRt)),bRt.length?'ret':'',`${bRt.length} موظف`)+card('⏳ لم يُصرف',bankNum(bSum(bUn)),'unpaid',`${bUn.length} موظف`);
+    out.innerHTML=bankSheetHtml(rows,false);
+    bankPinApply();
     bankSelRefresh();
   }
   /* ===== الصرف على دفعات + الارتداد (المرتد يبقى مسيره مقفولًا حتى إعادة الصرف أو إلغاء الصرف) ===== */
@@ -5215,6 +5231,31 @@
     w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف البنك — ${escapeHtml(monthLabel(bankState.month))}</title><style>body{font-family:Arial,Tahoma,sans-serif;margin:14px;color:#111}.bank-banner{background:#0a3fcc;color:#fff;text-align:center;padding:12px;font-size:16px}.bank-banner b,.bank-banner span{display:block}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:0}th,td{border:1px solid #bbb;padding:5px 6px;text-align:center}th{background:#dce6f5}th b,th span{display:block}.bk-total{background:#e6e6e6;font-weight:700}.bank-foot td{font-weight:700;background:#f2f4f8}.no-print{display:none}@page{size:A4 landscape;margin:8mm}</style></head><body>${bankSheetHtml(rows,true)}</body></html>`);
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   });
+  // PDF مباشر: صفحات A4 بالعرض، 22 موظفًا في الصفحة، والإجمالي في آخر صفحة
+  document.getElementById('bankPdfBtn')?.addEventListener('click',async()=>{
+    if(!pdrCanFinance()){ showToast('تنزيل كشف البنك يحتاج صلاحية المالية'); return; }
+    const rows=bankDisplayRows(); if(!rows.length){ showToast('لا توجد بيانات لتنزيلها'); return; }
+    if(!window.html2canvas||!(window.jspdf&&window.jspdf.jsPDF)){ showToast('مكتبة PDF غير محمّلة — تحقق من الاتصال بالإنترنت'); return; }
+    const month=monthLabel(bankState.month), btn=document.getElementById('bankPdfBtn');
+    const host=document.createElement('div'); host.id='bankPdfHost'; host.dir='rtl';
+    document.body.appendChild(host); btn.disabled=true; showToast('جارٍ تجهيز ملف PDF…');
+    try{
+      const full=document.createElement('div'); full.innerHTML=bankSheetHtml(rows,true);
+      const pdf=new window.jspdf.jsPDF({orientation:'landscape',unit:'mm',format:'a4'}), per=22, pages=Math.ceil(rows.length/per);
+      for(let p=0;p<pages;p++){
+        const page=full.cloneNode(true);
+        page.querySelectorAll('tbody tr').forEach((tr,i)=>{ if(i<p*per||i>=(p+1)*per) tr.remove(); });
+        if(p<pages-1) page.querySelector('tfoot')?.remove();
+        host.innerHTML=page.innerHTML;
+        const canvas=await html2canvas(host,{scale:2,backgroundColor:'#ffffff'});
+        let w=281, ht=canvas.height*w/canvas.width; if(ht>194){ w=w*194/ht; ht=194; }
+        if(p) pdf.addPage();
+        pdf.addImage(canvas.toDataURL('image/jpeg',0.92),'JPEG',(297-w)/2,8,w,ht);
+      }
+      pdf.save(`كشف_البنك_${month.replace(/\s+/g,'_')}.pdf`);
+    }catch(err){ console.error(err); showToast('تعذر إنشاء PDF'); }
+    finally{ host.remove(); btn.disabled=false; }
+  });
   document.getElementById('bankOutput')?.addEventListener('click',e=>{
     const b=e.target.closest('[data-bank-unpost]'); if(!b) return;
     if(!pdrCanFinance()){ showToast('إلغاء الترحيل يحتاج صلاحية المالية'); return; }
@@ -5225,8 +5266,8 @@
     delete rec.bank; persistCloud(`تم إلغاء ترحيل ${nm}`); renderBankReport();
   });
   // قائمة «ترحيل الرواتب»: تُغلق بعد اختيار أمر أو بالضغط خارجها أو بزر Esc
-  document.addEventListener('click',ev=>{ const m=document.getElementById('payPostMenu'); if(m&&m.open&&(!m.contains(ev.target)||ev.target.closest('.pay-menu-item'))) m.open=false; });
-  document.addEventListener('keydown',ev=>{ const m=document.getElementById('payPostMenu'); if(ev.key==='Escape'&&m) m.open=false; });
+  document.addEventListener('click',ev=>{ document.querySelectorAll('#view-reports .pay-menu[open]').forEach(m=>{ if(!m.contains(ev.target)||ev.target.closest('.pay-menu-item')) m.open=false; }); });
+  document.addEventListener('keydown',ev=>{ if(ev.key==='Escape') document.querySelectorAll('#view-reports .pay-menu[open]').forEach(m=>{ m.open=false; }); });
   document.getElementById('payrollBankAllBtn')?.addEventListener('click',()=>{
     const ym=document.getElementById('payrollMonth')?.value; if(!ym){ showToast('لا يوجد شهر مسير متاح'); return; }
     const list=payrollFilteredList(ym); if(!list.length){ showToast('لا يوجد موظفون مطابقون للترحيل'); return; }

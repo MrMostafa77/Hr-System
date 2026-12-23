@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=pay-ui-3">
+<link rel="stylesheet" href="css/style.css?v=pay-ui-4">
 </head>
 <body>
 
@@ -1579,26 +1579,36 @@
       </div>
 
       <div id="bankReportsPanel" class="card section-card" style="display:none">
-        <div class="att-toolbar payroll-toolbar">
+        <div class="bank-head">
+        <div class="pay-actions">
+        <details class="pay-menu" id="bankPayMenu">
+          <summary class="btn btn-primary">تسجيل الصرف<span class="pay-caret">▾</span></summary>
+          <div class="pay-menu-list">
+            <div class="pay-menu-title">صرف</div>
+            <button class="btn pay-menu-item" id="bankPayAllBtn" title="تسجيل صرف كل الموظفين المعروضين (غير المصروفين)">تم الصرف الكل</button>
+            <button class="btn pay-menu-item" id="bankPaySelBtn" title="اختيار موظفين بعينهم وتسجيل صرفهم">تم صرف موظفين معينين</button>
+            <div class="pay-menu-title pay-menu-sep">إلغاء وارتداد</div>
+            <button class="btn pay-menu-item" id="bankUnpayAllBtn" title="إلغاء صرف كل المصروفين المعروضين">إلغاء الصرف الكل</button>
+            <button class="btn pay-menu-item" id="bankUnpaySelBtn" title="اختيار موظفين بعينهم وإلغاء صرفهم">إلغاء صرف موظفين معينين</button>
+            <button class="btn pay-menu-item" id="bankReturnSelBtn" title="تسجيل موظفين ارتد راتبهم من البنك مع السبب">تسجيل مرتدين</button>
+          </div>
+        </details>
+        <button type="button" class="btn" id="bankMergeBtn" title="تجميع كل من له اسم متشابه أو آيبان متشابه في سطر واحد (مجموع المبالغ)">تجميع الأسماء/الآيبانات: معطّل</button>
+        <button type="button" class="btn file-xls" id="bankDownloadBtn" title="تنزيل Excel (الراجحي) — الكشف المعروض" aria-label="تنزيل Excel (الراجحي) — الكشف المعروض"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 00-1 1v16a1 1 0 001 1h12a1 1 0 001-1V8zM14 3v5h5"/><path d="M9 12l6 6M15 12l-6 6"/></svg><span>Excel</span></button>
+        <button class="btn" id="bankExportSelBtn" title="تنزيل ملف Excel لموظفين محددين فقط (مثلًا للدفعة الثانية)">Excel لمحددين</button>
+        <button type="button" class="btn file-pdf" id="bankPdfBtn" title="تنزيل PDF — الكشف المعروض" aria-label="تنزيل PDF — الكشف المعروض"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a1 1 0 00-1 1v16a1 1 0 001 1h12a1 1 0 001-1V8zM14 3v5h5"/><path d="M12 11v7M9 15l3 3 3-3"/></svg><span>PDF</span></button>
+        <button type="button" class="btn file-print" id="bankPrintBtn" title="طباعة" aria-label="طباعة"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a1 1 0 01-1-1v-5a1 1 0 011-1h16a1 1 0 011 1v5a1 1 0 01-1 1h-2M6 14h12v7H6z"/></svg></button>
+        </div>
+        </div>
+        <div class="att-toolbar payroll-toolbar pay-filters bank-filters">
           <div class="payroll-filter-group"><label>شهر الترحيل</label><select id="bankMonth"></select></div>
-          <div class="payroll-filter-group payroll-search-wide"><label>بحث بالاسم أو الآيبان أو الهوية أو الرقم الوظيفي</label><input type="search" id="bankSearch" placeholder="بحث"></div>
+          <div class="payroll-filter-group payroll-search-wide"><label>بحث (اسم / آيبان / هوية / رقم)</label><input type="search" id="bankSearch" placeholder="بحث"></div>
           <div class="payroll-filter-group"><label>المشروع</label><select id="bankProject"><option value="">كل المشاريع</option></select></div>
           <div class="payroll-filter-group"><label>المنطقة</label><select id="bankRegion"><option value="">كل المناطق</option></select></div>
           <div class="payroll-filter-group"><label>حالة الصرف</label><select id="bankPaidFilter"><option value="">الكل</option><option value="paid">تم الصرف فقط</option><option value="unpaid">مرحّل ولم يُصرف فقط</option><option value="returned">مرتد فقط</option><option value="pending">يحتاج صرف (مرتد + لم يُصرف)</option></select></div>
           <div class="payroll-filter-group"><label>الدفعة</label><select id="bankBatchFilter"><option value="">كل الدفعات</option></select></div>
-          <span class="pill pill-gray" id="bankCount">0 موظف</span>
-          <button type="button" class="btn" id="bankMergeBtn" title="تجميع كل من له اسم متشابه أو آيبان متشابه في سطر واحد (مجموع المبالغ)">تجميع الأسماء/الآيبانات: معطّل</button>
-          <button class="btn btn-primary" id="bankDownloadBtn" title="تنزيل الكشف المعروض بصيغة ملف دفع الرواتب لمصرف الراجحي">تنزيل Excel (الراجحي)</button>
-          <button class="btn" id="bankPrintBtn">طباعة</button>
         </div>
-        <div class="action-row" style="margin:0 0 12px;display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn btn-primary" id="bankPayAllBtn" title="تسجيل صرف كل الموظفين المعروضين (غير المصروفين)">تم الصرف الكل</button>
-          <button class="btn" id="bankPaySelBtn" title="اختيار موظفين بعينهم وتسجيل صرفهم">تم صرف موظفين معينين</button>
-          <button class="btn" id="bankUnpayAllBtn" title="إلغاء صرف كل المصروفين المعروضين">إلغاء الصرف الكل</button>
-          <button class="btn" id="bankUnpaySelBtn" title="اختيار موظفين بعينهم وإلغاء صرفهم">إلغاء صرف موظفين معينين</button>
-          <button class="btn" id="bankReturnSelBtn" title="تسجيل موظفين ارتد راتبهم من البنك مع السبب">تسجيل مرتدين</button>
-          <button class="btn" id="bankExportSelBtn" title="تنزيل ملف Excel لموظفين محددين فقط (مثلًا للدفعة الثانية)">تنزيل Excel لمحددين</button>
-        </div>
+        <div class="pay-info-row"><span class="pill pill-gray" id="bankCount">0 موظف</span><div id="bankStats"></div><button type="button" class="btn btn-sm pay-pin-btn" id="bankPinBtn" aria-pressed="false">📌 تثبيت رأس الجدول</button></div>
         <div class="pay-sel-bar" id="bankSelBar" style="display:none"><span id="bankSelText"></span> — <b id="bankSelCount">0</b> محدد <button class="btn btn-sm" id="bankSelAllBtn">تحديد الكل</button><button class="btn btn-sm btn-primary" id="bankSelConfirmBtn">تأكيد</button><button class="btn btn-sm" id="bankSelCancelBtn">إلغاء</button></div>
         <div id="bankOutput"></div>
       </div>
@@ -1742,7 +1752,7 @@
 <script src="js/statements.js?v=20261222-wa-2" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261223-payui-3" defer></script>
+<script src="js/app.js?v=20261223-payui-4" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){

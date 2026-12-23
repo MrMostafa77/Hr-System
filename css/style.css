@@ -3564,3 +3564,32 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
   #view-reports .pay-pinned .payroll-statement-table thead tr:nth-child(2) th{top:var(--pay-head1,32px);}
   #view-reports .pay-pinned .payroll-statement-table thead th.st1,#view-reports .pay-pinned .payroll-statement-table thead th.st2{z-index:8;}
 }
+
+/* ===== كشف البنك ===== */
+#view-reports .bank-head{display:flex;justify-content:flex-end;margin-bottom:10px;}
+#view-reports #bankStats{display:contents;}
+#view-reports #bankCount{display:none;}
+#view-reports .pay-info-row .pay-pin-btn{height:68px;justify-content:center;padding:4px 8px;font-size:11.5px;white-space:normal;}
+#view-reports .pay-actions .file-xls{color:#15803d;border-color:rgba(22,163,74,.55);}
+#view-reports .pay-actions .file-pdf{color:var(--red);border-color:var(--red);}
+#view-reports .pay-stat.ret{border-color:#dc2626;background:rgba(220,38,38,.1);}
+@media(min-width:1250px){ #view-reports .pay-filters.bank-filters{grid-template-columns:repeat(6,minmax(0,1fr));} }
+/* عمود الراتب الإجمالي أغمق من الباقي */
+#view-reports .bank-table thead th.bk-total-head{background:#a9c2ea;color:#0b1f44;}
+#view-reports .bank-table tbody td.bk-total{background:rgba(23,105,194,.3);font-weight:800;}
+/* تثبيت رأس الجدول */
+@media screen{
+  #view-reports .bank-table{border-collapse:separate;border-spacing:0;}
+  #view-reports .bank-table th,#view-reports .bank-table td{border-width:0 0 1px 1px;}
+  #view-reports .table-wrap.pay-pinned .bank-table thead th{position:sticky;top:0;z-index:6;}
+}
+/* قالب ملف PDF (خارج الشاشة) */
+#bankPdfHost{position:fixed;left:-20000px;top:0;width:1500px;background:#fff;color:#111;font-family:Arial,Tahoma,sans-serif;}
+#bankPdfHost .bank-banner{border-radius:0;padding:10px;}
+#bankPdfHost .table-wrap{overflow:visible;border:0;}
+#bankPdfHost table{width:100%;min-width:0;border-collapse:collapse;font-size:11px;}
+#bankPdfHost th,#bankPdfHost td{border:1px solid #999;padding:6px 4px;text-align:center;color:#111;background:#fff;white-space:normal;}
+#bankPdfHost thead th{background:#dce6f5;}
+#bankPdfHost thead th b,#bankPdfHost thead th span{display:block;}
+#bankPdfHost .bk-total,#bankPdfHost thead th.bk-total-head{background:#c3d3ee;font-weight:700;}
+#bankPdfHost tfoot td{font-weight:700;background:#eef2f9;}
