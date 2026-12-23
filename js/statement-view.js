@@ -8,7 +8,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&
 const nf = n => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const dmy = s => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/); return m ? m[3] + '/' + m[2] + '/' + m[1] : ''; };
 const toDate = v => v && typeof v.toDate === 'function' ? v.toDate() : (v ? new Date(v) : null);
-const COLOR = { 'ح':'#0f8a4d', 'غ':'#c22b2b', 'ش':'#e08a00', 'ج':'#8a3fd1', 'س':'#a0522d', 'ط':'#175cd3', 'ض':'#0c8fa6', 'ق':'#4b6bd6', 'راحة':'#7d8aa0', 'جمع':'#7d8aa0', 'عيد':'#d1a000', 'إجازة':'#2a9d8f', 'مرضية':'#d1569b', '-':'#9aa6b8' };
+const COLOR = { 'دعم':'#175cd3', 'ح':'#0f8a4d', 'غ':'#c22b2b', 'ش':'#e08a00', 'ج':'#8a3fd1', 'س':'#a0522d', 'ط':'#175cd3', 'ض':'#0c8fa6', 'ق':'#4b6bd6', 'راحة':'#7d8aa0', 'جمع':'#7d8aa0', 'عيد':'#d1a000', 'إجازة':'#2a9d8f', 'مرضية':'#d1569b', '-':'#9aa6b8' };
 const DOW = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
 function fail(title, text){

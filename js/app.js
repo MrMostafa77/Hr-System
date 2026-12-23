@@ -82,8 +82,8 @@
       const other=(Number(p.uniform)||0)+(Number(a.newspaper)||0)+(Number(a.other)||0);
       const earn=[row('الأساسي',p.basic),row('بدل السكن',p.housing),row('بدل المواصلات',p.transport),row('بدلات أخرى',p.otherAllow),row('إضافي',p.overtime),row('تطبيق',p.appAdd),row('تغطيات',p.covAdd),row('مكافآت',a.bonus)];
       const ded=[row('خصم عدم المباشرة / عدم الدوام',p.nonWorkDed),row('التأمينات',p.gosi),row('خصم الغياب',p.absence),row('الجزاءات',p.penalty),row('الانسحاب',p.withdrawal),row('السلف',a.advance),row('خصومات أخرى',other)];
-      const codes=cols.map(c=>attCodeAt(ym,e.id,c.d)||'');
-      const counts={}, legend={}; codes.forEach(c=>{ if(c){ counts[c]=(counts[c]||0)+1; legend[c]=ATT_CODE_LABELS[c]||c; } });
+      const codes=cols.map(c=>attLabel(e.id,c.iso,attCodeAt(ym,e.id,c.d)||''));
+      const counts={}, legend={}; codes.forEach(c=>{ if(c){ counts[c]=(counts[c]||0)+1; legend[c]=ATT_CODE_LABELS[c]||(c==='دعم'?'دعم إضافي':c); } });
       const first=new Date(Number(ym.slice(0,4)),Number(ym.slice(5,7))-1,1).getDay();
       const acts=(penalties||[]).filter(x=>String(x.empId)===String(e.id)&&String(x.date||'').slice(0,7)===ym)
         .sort((x,y)=>String(x.date||'').localeCompare(String(y.date||'')))
@@ -5765,6 +5765,12 @@
     return ks.length?ks.map(k=>(EMP_STATUS_LIST.find(x=>x.k===k)||{}).label||k).join('، '):'على رأس العمل';
   }
   function attHasDuty(e,cols){ return !cols.length || cols.some(c=>{ const k=attCodeAt(c.ym,e.id,c.d); return !!k && k!=='-'; }); }
+  // يوم مسجل في «حراس الدعم»: يُعرض «دعم» بدل «ط» (الرمز المخزّن يبقى «ط» فلا تتغير الحسابات)
+  function attLabel(empId,iso,code){
+    if(code!=='ط') return code;
+    const sup=(coverage||[]).some(r=>covIsSupport(r)&&String(covGuardAttId(r)||'')===String(empId)&&String(r.date||'').slice(0,10)===iso);
+    return sup?'دعم':code;
+  }
   // مصدر رمز «ط» في يوم معيّن: تغطيات / دعم / إجراءات / مخزّن في الحضور نفسه
   function attTaSource(empId,c){
     const id=String(empId), day=x=>String(x||'').slice(0,10)===c.iso, src=[];
@@ -5902,7 +5908,7 @@
         <td>${escapeHtml(rel?rel.__relProj:((e.__guestDays&&e.covProject)?e.covProject:(isReliefEmp(e)?'بديل راحات — متنقل':(e.project||'—'))))}</td>`;
       cols.forEach(c=>{
         const code = rel ? relRowCode(rel,c) : (gdays ? (gdays.has(c.iso)?'ط':'') : (attCodeAt(c.ym, e.id, c.d) || ''));
-        const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${k||'—'}</option>`).join('');
+        const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${attLabel(e.id,c.iso,k)||'—'}</option>`).join('');
         const man = (rel ? rel.__relDays.has(c.iso) : (!gdays && !e.isCov)) && attManualAt(c.ym, e.id, c.d);
         const autoC = man ? (attSystemCode(c.ym, e.id, c.d)||'—') : '';
         cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${code==='ط'?`title="${escapeAttr(attTaSource(e.id,c))}"`:(man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:'')} disabled>${opts}</select></td>`;
@@ -5996,7 +6002,7 @@
   document.getElementById('attExportBtn')?.addEventListener('click', ()=>{
     const cols=attColumns();
     const headers=['الموظف','الكود','المنطقة','المشروع',...cols.map(c=>`${c.d}/${Number(c.ym.slice(5))}`),'دوام','حضور','غياب','تغطية','جزاء','راحات','إضافي','انسحاب','جمع'];
-    const rows=employees.map(e=>{const s=attSummaryForCols(cols,e.id);return [e.fullname,e.empcode,e.region,e.project,...cols.map(c=>attCodeAt(c.ym,e.id,c.d)||''),attWorkDays(cols,e.id),s['ح'],s['غ'],s['ط'],s['ج'],s['راحة'],s['ض'],s['س'],s['جمع']];});
+    const rows=employees.map(e=>{const s=attSummaryForCols(cols,e.id);return [e.fullname,e.empcode,e.region,e.project,...cols.map(c=>attLabel(e.id,c.iso,attCodeAt(c.ym,e.id,c.d)||'')),attWorkDays(cols,e.id),s['ح'],s['غ'],s['ط'],s['ج'],s['راحة'],s['ض'],s['س'],s['جمع']];});
     downloadCsv(cols.length?`attendance_${cols[0].iso}_${cols[cols.length-1].iso}.csv`:'attendance.csv',headers,rows);
   });
 
@@ -6279,7 +6285,7 @@
       if(m.multiProj && r.project!==lastProj){ lastProj=r.project; n=0; h+=`<tr class="as-grp"><td colspan="${span}">المشروع: ${escapeHtml(r.project||'—')} — عدد الحراس: ${projCount[r.project]}</td></tr>`; }
       n++;
       h+=`<tr><td>${n}</td><td class="s">${escapeHtml(r.e.fullname||'')}</td><td>${escapeHtml(r.e.empcode||'')}</td><td class="s j">${escapeHtml(r.e.jobtitle||'')}</td>`
-        + r.codes.map(k=>`<td class="d ${AS_CLS[k]||''}">${escapeHtml(k)}</td>`).join('')
+        + r.codes.map((k,j)=>`<td class="d ${AS_CLS[k]||''}">${escapeHtml(attLabel(r.e.id,m.cols[j].iso,k))}</td>`).join('')
         + AS_SUMS.map(([t,k],i)=>{ const v=k===null?r.work:(r.sum[k]||0); totals[i]+=v; return `<td class="sum">${v}</td>`; }).join('')+'</tr>';
     });
     if(!m.single) h+=`<tr class="as-tot"><td colspan="${4+nd}">الإجمالي</td>${totals.map(v=>`<td>${v}</td>`).join('')}</tr>`;
