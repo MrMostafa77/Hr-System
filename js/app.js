@@ -4786,7 +4786,11 @@
     const cells=arr=>PP_COLS.slice(5).map((c,i)=>`<td class="mono g${cg[i+5]}${c.tot?' tot':''}">${arr[i+5]==null?'':ppNf(arr[i+5])}</td>`).join('');
     const tr=(label,arr,cls)=>`<tr class="pay-foot-row ${cls}"><td colspan="5" class="pay-foot-label">${label}</td>${cells(arr)}</tr>`;
     if(foot) foot.innerHTML=tr(`الإجمالي — ${rows.length} موظف`,all,'pay-foot-all')+(hc?tr(`منهم موقوف (${hc})`,held,'pay-foot-held')+tr('الإجمالي بعد استبعاد الموقوفين',act,'pay-foot-net'):'');
-    if(bar) bar.innerHTML=`<div class="bank-summary pay-totals-bar"><div><small>عدد الموظفين</small><b>${rows.length}</b></div><div class="main"><small>إجمالي المستحقات (إجمالي الراتب)</small><b>${ppNf(all[IE])}</b></div><div><small>إجمالي الخصومات</small><b>${ppNf(all[ID])}</b></div><div><small>صافي الرواتب</small><b>${ppNf(all[IN])}</b></div>${hc?`<div><small>موقوف (${hc}) — إجمالي الراتب</small><b>${ppNf(held[IE])}</b></div><div><small>الصافي بعد استبعاد الموقوفين</small><b>${ppNf(act[IN])}</b></div>`:''}</div>`;
+    if(bar){
+      const ym=document.getElementById('payrollMonth')?.value, np=list.filter(e=>payIsPosted(ym,e.id)).length;
+      const card=(label,val,cls='',sub='')=>`<div class="pay-stat ${cls}"><small>${label}</small><b>${val}</b>${sub?`<em>${sub}</em>`:''}</div>`;
+      bar.innerHTML=card('عدد الموظفين',rows.length,'first',`مرحّل ${np} · غير مرحّل ${rows.length-np}`)+card('إجمالي المستحقات',ppNf(all[IE]),'main')+card('إجمالي الخصومات',ppNf(all[ID]),'ded')+card('صافي الرواتب',ppNf(all[IN]),'net')+(hc?card(`إجمالي الموقوفين (${hc})`,ppNf(held[IE]),'held')+card('الصافي بدون الموقوفين',ppNf(act[IN])):'');
+    }
   }
   document.getElementById('payDisbSummary')?.addEventListener('click',ev=>{ const c=ev.target.closest('[data-disb]'); const sel=document.getElementById('payrollDisbFilter'); if(!c||!sel) return; sel.value=sel.value===c.dataset.disb?'':c.dataset.disb; renderReports(); });
   const payrollMonth=document.getElementById('payrollMonth'); if(payrollMonth)payrollMonth.addEventListener('change',renderReports);
@@ -4853,7 +4857,8 @@
     sel.innerHTML=`<option value="">الكل (${base.length})</option><option value="paid">✔ تم الصرف (${n.paid})</option><option value="unpaid">⏳ لم يُصرف بعد (${unpaidN})</option><option value="posted">↳ مرحّل للبنك ولم يُصرف (${n.posted})</option><option value="none">↳ غير مرحّل (${n.none})</option><option value="returned">↳ مرتد (${n.returned})</option>`;
     sel.value=['paid','unpaid','posted','none','returned'].includes(cur)?cur:'';
     const box=document.getElementById('payDisbSummary');
-    if(box) box.innerHTML=`<span class="pay-disb-chip paid" data-disb="paid">✔ صُرف: <b>${n.paid}</b> موظف — ${f(amt.paid)}</span><span class="pay-disb-chip unpaid" data-disb="unpaid">⏳ لم يُصرف: <b>${unpaidN}</b> موظف — ${f(unpaidA)}</span>`;
+    const chip=(k,label,num,v)=>`<div class="pay-stat pay-disb-chip ${k}" data-disb="${k}" title="اضغط للفلترة"><small>${label}</small><b>${f(v)}</b><em>${num} موظف</em></div>`;
+    if(box) box.innerHTML=chip('paid','✔ تم الصرف',n.paid,amt.paid)+chip('unpaid','⏳ لم يُصرف',unpaidN,unpaidA);
   }
   function payPostOk(e,ym){
     const f=document.getElementById('payrollPostFilter')?.value||''; if(!f) return true;

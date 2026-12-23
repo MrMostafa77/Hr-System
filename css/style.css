@@ -3528,16 +3528,27 @@ body.light .pill.pill-green{color:#0d7a45;border-color:#0d7a45}
   #view-reports .pay-menu-list{inset-inline-end:auto;inset-inline-start:0;}
 }
 
-/* صف المعلومات المختصر + مستطيلات الإجماليات */
-#view-reports .pay-info-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:8px 0;}
-#view-reports .pay-info-row .pay-disb-summary{margin:0;gap:8px;}
-#view-reports .pay-info-row .pay-disb-chip{padding:3px 12px;font-size:12px;}
-#view-reports .pay-info-row #payPinBtn{margin-inline-start:auto;}
+/* كروت الملخص: مقاس واحد في سطر واحد */
+#view-reports .pay-info-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:10px 0;align-items:stretch;}
+#view-reports .pay-info-row .pay-disb-summary,#view-reports #payTotalsBar{display:contents;}
+#view-reports #payrollCount{display:none;}
+.hr-source-readonly #view-reports #payrollCount{display:flex;align-items:center;justify-content:center;}
 .hr-source-readonly #view-reports #payrollCount::after{content:' — وضع العرض فقط';}
-#view-reports .pay-totals-bar{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 8px;}
-#view-reports .pay-totals-bar>div{display:flex;flex-direction:row;align-items:center;gap:8px;flex:0 0 auto;min-width:0;padding:5px 12px;border-radius:8px;}
-#view-reports .pay-totals-bar small{margin:0;font-size:11px;}
-#view-reports .pay-totals-bar b{margin:0;font-size:13px;}
+#view-reports .pay-stat{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;min-width:0;height:68px;padding:5px 6px;text-align:center;border:1px solid var(--border);border-radius:10px;background:var(--border-soft);}
+#view-reports .pay-stat.first{order:-1;}
+#view-reports .pay-stat small{font-size:11px;font-weight:700;color:var(--ink-soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;}
+#view-reports .pay-stat b{margin:0;font-size:15px;line-height:1.3;}
+#view-reports .pay-stat em{font-style:normal;font-size:10px;color:var(--ink-soft);white-space:nowrap;}
+#view-reports .pay-stat.paid{border-color:rgba(22,163,74,.6);background:rgba(22,163,74,.1);}
+#view-reports .pay-stat.unpaid{border-color:rgba(217,130,43,.65);background:rgba(217,130,43,.1);}
+#view-reports .pay-stat.main{border-color:var(--teal);background:var(--teal-soft);}
+#view-reports .pay-stat.net b{color:var(--teal);}
+#view-reports .pay-stat.ded b{color:var(--red);}
+#view-reports .pay-stat.held{border-color:rgba(217,142,20,.55);}
+#view-reports .pay-info-row #payPinBtn{height:68px;justify-content:center;padding:4px 8px;font-size:11.5px;white-space:normal;}
+@media(max-width:1100px){
+  #view-reports .pay-info-row{grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr));}
+}
 /* عمود الحالة */
 #view-reports .pay-badges{display:flex;justify-content:center;gap:5px;}
 #view-reports .pay-badge{padding:3px 10px;border-radius:999px;font-size:11px;font-weight:700;border:1px solid;white-space:nowrap;}
