@@ -2920,6 +2920,12 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 /* تقرير الأرباح والخسائر */
 .sum-filters,.sum-form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:10px 0}
 .sum-form input:not([type=checkbox]){width:auto;min-height:34px}
+.sum-rev{margin:14px 0;border:1px solid var(--border);border-radius:8px;padding:0 12px}
+.sum-rev summary{cursor:pointer;padding:12px 0}
+.sum-rev summary>*{margin-inline-end:20px}
+.sum-rev .table-wrap{margin-bottom:12px}
+.pnl-table .sum-client td{background:var(--border-soft);font-weight:800}
+.pnl-table .sum-month{text-align:right;padding-inline-start:28px}
 .sum-block{margin-top:18px}
 .pnl-table{width:100%;border-collapse:collapse;min-width:900px}
 .pnl-table th,.pnl-table td{border:1px solid var(--border);padding:8px 10px;text-align:center;white-space:nowrap}

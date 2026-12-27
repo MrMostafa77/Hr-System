@@ -4294,9 +4294,9 @@
 
   /* ===== ملخص الشهور: الإيرادات − (الرواتب المنصرفة + المصاريف) − الالتزامات =====
      البنود اليدوية تُحفظ داخل pnl._summary (مفتاح لا يتعارض مع مفاتيح الشهور) فتُزامن مع بيانات المالية. */
-  const sumState={month:'',collected:false,vat:'inc'};
+  const sumState={month:'',collected:false,vat:'inc',open:false,client:'',revYm:''};
   const sumItems=()=>(pnl&&pnl._summary&&Array.isArray(pnl._summary.items))?pnl._summary.items:[];
-  function sumRevenue(){ // {شهر:{full,got}} — الفاتورة تُغني عن أمر البيع لنفس العميل والشهر
+  function sumRevenue(detail){ // {شهر:{full,got}} — detail: سطر لكل عميل وشهر — الفاتورة تُغني عن أمر البيع لنفس العميل والشهر
     const calc=window.HRSales&&window.HRSales._calc, cust=new Map(), out={};
     if(calc) (invoices||[]).forEach(i=>{
       const k=i.kind||'invoice', ym=pnlInvMonth(i); if(k!=='invoice'&&k!=='order') return;
@@ -4308,9 +4308,9 @@
     cust.forEach((m,name)=>{
       const list=Object.keys(m).sort().map(ym=>{ const v=m[ym].invoice[2]?m[ym].invoice:m[ym].order; return {ym,due:v[0],ex:v[1]}; });
       const al=dagAllocate(list,(arPay&&arPay[name])||[]).rows;
-      list.forEach((x,i)=>{ if(x.ym===DAG_NODATE) return; const f=sumState.vat==='inc'?x.due:x.ex, got=r2(al[i].exp+al[i].auto); add(x.ym,f,x.due>0?f*Math.min(1,got/x.due):0); });
+      list.forEach((x,i)=>{ if(x.ym===DAG_NODATE) return; const f=sumState.vat==='inc'?x.due:x.ex, got=r2(al[i].exp+al[i].auto); const g=x.due>0?f*Math.min(1,got/x.due):0; add(x.ym,f,g); if(detail) detail.push({name,ym:x.ym,full:r2(f),got:r2(g),rem:r2(f-g)}); });
     });
-    Object.keys(pnl||{}).filter(m=>/^\d{4}-\d{2}$/.test(m)).forEach(m=>Object.values(pnl[m]||{}).forEach(o=>add(m,Number(o.rev)||0,0)));
+    Object.keys(pnl||{}).filter(m=>/^\d{4}-\d{2}$/.test(m)).forEach(m=>Object.entries(pnl[m]||{}).forEach(([name,o])=>{ const v=Number(o.rev)||0; add(m,v,0); if(detail&&v) detail.push({name,ym:m,full:r2(v),got:0,rem:0,manual:true}); }));
     return out;
   }
   function sumSalaries(ym){ return Object.values((payrollRecords&&payrollRecords[ym])||{}).reduce((s,r)=>{ const b=r&&r.bank; return s+(b&&b.paidAt&&!b.returned?Number(b.total)||0:0); },0); }
@@ -4323,6 +4323,27 @@
       const o={ym,rev:r2((rev[ym]||{})[sumState.collected?'got':'full']||0),sal:r2(sumSalaries(ym)),exp:total('exp'),obl:total('obl')};
       o.net=r2(o.rev-o.sal-o.exp-o.obl); return o;
     });
+  }
+  function sumRevenueBlock(){
+    const d=[]; sumRevenue(d);
+    const uniq=k=>[...new Set(d.map(x=>x[k]))];
+    const names=uniq('name').sort((a,b)=>a.localeCompare(b,'ar')), months=uniq('ym').sort().reverse();
+    if(sumState.client&&!names.includes(sumState.client)) sumState.client='';
+    if(sumState.revYm&&!months.includes(sumState.revYm)) months.unshift(sumState.revYm);
+    const list=d.filter(x=>(!sumState.client||x.name===sumState.client)&&(!sumState.revYm||x.ym===sumState.revYm)&&(!sumState.collected||x.got>0));
+    const cols=sumState.collected?[['got','المحصل']]:[['full','إجمالي الإيراد'],['got','المحصل'],['rem','المتبقي']];
+    const total=(rows,k)=>pnlNum(r2(rows.reduce((t,x)=>t+x[k],0)));
+    const cells=rows=>cols.map(([k])=>`<td class="mono">${total(rows,k)}</td>`).join('');
+    const body=names.map(n=>{
+      const rows=list.filter(x=>x.name===n).sort((a,b)=>b.ym.localeCompare(a.ym)); if(!rows.length) return '';
+      return `<tr class="sum-client"><td class="pnl-name">${escapeHtml(n)}</td>${cells(rows)}</tr>`+rows.map(x=>`<tr><td class="sum-month">${escapeHtml(monthLabel(x.ym))}${x.manual?' (إدخال يدوي)':''}</td>${cells([x])}</tr>`).join('');
+    }).join('');
+    const opts=(all,values,sel,label)=>`<option value="">${all}</option>`+values.map(v=>`<option value="${escapeAttr(v)}"${v===sel?' selected':''}>${escapeHtml(label(v))}</option>`).join('');
+    return `<details class="sum-rev"${sumState.open?' open':''}><summary><b>الإيرادات</b>${cols.map(([k,l])=>`<span>${l}: <b class="mono">${total(list,k)}</b></span>`).join('')}</summary>
+      <div class="sum-filters"><div class="payroll-filter-group"><label>العميل</label><select data-sum-pick="client">${opts('كل العملاء',names,sumState.client,v=>v)}</select></div>
+      <div class="payroll-filter-group"><label>الشهر</label><select data-sum-pick="revYm">${opts('كل الشهور',months,sumState.revYm,monthLabel)}</select></div></div>
+      <div class="table-wrap"><table class="pnl-table"><thead><tr><th>العميل / الشهر</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
+      <tbody>${body||`<tr><td colspan="${cols.length+1}" class="empty-note">لا توجد إيرادات مطابقة.</td></tr>`}</tbody></table></div></details>`;
   }
   function renderMonthsSummary(){
     const out=document.getElementById('sumOutput'); if(!out) return;
@@ -4342,15 +4363,20 @@
     };
     const card=(l,v,c)=>`<div${c?` class="${c}"`:''}><small>${l}</small><b>${pnlNum(v)}</b></div>`;
     out.innerHTML=`<div class="bank-summary pnl-cards">${card(sumState.collected?'الإيرادات المحصلة':'الإيرادات كاملة',t.rev)}${card('الرواتب المنصرفة',t.sal)}${card('مصاريف أخرى',t.exp)}${card('الالتزامات',t.obl)}${card('صافي الربح',t.net,'main '+cls(t.net))}</div>
+      ${sumRevenueBlock()}
       <div class="table-wrap"><table class="pnl-table"><thead><tr><th>الشهر</th><th>الإيرادات</th><th>الرواتب المنصرفة</th><th>مصاريف أخرى</th><th>الالتزامات</th><th>صافي الربح</th></tr></thead>
       <tbody>${rows.map(r=>`<tr><td class="pnl-name">${escapeHtml(monthLabel(r.ym))}</td>${['rev','sal','exp','obl'].map(k=>`<td class="mono">${pnlNum(r[k])}</td>`).join('')}<td class="mono pnl-gross ${cls(r.net)}">${pnlNum(r.net)}</td></tr>`).join('')}</tbody></table></div>
       ${list('exp','المصاريف الإضافية','اسم المصروف')}${list('obl','الالتزامات','اسم الالتزام')}`;
   }
   const sumSave=(items,msg)=>{ pnl._summary={items}; persistCloud(msg); renderMonthsSummary(); };
   ['sumMonth','sumCollected','sumVat'].forEach(id=>document.getElementById(id)?.addEventListener('change',e=>{
-    if(id==='sumMonth') sumState.month=e.target.value; else if(id==='sumVat') sumState.vat=e.target.value; else sumState.collected=e.target.checked;
+    if(id==='sumMonth') sumState.month=sumState.revYm=e.target.value; else if(id==='sumVat') sumState.vat=e.target.value; else sumState.collected=e.target.checked;
     renderMonthsSummary();
   }));
+  document.getElementById('sumOutput')?.addEventListener('change',e=>{
+    const k=e.target.dataset.sumPick; if(k){ sumState[k]=e.target.value; renderMonthsSummary(); }
+  });
+  document.getElementById('sumOutput')?.addEventListener('toggle',e=>{ if(e.target.matches('.sum-rev')) sumState.open=e.target.open; },true);
   document.getElementById('sumOutput')?.addEventListener('click',e=>{
     if(!pdrCanFinance()) return;
     const del=e.target.closest('[data-sum-del]');
