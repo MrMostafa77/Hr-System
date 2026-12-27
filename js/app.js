@@ -1083,7 +1083,7 @@
     if(view==='projectpromotions') renderProjectPromotions();
     if(view==='reports'){
       const activeReport=document.querySelector('.nav-child[data-view="reports"].active');
-      const titleMap={payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',delegations:'التفاويض',pnl:'تقرير الأرباح والخسائر'};
+      const titleMap={months:'ملخص الشهور',payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',delegations:'التفاويض',pnl:'تقرير الأرباح والخسائر'};
       const title=titleMap[activeReport?.dataset.report||'payroll']||'تقارير الرواتب';
       const h=document.querySelector('#view-reports .pagetitle h1');
       if(h) h.textContent=title;
@@ -1094,7 +1094,7 @@
 
   /* ===== تابات التبويبات (تبويب منفصل لكل شاشة مع الحفاظ على بياناتها) ===== */
   const PJ_TITLES={requests:'طلبات الموظفين',followup:'متابعة موظفين',schedules:'جداول الحضور',sitesheets:'جداول الموقع',inventory:'المخزون',users:'المستخدمون والصلاحيات',dashboard:'الرئيسية',regions:'المناطق',projects:'المشاريع',allprojects:'كل المشاريع',employees:'الموظفين','all-employees':'كل الموظفين',departments:'الأقسام والوظائف',add:'إضافة موظف',projectpromotions:'ترقيات المشاريع',employeepromotions:'ترقيات الموظفين',attendance:'الحضور والانصراف',actions:'إجراءات الموظفين',coverage:'التغطيات',support:'حراس الدعم',documents:'المستندات',contracts:'عقود الموظفين',allcontracts:'كل العقود',commencements:'مباشرات الموظفين','commencement-list':'كل المباشرات',projectaccounts:'حاسبة نهاية الخدمة والإجازات',sales:'فاتورة مبيعات',salesorder:'أمر بيع',allinvoices:'كل الفواتير',salesorderreport:'تقرير أوامر البيع',invoicereport:'تقرير الفواتير',debtaging:'أعمار المديونيات للعملاء',reports:'التقارير'};
-  const PJ_REPORTS={payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',pnl:'تقرير الأرباح والخسائر'};
+  const PJ_REPORTS={months:'ملخص الشهور',payroll:'تقارير الرواتب',employees:'تقارير الموظفين',projects:'تقارير المشاريع',coverage:'تقارير التغطيات',bank:'كشف البنك',pnl:'تقرير الأرباح والخسائر'};
   const PJ_SAVE={add:['form','empForm'],projects:['form','projectForm'],regions:['form','regionForm'],departments:['form','departmentForm'],actions:['form','penaltyForm'],coverage:['form','coverageForm'],contracts:['btn','saveContractBtn'],commencements:['btn','saveCommencementBtn'],projectaccounts:['btn','saveProjectAccountBtn'],sales:['btn','saveInvoiceBtn'],salesorder:['btn','saveOrderBtn']};
   const pjTabs={open:[],dirty:new Set()};
   // عند فتح سجل تاريخي من التقارير، نعرض شاشة الإدخال نفسها لكن للقراءة فقط.
@@ -4292,6 +4292,77 @@
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
   });
 
+  /* ===== ملخص الشهور: الإيرادات − (الرواتب المنصرفة + المصاريف) − الالتزامات =====
+     البنود اليدوية تُحفظ داخل pnl._summary (مفتاح لا يتعارض مع مفاتيح الشهور) فتُزامن مع بيانات المالية. */
+  const sumState={month:'',collected:false,vat:'inc'};
+  const sumItems=()=>(pnl&&pnl._summary&&Array.isArray(pnl._summary.items))?pnl._summary.items:[];
+  function sumRevenue(){ // {شهر:{full,got}} — الفاتورة تُغني عن أمر البيع لنفس العميل والشهر
+    const calc=window.HRSales&&window.HRSales._calc, cust=new Map(), out={};
+    if(calc) (invoices||[]).forEach(i=>{
+      const k=i.kind||'invoice', ym=pnlInvMonth(i); if(k!=='invoice'&&k!=='order') return;
+      const name=pnlInvProject(i); if(!cust.has(name)) cust.set(name,{});
+      const m=cust.get(name), key=ym||DAG_NODATE, c=m[key]||(m[key]={invoice:[0,0,0],order:[0,0,0]}), T=calc(i);
+      c[k][0]+=T.net; c[k][1]+=T.total; c[k][2]++;
+    });
+    const add=(ym,full,got)=>{ const o=out[ym]||(out[ym]={full:0,got:0}); o.full+=full; o.got+=got; };
+    cust.forEach((m,name)=>{
+      const list=Object.keys(m).sort().map(ym=>{ const v=m[ym].invoice[2]?m[ym].invoice:m[ym].order; return {ym,due:v[0],ex:v[1]}; });
+      const al=dagAllocate(list,(arPay&&arPay[name])||[]).rows;
+      list.forEach((x,i)=>{ if(x.ym===DAG_NODATE) return; const f=sumState.vat==='inc'?x.due:x.ex, got=r2(al[i].exp+al[i].auto); add(x.ym,f,x.due>0?f*Math.min(1,got/x.due):0); });
+    });
+    Object.keys(pnl||{}).filter(m=>/^\d{4}-\d{2}$/.test(m)).forEach(m=>Object.values(pnl[m]||{}).forEach(o=>add(m,Number(o.rev)||0,0)));
+    return out;
+  }
+  function sumSalaries(ym){ return Object.values((payrollRecords&&payrollRecords[ym])||{}).reduce((s,r)=>{ const b=r&&r.bank; return s+(b&&b.paidAt&&!b.returned?Number(b.total)||0:0); },0); }
+  const sumItemsFor=(type,ym)=>sumItems().filter(x=>x.type===type&&(x.repeat?(x.ym<=ym&&(!x.end||ym<=x.end)):x.ym===ym));
+  function sumCompute(){
+    const rev=sumRevenue(), now=currentMonthStr(), set=new Set([...Object.keys(rev),...payrollAvailableMonths(),now]);
+    sumItems().forEach(x=>{ set.add(x.ym); if(x.repeat){ let [y,m]=x.ym.split('-').map(Number); for(let n=0;n<240;n++){ const k=y+'-'+String(m).padStart(2,'0'); if(k>now||(x.end&&k>x.end)) break; set.add(k); if(++m>12){m=1;y++;} } } });
+    return [...set].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().reverse().map(ym=>{
+      const total=t=>r2(sumItemsFor(t,ym).reduce((s,x)=>s+(Number(x.amount)||0),0));
+      const o={ym,rev:r2((rev[ym]||{})[sumState.collected?'got':'full']||0),sal:r2(sumSalaries(ym)),exp:total('exp'),obl:total('obl')};
+      o.net=r2(o.rev-o.sal-o.exp-o.obl); return o;
+    });
+  }
+  function renderMonthsSummary(){
+    const out=document.getElementById('sumOutput'); if(!out) return;
+    const all=sumCompute(), ym=sumState.month, rows=ym?all.filter(r=>r.ym===ym):all, can=pdrCanFinance();
+    const sel=document.getElementById('sumMonth');
+    sel.innerHTML='<option value="">كل الشهور</option>'+all.map(r=>`<option value="${r.ym}">${escapeHtml(monthLabel(r.ym))}</option>`).join(''); sel.value=ym;
+    const t={rev:0,sal:0,exp:0,obl:0,net:0}; rows.forEach(r=>Object.keys(t).forEach(k=>t[k]=r2(t[k]+r[k])));
+    const cls=v=>v<0?'pnl-neg':(v>0?'pnl-pos':'');
+    const list=(type,title,label)=>{
+      const items=sumItems().filter(x=>x.type===type&&(!ym||sumItemsFor(type,ym).includes(x)));
+      return `<div class="sum-block" data-sum-form="${type}"><h3>${title}</h3>${can?`<div class="sum-form">
+        <input data-f="name" placeholder="${label}"><input data-f="amount" type="number" min="0" step="0.01" placeholder="المبلغ">
+        <label>من شهر <input data-f="ym" type="month" value="${ym||currentMonthStr()}"></label>
+        <label><input data-f="repeat" type="checkbox"> يتكرر كل شهر</label><label>حتى شهر (اختياري) <input data-f="end" type="month"></label>
+        <button type="button" class="btn" data-sum-add>إضافة</button></div>`:''}
+        <table class="pnl-table"><tbody>${items.map(x=>`<tr><td class="pnl-name">${escapeHtml(x.name)}</td><td>${x.repeat?'شهريًا من '+escapeHtml(monthLabel(x.ym))+(x.end?' حتى '+escapeHtml(monthLabel(x.end)):''):escapeHtml(monthLabel(x.ym))}</td><td class="mono">${pnlNum(x.amount)}</td>${can?`<td><button type="button" class="btn" data-sum-del="${escapeAttr(x.id)}">حذف</button></td>`:''}</tr>`).join('')||'<tr><td class="empty-note">لا توجد بنود مضافة.</td></tr>'}</tbody></table></div>`;
+    };
+    const card=(l,v,c)=>`<div${c?` class="${c}"`:''}><small>${l}</small><b>${pnlNum(v)}</b></div>`;
+    out.innerHTML=`<div class="bank-summary pnl-cards">${card(sumState.collected?'الإيرادات المحصلة':'الإيرادات كاملة',t.rev)}${card('الرواتب المنصرفة',t.sal)}${card('مصاريف أخرى',t.exp)}${card('الالتزامات',t.obl)}${card('صافي الربح',t.net,'main '+cls(t.net))}</div>
+      <div class="table-wrap"><table class="pnl-table"><thead><tr><th>الشهر</th><th>الإيرادات</th><th>الرواتب المنصرفة</th><th>مصاريف أخرى</th><th>الالتزامات</th><th>صافي الربح</th></tr></thead>
+      <tbody>${rows.map(r=>`<tr><td class="pnl-name">${escapeHtml(monthLabel(r.ym))}</td>${['rev','sal','exp','obl'].map(k=>`<td class="mono">${pnlNum(r[k])}</td>`).join('')}<td class="mono pnl-gross ${cls(r.net)}">${pnlNum(r.net)}</td></tr>`).join('')}</tbody></table></div>
+      ${list('exp','المصاريف الإضافية','اسم المصروف')}${list('obl','الالتزامات','اسم الالتزام')}`;
+  }
+  const sumSave=(items,msg)=>{ pnl._summary={items}; persistCloud(msg); renderMonthsSummary(); };
+  ['sumMonth','sumCollected','sumVat'].forEach(id=>document.getElementById(id)?.addEventListener('change',e=>{
+    if(id==='sumMonth') sumState.month=e.target.value; else if(id==='sumVat') sumState.vat=e.target.value; else sumState.collected=e.target.checked;
+    renderMonthsSummary();
+  }));
+  document.getElementById('sumOutput')?.addEventListener('click',e=>{
+    if(!pdrCanFinance()) return;
+    const del=e.target.closest('[data-sum-del]');
+    if(del){ if(confirm('حذف البند من كل الشهور التي يظهر فيها؟')) sumSave(sumItems().filter(x=>x.id!==del.dataset.sumDel),'تم حذف البند'); return; }
+    if(!e.target.closest('[data-sum-add]')) return;
+    const box=e.target.closest('[data-sum-form]'), f=k=>box.querySelector(`[data-f="${k}"]`);
+    const name=f('name').value.trim(), amount=r2(Number(f('amount').value)), ym=f('ym').value, repeat=f('repeat').checked, end=repeat?f('end').value:'';
+    if(!name||!(amount>0)||!ym){ showToast('اكتب الاسم والمبلغ والشهر'); return; }
+    if(end&&end<ym){ showToast('شهر النهاية قبل شهر البداية'); return; }
+    sumSave([...sumItems(),{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:box.dataset.sumForm,name,amount,ym,repeat,end}],'تم حفظ البند');
+  });
+
   /* ===== أعمار المديونيات للعملاء =====
      لكل عميل وكل شهر: إن وُجدت فاتورة مبيعات لنفس العميل في نفس الشهر تُحتسب الفاتورة فقط، وإلا يُحتسب أمر البيع.
      (لا يوجد ربط مباشر بين الأمر والفاتورة، فالمطابقة بالعميل + شهر فترة التوريد.)
@@ -4705,6 +4776,8 @@
     if(covPanel)covPanel.style.display=coverageMode?'':'none';
     if(delPanel)delPanel.style.display=delMode?'':'none';
     if(pnlPanel)pnlPanel.style.display=pnlMode?'':'none';
+    const sumMode=window.currentReport==='months', sumPanel=document.getElementById('monthsSummaryPanel'); if(sumPanel)sumPanel.style.display=sumMode?'':'none';
+    if(sumMode){ ['payrollRecalcBtn','payrollPreviewAllBtn','payrollBankAllBtn','payrollBankSelBtn','printReportBtn','payPostMenu','paySelBar'].forEach(id=>{ const b=document.getElementById(id); if(b)b.style.display='none'; }); [card,document.getElementById('projectReportPanel'),document.getElementById('employeeReportPanel'),covPanel,delPanel,bankPanel].forEach(x=>{ if(x)x.style.display='none'; }); if(panel)panel.style.display='none'; if(employeePanel)employeePanel.style.display='none'; try{ renderMonthsSummary(); }catch(err){ console.error(err); } return; }
     if(bankPanel)bankPanel.style.display=bankMode?'':'none';   // كل تقرير في تبويبه فقط: لا يبقى كشف البنك ظاهرًا في تقارير الموظفين/المشاريع
     // أزرار الشريط العلوي خاصة بمسير الرواتب فقط
     ['payrollRecalcBtn','payrollPreviewAllBtn','payrollBankAllBtn','payrollBankSelBtn','printReportBtn','payPostMenu'].forEach(id=>{ const b=document.getElementById(id); if(b) b.style.display=(projectMode||employeeMode||coverageMode||bankMode||delMode||pnlMode)?'none':''; });

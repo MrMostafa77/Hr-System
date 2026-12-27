@@ -2,10 +2,10 @@
 // الملف يُحمَّل قبل app.js، ويتم ضبط profile بعد تسجيل الدخول من firebase-init.js.
 (function(){
   'use strict';
-  const REPORTS = ['payroll','employees','projects','coverage','bank','delegations','pnl'];
+  const REPORTS = ['payroll','employees','projects','coverage','bank','delegations','pnl','months'];
   // شاشات ليس لها رابط في القائمة الجانبية وتتبع صلاحية شاشة أخرى
   // شاشات تعتمد كلياً على بيانات مالية: لا تُفتح إلا لمن لديه صلاحية المالية
-  const FIN_ONLY = ['stmts','projectaccounts','reports:payroll','reports:bank','reports:delegations','reports:pnl','debtaging','inventory','sales','salesorder','allinvoices','salesorderreport','invoicereport'];
+  const FIN_ONLY = ['stmts','projectaccounts','reports:payroll','reports:bank','reports:delegations','reports:pnl','reports:months','debtaging','inventory','sales','salesorder','allinvoices','salesorderreport','invoicereport'];
   const ALIASES = { sitesheets:['sitesheets','followup'], support:['support','coverage'], employees:['add','all-employees'], allprojects:['projects'], 'commencement-list':['commencements'] };
 
 

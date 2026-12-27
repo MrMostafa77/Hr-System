@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://db.onlinewebfonts.com">
 <link href="https://db.onlinewebfonts.com/c/7d411bb0357d6fd29347455b7d207995?family=JF+Flat+Regular" rel="stylesheet">
 <script>try{document.documentElement.setAttribute('data-theme',localStorage.getItem('hr_theme_v1')==='light'?'light':'dark');}catch(e){document.documentElement.setAttribute('data-theme','dark');}</script>
-<link rel="stylesheet" href="css/style.css?v=light-side-11">
+<link rel="stylesheet" href="css/style.css?v=months-1">
 </head>
 <body>
 
@@ -73,6 +73,7 @@
           <a class="navlink nav-child" data-view="reports" data-report="bank"><span>كشف البنك</span></a>
           <a class="navlink nav-child" data-view="stmts"><span>كشوف الواتساب</span></a>
           <a class="navlink nav-child" data-view="reports" data-report="delegations"><span>التفاويض</span></a>
+          <a class="navlink nav-child" data-view="reports" data-report="months"><span>ملخص الشهور</span></a>
           <a class="navlink nav-child" data-view="reports" data-report="pnl"><span>تقرير الأرباح والخسائر</span></a>
           <a class="navlink nav-child" data-view="reports" data-report="projects"><span>تقارير المشاريع</span></a>
           <a class="navlink nav-child" data-view="reports" data-report="coverage"><span>تقارير التغطيات</span></a>
@@ -1614,6 +1615,15 @@
         <div id="bankOutput"></div>
       </div>
 
+      <div id="monthsSummaryPanel" class="card section-card" style="display:none">
+        <div class="employee-report-toolbar"><div><h2>ملخص الشهور</h2><p>صافي ربح كل شهر بعد خصم الرواتب المنصرفة والمصاريف والالتزامات.</p></div></div>
+        <div class="sum-filters">
+          <div class="payroll-filter-group"><label>الشهر</label><select id="sumMonth"></select></div>
+          <div class="payroll-filter-group"><label>قيمة الإيراد</label><select id="sumVat"><option value="inc">شامل الضريبة</option><option value="ex">قبل الضريبة</option></select></div>
+          <label><input type="checkbox" id="sumCollected"> الإيراد المحصل فقط</label>
+        </div>
+        <div id="sumOutput"></div>
+      </div>
       <div id="pnlReportPanel" class="card section-card" style="display:none">
         <div class="employee-report-toolbar"><div><h2>تقرير الأرباح والخسائر</h2><p>لكل مشروع: الإيرادات (فواتير المبيعات + إدخال يدوي) مقابل الرواتب المنصرفة والمستحقة والمشغلين.</p></div><span class="pill pill-gray" id="pnlCount">0 مشروع</span><button class="btn" id="pnlPrintBtn" type="button">طباعة التقرير</button></div>
         <div class="att-toolbar payroll-toolbar">
@@ -1746,14 +1756,14 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"></script>
 <script src="js/data-split.js?v=20261109c" defer></script>
-<script src="js/permissions.js?v=20261222-wa-1" defer></script>
+<script src="js/permissions.js?v=months-1" defer></script>
 <script src="js/firebase-init.js?v=20261221a" type="module"></script>
 <script src="js/access.js?v=20261221a" type="module"></script>
 <script src="js/audit-view.js?v=20261220f" type="module"></script>
 <script src="js/statements.js?v=20261222-wa-2" type="module"></script>
 <script src="js/data.js?v=20261011f" defer></script>
 <script src="js/sales.js?v=20261129a" defer></script>
-<script src="js/app.js?v=20261223-att-pin-9" defer></script>
+<script src="js/app.js?v=months-1" defer></script>
 <script>
 (function(){
   function fallbackEmployeeCancel(e){
