@@ -4294,8 +4294,8 @@
 
   /* ===== ملخص الشهور: الإيرادات − (الرواتب المنصرفة + المصاريف) − الالتزامات =====
      البنود اليدوية تُحفظ داخل pnl._summary (مفتاح لا يتعارض مع مفاتيح الشهور) فتُزامن مع بيانات المالية. */
-  const sumState={month:'',collected:false,vat:'inc',open:false,client:'',revYm:''};
-  const sumItems=()=>(pnl&&pnl._summary&&Array.isArray(pnl._summary.items))?pnl._summary.items:[];
+  const sumState={month:'',collected:false,vat:'inc',open:{},client:'',revYm:'',salProj:'',salYm:'',off:{}};
+  const sumItems=()=>(pnl&&pnl._summary&&Array.isArray(pnl._summary.items))?pnl._summary.items.map(x=>x.type==='exp'?{...x,type:'ops'}:x):[];
   function sumRevenue(detail){ // {شهر:{full,got}} — detail: سطر لكل عميل وشهر — الفاتورة تُغني عن أمر البيع لنفس العميل والشهر
     const calc=window.HRSales&&window.HRSales._calc, cust=new Map(), out={};
     if(calc) (invoices||[]).forEach(i=>{
@@ -4313,33 +4313,82 @@
     Object.keys(pnl||{}).filter(m=>/^\d{4}-\d{2}$/.test(m)).forEach(m=>Object.entries(pnl[m]||{}).forEach(([name,o])=>{ const v=Number(o.rev)||0; add(m,v,0); if(detail&&v) detail.push({name,ym:m,full:r2(v),got:0,rem:0,manual:true}); }));
     return out;
   }
-  function sumSalaries(ym){ return Object.values((payrollRecords&&payrollRecords[ym])||{}).reduce((s,r)=>{ const b=r&&r.bank; return s+(b&&b.paidAt&&!b.returned?Number(b.total)||0:0); },0); }
+  function sumPaidRows(){ // الرواتب المنصرفة فعلًا: سطر لكل مشروع وشهر
+    const map={};
+    Object.keys(payrollRecords||{}).forEach(ym=>Object.entries(payrollRecords[ym]||{}).forEach(([id,r])=>{
+      const b=r&&r.bank; if(!b||!b.paidAt||b.returned) return;
+      const e=employees.find(x=>String(x.id)===String(id)), name=(e&&e.project)||PNL_NONE, o=map[name+'|'+ym]||(map[name+'|'+ym]={name,ym,v:0,n:0});
+      o.v+=Number(b.total)||0; o.n++;
+    }));
+    return Object.values(map);
+  }
   const sumItemsFor=(type,ym)=>sumItems().filter(x=>x.type===type&&(x.repeat?(x.ym<=ym&&(!x.end||ym<=x.end)):x.ym===ym));
   function sumCompute(){
-    const rev=sumRevenue(), now=currentMonthStr(), set=new Set([...Object.keys(rev),...payrollAvailableMonths(),now]);
+    const rev=sumRevenue(), paid={}, now=currentMonthStr();
+    sumPaidRows().forEach(x=>{ paid[x.ym]=(paid[x.ym]||0)+x.v; });
+    const set=new Set([...Object.keys(rev),...Object.keys(paid),...payrollAvailableMonths(),now]);
     sumItems().forEach(x=>{ set.add(x.ym); if(x.repeat){ let [y,m]=x.ym.split('-').map(Number); for(let n=0;n<240;n++){ const k=y+'-'+String(m).padStart(2,'0'); if(k>now||(x.end&&k>x.end)) break; set.add(k); if(++m>12){m=1;y++;} } } });
-    return [...set].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().reverse().map(ym=>{
-      const total=t=>r2(sumItemsFor(t,ym).reduce((s,x)=>s+(Number(x.amount)||0),0));
-      const o={ym,rev:r2((rev[ym]||{})[sumState.collected?'got':'full']||0),sal:r2(sumSalaries(ym)),exp:total('exp'),obl:total('obl')};
-      o.net=r2(o.rev-o.sal-o.exp-o.obl); return o;
+    return [...set].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort().map(ym=>{
+      const o={ym,rev:r2((rev[ym]||{})[sumState.collected?'got':'full']||0),sal:r2(paid[ym]||0)};
+      SUM_TYPES.forEach(([t])=>{ o[t]=r2(sumItemsFor(t,ym).reduce((a,x)=>a+(Number(x.amount)||0),0)); });
+      o.net=r2(o.rev-SUM_COSTS.reduce((a,[k])=>a+(sumState.off[k]?0:o[k]),0)); return o;
     });
+  }
+  const SUM_TYPES=[['admin','رواتب الإدارة'],['ops','المصاريف التشغيلية'],['ga','المصاريف الإدارية والعمومية'],['obl','الالتزامات']];
+  const SUM_COSTS=[['sal','الرواتب المنصرفة'],...SUM_TYPES];
+  const sumOpts=(all,values,sel,label)=>`<option value="">${all}</option>`+values.map(v=>`<option value="${escapeAttr(v)}"${v===sel?' selected':''}>${escapeHtml(label(v))}</option>`).join('');
+  const sumBox=(key,title,head,body)=>`<details class="sum-rev" data-sec="${key}"${sumState.open[key]?' open':''}><summary><b>${title}</b>${head}</summary>${body}</details>`;
+  const sumTable=(heads,body)=>`<div class="table-wrap"><table class="pnl-table"><thead><tr>${heads.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${body||`<tr><td colspan="${heads.length}" class="empty-note">لا توجد بيانات.</td></tr>`}</tbody></table></div>`;
+  function sumSalaryBlock(){
+    const d=sumPaidRows(), uniq=k=>[...new Set(d.map(x=>x[k]))];
+    const names=uniq('name').sort((a,b)=>a.localeCompare(b,'ar')), months=uniq('ym').sort();
+    if(sumState.salProj&&!names.includes(sumState.salProj)) sumState.salProj='';
+    if(sumState.salYm&&!months.includes(sumState.salYm)) months.push(sumState.salYm);
+    const list=d.filter(x=>(!sumState.salProj||x.name===sumState.salProj)&&(!sumState.salYm||x.ym===sumState.salYm)).sort((a,b)=>a.ym.localeCompare(b.ym));
+    const tot=a=>pnlNum(r2(a.reduce((t,x)=>t+x.v,0)));
+    const body=names.map(n=>{ const rows=list.filter(x=>x.name===n); if(!rows.length) return '';
+      return `<tr class="sum-client"><td class="pnl-name">${escapeHtml(n)}</td><td></td><td class="mono">${tot(rows)}</td></tr>`+rows.map(x=>`<tr><td class="sum-month">${escapeHtml(monthLabel(x.ym))}</td><td>${x.n}</td><td class="mono">${pnlNum(x.v)}</td></tr>`).join('');
+    }).join('');
+    return sumBox('sal','1- الرواتب المنصرفة',`<span>الإجمالي: <b class="mono">${tot(list)}</b></span>`,
+      `<div class="sum-filters"><div class="payroll-filter-group"><label>المشروع</label><select data-sum-pick="salProj">${sumOpts('كل المشاريع',names,sumState.salProj,v=>v)}</select></div>
+      <div class="payroll-filter-group"><label>الشهر</label><select data-sum-pick="salYm">${sumOpts('كل الشهور',months,sumState.salYm,monthLabel)}</select></div></div>`
+      +sumTable(['المشروع / الشهر','عدد الموظفين','المنصرف'],body));
+  }
+  function sumManualBlock(type,title,rows,can){
+    const ym=sumState.month;
+    const body=rows.map(r=>{ const items=sumItemsFor(type,r.ym); if(!items.length) return '';
+      return `<tr class="sum-client"><td class="pnl-name">${escapeHtml(monthLabel(r.ym))}</td><td class="mono">${pnlNum(r[type])}</td><td></td></tr>`+items.map(x=>`<tr><td class="sum-month">${escapeHtml(x.name)}${x.repeat?' (شهري)':''}</td><td class="mono">${pnlNum(x.amount)}</td><td>${can?`<button type="button" class="btn" data-sum-del="${escapeAttr(x.id)}">حذف</button>`:''}</td></tr>`).join('');
+    }).join('');
+    const form=can?`<div class="sum-form"><input data-f="name" placeholder="اسم البند"><input data-f="amount" type="number" min="0" step="0.01" placeholder="المبلغ">
+      <label>الشهر <input data-f="ym" type="month" value="${ym||currentMonthStr()}"></label>
+      <label><input data-f="repeat" type="checkbox"> يتكرر كل شهر</label><label>حتى شهر (اختياري) <input data-f="end" type="month"></label>
+      <button type="button" class="btn" data-sum-add>إضافة</button></div>`:'';
+    return sumBox(type,title,`<span>الإجمالي: <b class="mono">${pnlNum(r2(rows.reduce((a,r)=>a+r[type],0)))}</b></span>`,`<div data-sum-form="${type}">${form}${sumTable(['الشهر / البند','المبلغ',''],body)}</div>`);
+  }
+  function sumFinalBlock(rows){
+    const tot=k=>r2(rows.reduce((a,r)=>a+r[k],0)), cls=v=>v<0?'pnl-neg':(v>0?'pnl-pos':'');
+    const on=SUM_COSTS.filter(([k])=>!sumState.off[k]);
+    const head=`<span>الإيرادات: <b class="mono">${pnlNum(tot('rev'))}</b></span>`+on.map(([k,l])=>`<span>− ${l}: <b class="mono">${pnlNum(tot(k))}</b></span>`).join('')+`<span>= الربح: <b class="mono ${cls(tot('net'))}">${pnlNum(tot('net'))}</b></span>`;
+    const picks=`<div class="sum-filters"><b>يتخصم من الربح:</b>${SUM_COSTS.map(([k,l])=>`<label><input type="checkbox" data-sum-inc="${k}"${sumState.off[k]?'':' checked'}> ${l}</label>`).join('')}</div>`;
+    const body=rows.map(r=>`<tr><td class="pnl-name">${escapeHtml(monthLabel(r.ym))}</td><td class="mono">${pnlNum(r.rev)}</td>${on.map(([k])=>`<td class="mono">${pnlNum(r[k])}</td>`).join('')}<td class="mono pnl-gross ${cls(r.net)}">${pnlNum(r.net)}</td></tr>`).join('');
+    return picks+sumBox('final','الملخص النهائي',head,sumTable(['الشهر','الإيرادات',...on.map(x=>x[1]),'الربح'],body));
   }
   function sumRevenueBlock(){
     const d=[]; sumRevenue(d);
     const uniq=k=>[...new Set(d.map(x=>x[k]))];
-    const names=uniq('name').sort((a,b)=>a.localeCompare(b,'ar')), months=uniq('ym').sort().reverse();
+    const names=uniq('name').sort((a,b)=>a.localeCompare(b,'ar')), months=uniq('ym').sort();
     if(sumState.client&&!names.includes(sumState.client)) sumState.client='';
-    if(sumState.revYm&&!months.includes(sumState.revYm)) months.unshift(sumState.revYm);
+    if(sumState.revYm&&!months.includes(sumState.revYm)) months.push(sumState.revYm);
     const list=d.filter(x=>(!sumState.client||x.name===sumState.client)&&(!sumState.revYm||x.ym===sumState.revYm)&&(!sumState.collected||x.got>0));
     const cols=sumState.collected?[['got','المحصل']]:[['full','إجمالي الإيراد'],['got','المحصل'],['rem','المتبقي']];
     const total=(rows,k)=>pnlNum(r2(rows.reduce((t,x)=>t+x[k],0)));
     const cells=rows=>cols.map(([k])=>`<td class="mono">${total(rows,k)}</td>`).join('');
     const body=names.map(n=>{
-      const rows=list.filter(x=>x.name===n).sort((a,b)=>b.ym.localeCompare(a.ym)); if(!rows.length) return '';
+      const rows=list.filter(x=>x.name===n).sort((a,b)=>a.ym.localeCompare(b.ym)); if(!rows.length) return '';
       return `<tr class="sum-client"><td class="pnl-name">${escapeHtml(n)}</td>${cells(rows)}</tr>`+rows.map(x=>`<tr><td class="sum-month">${escapeHtml(monthLabel(x.ym))}${x.manual?' (إدخال يدوي)':''}</td>${cells([x])}</tr>`).join('');
     }).join('');
     const opts=(all,values,sel,label)=>`<option value="">${all}</option>`+values.map(v=>`<option value="${escapeAttr(v)}"${v===sel?' selected':''}>${escapeHtml(label(v))}</option>`).join('');
-    return `<details class="sum-rev"${sumState.open?' open':''}><summary><b>الإيرادات</b>${cols.map(([k,l])=>`<span>${l}: <b class="mono">${total(list,k)}</b></span>`).join('')}</summary>
+    return `<details class="sum-rev" data-sec="rev"${sumState.open.rev?' open':''}><summary><b>الإيرادات</b>${cols.map(([k,l])=>`<span>${l}: <b class="mono">${total(list,k)}</b></span>`).join('')}</summary>
       <div class="sum-filters"><div class="payroll-filter-group"><label>العميل</label><select data-sum-pick="client">${opts('كل العملاء',names,sumState.client,v=>v)}</select></div>
       <div class="payroll-filter-group"><label>الشهر</label><select data-sum-pick="revYm">${opts('كل الشهور',months,sumState.revYm,monthLabel)}</select></div></div>
       <div class="table-wrap"><table class="pnl-table"><thead><tr><th>العميل / الشهر</th>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead>
@@ -4348,35 +4397,21 @@
   function renderMonthsSummary(){
     const out=document.getElementById('sumOutput'); if(!out) return;
     const all=sumCompute(), ym=sumState.month, rows=ym?all.filter(r=>r.ym===ym):all, can=pdrCanFinance();
-    const sel=document.getElementById('sumMonth');
-    sel.innerHTML='<option value="">كل الشهور</option>'+all.map(r=>`<option value="${r.ym}">${escapeHtml(monthLabel(r.ym))}</option>`).join(''); sel.value=ym;
-    const t={rev:0,sal:0,exp:0,obl:0,net:0}; rows.forEach(r=>Object.keys(t).forEach(k=>t[k]=r2(t[k]+r[k])));
-    const cls=v=>v<0?'pnl-neg':(v>0?'pnl-pos':'');
-    const list=(type,title,label)=>{
-      const items=sumItems().filter(x=>x.type===type&&(!ym||sumItemsFor(type,ym).includes(x)));
-      return `<div class="sum-block" data-sum-form="${type}"><h3>${title}</h3>${can?`<div class="sum-form">
-        <input data-f="name" placeholder="${label}"><input data-f="amount" type="number" min="0" step="0.01" placeholder="المبلغ">
-        <label>من شهر <input data-f="ym" type="month" value="${ym||currentMonthStr()}"></label>
-        <label><input data-f="repeat" type="checkbox"> يتكرر كل شهر</label><label>حتى شهر (اختياري) <input data-f="end" type="month"></label>
-        <button type="button" class="btn" data-sum-add>إضافة</button></div>`:''}
-        <table class="pnl-table"><tbody>${items.map(x=>`<tr><td class="pnl-name">${escapeHtml(x.name)}</td><td>${x.repeat?'شهريًا من '+escapeHtml(monthLabel(x.ym))+(x.end?' حتى '+escapeHtml(monthLabel(x.end)):''):escapeHtml(monthLabel(x.ym))}</td><td class="mono">${pnlNum(x.amount)}</td>${can?`<td><button type="button" class="btn" data-sum-del="${escapeAttr(x.id)}">حذف</button></td>`:''}</tr>`).join('')||'<tr><td class="empty-note">لا توجد بنود مضافة.</td></tr>'}</tbody></table></div>`;
-    };
-    const card=(l,v,c)=>`<div${c?` class="${c}"`:''}><small>${l}</small><b>${pnlNum(v)}</b></div>`;
-    out.innerHTML=`<div class="bank-summary pnl-cards">${card(sumState.collected?'الإيرادات المحصلة':'الإيرادات كاملة',t.rev)}${card('الرواتب المنصرفة',t.sal)}${card('مصاريف أخرى',t.exp)}${card('الالتزامات',t.obl)}${card('صافي الربح',t.net,'main '+cls(t.net))}</div>
-      ${sumRevenueBlock()}
-      <div class="table-wrap"><table class="pnl-table"><thead><tr><th>الشهر</th><th>الإيرادات</th><th>الرواتب المنصرفة</th><th>مصاريف أخرى</th><th>الالتزامات</th><th>صافي الربح</th></tr></thead>
-      <tbody>${rows.map(r=>`<tr><td class="pnl-name">${escapeHtml(monthLabel(r.ym))}</td>${['rev','sal','exp','obl'].map(k=>`<td class="mono">${pnlNum(r[k])}</td>`).join('')}<td class="mono pnl-gross ${cls(r.net)}">${pnlNum(r.net)}</td></tr>`).join('')}</tbody></table></div>
-      ${list('exp','المصاريف الإضافية','اسم المصروف')}${list('obl','الالتزامات','اسم الالتزام')}`;
+    const sel=document.getElementById('sumMonth'); sel.innerHTML=sumOpts('كل الشهور',all.map(r=>r.ym),ym,monthLabel);
+    const man=([t,l],i)=>sumManualBlock(t,i<3?`${i+2}- ${l}`:l,rows,can);
+    out.innerHTML=`<h3>الإيرادات</h3>${sumRevenueBlock()}<h3>المصاريف</h3>${sumSalaryBlock()}${SUM_TYPES.slice(0,3).map(man).join('')}
+      <h3>الالتزامات</h3>${man(SUM_TYPES[3],3)}<h3>الربح</h3>${sumFinalBlock(rows)}`;
   }
   const sumSave=(items,msg)=>{ pnl._summary={items}; persistCloud(msg); renderMonthsSummary(); };
   ['sumMonth','sumCollected','sumVat'].forEach(id=>document.getElementById(id)?.addEventListener('change',e=>{
-    if(id==='sumMonth') sumState.month=sumState.revYm=e.target.value; else if(id==='sumVat') sumState.vat=e.target.value; else sumState.collected=e.target.checked;
+    if(id==='sumMonth') sumState.month=sumState.revYm=sumState.salYm=e.target.value; else if(id==='sumVat') sumState.vat=e.target.value; else sumState.collected=e.target.checked;
     renderMonthsSummary();
   }));
   document.getElementById('sumOutput')?.addEventListener('change',e=>{
+    const inc=e.target.dataset.sumInc; if(inc){ sumState.off[inc]=!e.target.checked; renderMonthsSummary(); return; }
     const k=e.target.dataset.sumPick; if(k){ sumState[k]=e.target.value; renderMonthsSummary(); }
   });
-  document.getElementById('sumOutput')?.addEventListener('toggle',e=>{ if(e.target.matches('.sum-rev')) sumState.open=e.target.open; },true);
+  document.getElementById('sumOutput')?.addEventListener('toggle',e=>{ if(e.target.matches('.sum-rev')) sumState.open[e.target.dataset.sec]=e.target.open; },true);
   document.getElementById('sumOutput')?.addEventListener('click',e=>{
     if(!pdrCanFinance()) return;
     const del=e.target.closest('[data-sum-del]');
