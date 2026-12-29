@@ -30,9 +30,9 @@
     {k:'stop',label:'إيقاف عن العمل',hold:true,code:'-',cap:true,single:true,force:true,dateLabel:'تاريخ الإيقاف',desc:'تاريخ واحد: قبل التاريخ يُحسب حضوره وراتبه عادي، ومن التاريخ لا حضور ولا راتب (يظهر «-»). لا يظهر في الشهور التالية (حضور/مسير)، ولا يُحسب من سعة المشروع، ولا يُرحَّل راتب شهر الإيقاف للبنك إلا بعد إلغاء الإيقاف.'},
     {k:'annual',label:'إجازة سنوية',hold:false,code:'إجازة',force:true,desc:'من تاريخ إلى تاريخ: لا حضور ولا راتب عن أيامها، ويُكتب «إجازة» في الحضور والانصراف.'},
     {k:'sick',label:'إجازة مرضية',hold:false,code:'مرضية',desc:'يُحتسب الحضور والراتب كاملًا في المسير، ويُكتب «مرضية» في الحضور والانصراف.'},
-    {k:'mgmt',label:'إيقاف الإدارة',hold:true,code:'',desc:'يُحتسب الحضور والانصراف عادي، لكن راتبه الإجمالي لا يدخل المسير ولا يمكن ترحيله إلا بعد إلغاء الإيقاف.'},
+    {k:'mgmt',label:'إيقاف الإدارة',hold:true,code:'-',desc:'من التاريخ لا حضور تلقائي، ويُحتسب الراتب حسب المسجل في الحضور فقط، ولا يُرحَّل إلا بعد عمل مخالصة.'},
     {k:'resign',label:'استقالة',hold:false,code:'-',cap:true,single:true,force:true,dateLabel:'تاريخ الاستقالة',desc:'تاريخ واحد: قبل التاريخ حضوره وراتبه عادي، ومن التاريخ لا حضور ولا راتب (يظهر «-»). لا يظهر في الشهور التالية (حضور/مسير)، ولا يُحسب من سعة المشروع.'},
-    {k:'absent',label:'تغيب عن العمل',hold:true,code:'غ',cap:true,single:true,dateLabel:'تاريخ التغيب',desc:'تاريخ واحد: من التاريخ يُكتب «غ» حتى نهاية الشهر ولا ينزل له راتب إجمالي (ولا يُرحَّل)، ولا يظهر في الشهور التالية، ولا يُحسب من سعة المشروع.'}
+    {k:'absent',label:'تغيب عن العمل',hold:true,code:'-',force:true,cap:true,single:true,dateLabel:'تاريخ التغيب',desc:'من التاريخ يتوقف الحضور والراتب (يظهر «-») ولا يُرحَّل الراتب.'}
     ,{k:'settle',label:'مخالصة',hold:false,code:'-',cap:true,single:true,force:true,dateLabel:'تاريخ المخالصة (آخر يوم عمل)',desc:'تاريخ واحد = آخر يوم عمل: يوم المخالصة نفسه يُحسب له حضور وراتب، ومن اليوم التالي يتوقف كل شيء للحارس (لا حضور ولا راتب، يظهر «-»)، ولا يظهر في سجلات الشهور التالية (حضور/مسير)، ولا يُحسب من سعة المشروع. ينزل له راتبه المستحق وحضوره لشهر المخالصة فقط.'}
   ];
   const EMP_STATUS_PRIORITY=['settle','resign','stop','mgmt','absent','annual','sick'];
@@ -3081,7 +3081,7 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
     cols.forEach(c=>{
       // كل إجراء مسجل في هذا اليوم يُخصم حسب لائحة المشروع، بغض النظر عن خانة الحضور
       const recs=(penalties||[]).filter(p=>String(p.empId)===String(e.id) && String(p.date||'').slice(0,10)===c.iso && DED.includes(penRecCode(p)));
-      if(recs.length){
+      if(recs.length && !attManualAt(c.ym, e.id, c.d)){
         recs.forEach(rec=>{ const code=penRecCode(rec); add(code, recordPolicyAmount(e, rec, code, recDayRate(e,rec,c.iso,dayRate), list), c.iso); });
         return;
       }
@@ -3263,12 +3263,12 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
   // فترات الحالة: [{k, from, to}] — to فارغ = مفتوحة. الحالات القديمة بلا تواريخ (statuses) تُعامل كفترة بلا تاريخ (تؤثر على المسير فقط كما كانت)
   function empStatusPeriods(e){
     const out=[]; if(!e) return out;
-    (Array.isArray(e.statusPeriods)?e.statusPeriods:[]).forEach(x=>{ if(x && EMP_STATUS_LIST.some(s=>s.k===x.k)) out.push({k:x.k,from:String(x.from||'').slice(0,10),to:EMP_STATUS_LIST.find(z=>z.k===x.k).single?'':String(x.to||'').slice(0,10)}); });
+    (Array.isArray(e.statusPeriods)?e.statusPeriods:[]).forEach(x=>{ if(x && EMP_STATUS_LIST.some(s=>s.k===x.k)) out.push({k:x.k,from:String(x.from||'').slice(0,10),to:EMP_STATUS_LIST.find(z=>z.k===x.k).single?'':String(x.to||'').slice(0,10),...(x.notice?{notice:Number(x.notice)}:{})}); });
     (Array.isArray(e.statuses)?e.statuses:[]).forEach(k=>{ if(EMP_STATUS_LIST.some(s=>s.k===k) && !out.some(x=>x.k===k)) out.push({k,from:'',to:''}); });
     return out;
   }
   // بداية أثر الحالة: المخالصة تاريخها = آخر يوم عمل، فيبدأ أثرها من اليوم التالي؛ باقي الحالات من تاريخها نفسه
-  function stEff(p){ return (p&&p.k==='settle'&&p.from)?addDaysISO(p.from,1):(p?p.from:''); }
+  function stEff(p){ if(p&&p.k==='resign'&&p.notice&&p.from) return addDaysISO(p.from,p.notice);  return (p&&p.k==='settle'&&p.from)?addDaysISO(p.from,1):(p?p.from:''); }
   function empStatusRangeText(p){ if(p&&p.k==='settle'&&p.from) return ` (آخر يوم عمل ${fmtDMY(p.from)})`; return (p.from||p.to)?` (${p.from?'من '+fmtDMY(p.from):''}${p.to?' إلى '+fmtDMY(p.to):' — مفتوحة'})`:''; }
   function empStatusInfo(e,cols){
     const per=empStatusPeriods(e);
@@ -3281,7 +3281,8 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
     const a=cols&&cols.length?cols[0].iso:'', b=cols&&cols.length?cols[cols.length-1].iso:'';
     // المخالصة: تاريخها = آخر يوم عمل (أثرها يبدأ من اليوم التالي) لكن لازم تظهر في مسير شهر المخالصة نفسه، فنقارن بتاريخها هي مش بتاريخ بداية أثرها
     const hit=per.filter(p=>!a || ((!p.to||p.to>=a) && (!p.from||(p.k==='settle'?p.from:stEff(p))<=b)));
-    const held=hit.some(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).hold);
+    const settled=per.some(p=>p.k==='settle');
+    const held=hit.some(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).hold && !(p.k==='mgmt'&&settled));
     return {held, text:hit.length?((held?'راتب موقوف: ':'')+hit.map(p=>EMP_STATUS_LIST.find(s=>s.k===p.k).label+empStatusRangeText(p)).join('، ')):''};
   }
   // رمز الحضور الذي تفرضه الحالة في يوم معيّن (للفترات المؤرّخة فقط): استقالة/إيقاف ← (-) ، تغيب ← (غ) ، إجازة ← (ق)
@@ -3297,6 +3298,7 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
     if(iso>todayISO()) return '';
     const st=attStartDateFor(empId); if(!st||iso<st) return '';
     const d=attStatusDefAt(empId,iso); if(!d) return '';
+    if(d.k==='mgmt'){ const day=Number(iso.slice(8,10)), saved=((attendance[iso.slice(0,7)]||{})[empId]||{})[day]; if(saved) return ''; }   // المسجل يدوياً يُحترم
     // الإيقاف/الاستقالة/الإجازة السنوية تفرض رمزها على كل الأيام؛ باقي الحالات تحترم ما أُدخل يدويًا (غياب/جزاء/تغطية...)
     if(!d.force && !(raw===undefined||raw===''||raw==='ح')) return '';
     return d.code;
@@ -3524,8 +3526,9 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
           if(k==='annual' && !p.to){ msgs[k]={text:'الإجازة السنوية تحتاج تاريخ النهاية (إلى).',bad:true}; draw(); return; }
         }
         const target=cur(); if(!target) return;
+        if(k==='resign'&&mine.length){ const a=prompt('مدة إشعار الاستقالة بالأيام (يستمر الحضور خلالها)', String(mine[0].notice||15)); if(a===null) return; const n=Number(a); if(!Number.isInteger(n)||n<0){ msgs[k]={text:'مدة الإشعار غير صحيحة.',bad:true}; draw(); return; } mine[0].notice=n; }
         const others=empStatusPeriods(target).filter(p=>p.k!==k);
-        target.statusPeriods=[...others,...mine.map(p=>({k,from:p.from,to:s.single?'':(p.to||'')}))]; target.statuses=[];
+        target.statusPeriods=[...others,...mine.map(p=>({k,from:p.from,to:s.single?'':(p.to||''),...(p.notice?{notice:p.notice}:{})}))]; target.statuses=[];
         saveEmployees();
         try{renderAttendance();}catch(_){} try{renderReports();}catch(_){} try{renderEmployeeReports();}catch(_){}
         const t=new Date(); msgs[k]={text:`✓ تم الحفظ ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`};
@@ -6246,7 +6249,7 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${attLabel(e.id,c.iso,k)||'—'}</option>`).join('');
         const man = (rel ? rel.__relDays.has(c.iso) : (!gdays && !e.isCov)) && attManualAt(c.ym, e.id, c.d);
         const autoC = man ? (attSystemCode(c.ym, e.id, c.d)||'—') : '';
-        cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${code==='ط'?`title="${escapeAttr(attTaSource(e.id,c))}"`:(man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:'')} disabled>${opts}</select>${code==='ط'&&attShiftsOn(e.id,c.iso)>1?`<small class="att-cov-badge">×${attShiftsOn(e.id,c.iso)}</small>`:''}</td>`;
+        cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${code==='ط'?`title="${escapeAttr(attTaSource(e.id,c))}"`:(man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:'')} disabled>${opts}</select>${code==='ط'&&attShiftsOn(e.id,c.iso)>1?`<small class="att-cov-badge">×${attShiftsOn(e.id,c.iso)}</small>`:''}${(()=>{ const n=code!=='ط'?penalties.filter(p=>String(p.empId)===String(e.id)&&String(p.date||'').slice(0,10)===c.iso&&penRecCode(p)===code).length:0; return n>1?`<small class="att-cov-badge">×${n}</small>`:''; })()}</td>`;
       });
       cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${rel?relRowWork(rel,cols):(gdays?gdays.size:attWorkDays(cols, e.id))}</td>
         <td class="sum-col" data-sum="ح" data-emp="${e.id}">${sum['ح']}</td>
@@ -6298,6 +6301,7 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
     body.querySelectorAll('.att-save-btn').forEach(btn=>btn.addEventListener('click', ()=>{
       const row=body.querySelector(`tr[data-att-row="${btn.dataset.emp}"]`); if(!row) return;
       const empId=btn.dataset.emp; let lockedAtt=false;
+    if([...row.querySelectorAll('.att-select')].some(s=>!s.disabled&&s.value!==(attCodeAt(s.dataset.ym,empId,s.dataset.day)||'')) && !confirm('التعديل اليدوي سيلغي أي إجراء أو خصم سابق في هذه الأيام. متابعة؟')) return;
       row.querySelectorAll('.att-select').forEach(sel=>{
         if(sel.disabled) return;
         const ymx=sel.dataset.ym, day=sel.dataset.day, code=sel.value;
@@ -6910,6 +6914,8 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
   });
   function actBulkSubmit(){
     const rec=actFormRec();
+    if(!employeeEligibleForHR(emp)){ showToast('لا يمكن عمل إجراء: الموظف بدون عقد ومباشرة'); return; }
+    if(actBulkStoppedOn(emp,rec.date)){ showToast('لا يمكن عمل إجراء: الموظف متوقف في هذا التاريخ'); return; }
 if(projectClosedOn(rec.project,rec.date)){ showToast('المشروع منتهي في هذا التاريخ'); return; }
     if(!rec.project){ showToast('اختر المشروع'); return; }
     if(!rec.date){ showToast('اختر التاريخ'); return; }
@@ -7746,6 +7752,8 @@ const amount=Number(document.getElementById('c_amount').value)||0;
       if(!employee||!employeeEligibleForHR(employee)){showToast(`⚠ الحارس المغطّي غير مضاف على مسير الرواتب (${hrMissingText(employee)}) — أضف له عقدًا ومباشرة، أو اختر السداد «كاش» أو «حوالة»`);return;}
       if(payPaidLock(String(document.getElementById('c_date').value||'').slice(0,7),employee.id)){showToast('⚠ تم صرف راتب الحارس المغطّي عن هذا الشهر — اختر «كاش» أو ألغِ الصرف من كشف البنك أولاً');return;}
     }
+    { const d=String(document.getElementById('c_date').value||'').slice(0,10), cid=document.getElementById('c_id').value, gid=String(employee?.id||guardId);
+      if(coverage.filter(c=>c.id!==cid&&String(covGuardAttId(c)||'')===gid&&String(c.date||'').slice(0,10)===d).length>=2){ showToast('الحد الأقصى تغطيتين للحارس في اليوم الواحد'); return; } }
     const delegated=document.getElementById('c_delegate').checked, delegateHolder=document.getElementById('c_delegate_holder').value.trim();
     if(delegated&&!delegateHolder){showToast('اكتب اسم صاحب الحساب عند تفعيل التفويض');return;}
     const data={id:document.getElementById('c_id').value||'c'+Date.now(),guardId:employee?.id||guardId,guardName:employee?.fullname||manualName,guardType:employee?'employee':'manual',shift:document.getElementById('c_shift').value,location,date:document.getElementById('c_date').value,absentId,absentName:absent.fullname,status:document.getElementById('c_status').value,penaltyType,paystatus,amount,amountManual:document.getElementById('c_amount').dataset.manual==='1',projectGuardSalary:salary,holder:delegated?delegateHolder:(employee?.fullname||manualName),delegated,delegateHolder,iban:document.getElementById('c_iban').value.toUpperCase(),bank:document.getElementById('c_bank').value,accountno:document.getElementById('c_account').value,notes:document.getElementById('c_notes').value};
