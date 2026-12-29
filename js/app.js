@@ -242,7 +242,72 @@
     writeLocal(PEN_KEY,penalties); writeLocal(COV_KEY,coverage); writeLocal(SET_KEY,settings);
     writeLocal(REG_KEY,regions); writeLocal(PROJECT_KEY,projects); writeLocal(DEPT_KEY,departments); writeLocal(CONTRACT_KEY,contracts); writeLocal(COMMENCEMENT_KEY,commencements); writeLocal(PROJECT_ACCOUNT_KEY,projectAccounts); writeLocal(PAYROLL_KEY,payrollRecords); writeLocal(INVOICE_KEY,invoices); writeLocal(INV_KEY,inventory); writeLocal(PNL_KEY,pnl); writeLocal(ARPAY_KEY,arPay); writeLocal(SETTLE_KEY,settlements); writeLocal(REQ_KEY,empRequests); writeLocal(SCH_KEY,schedules);
   }
+  /* ===== قفل الرواتب المصروفة: أي تعديل يمس شهرًا مصروفًا يُرفض ويُسترجع، مهما كان مصدره ===== */
+  let paidBase=new Map();
+  const paidCopy=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+  function paidInputs(ym,id){
+    const inM=d=>String(d||'').slice(0,7)===ym, e=(employees||[]).find(x=>String(x.id)===id);
+    const rec=(payrollRecords?.[ym]||{})[id]||{};
+    return {
+      'الحضور والانصراف':Object.keys(attendance?.[ym]?.[id]||{}).length?paidCopy(attendance[ym][id]):undefined,
+      'إجراءات الموظف':paidCopy((penalties||[]).filter(p=>String(p.empId)===id&&inM(p.date))),
+      'التغطيات':paidCopy((coverage||[]).filter(c=>(String(c.guardId||'')===id||String(c.absentId||'')===id)&&inM(c.date))),
+      'تعديلات المسير':paidCopy(['bonus','uniform','newspaper','advance','other'].map(k=>Number(rec[k])||0)),
+      'صرف المخزون':invPayrollDeduction(id,ym),
+      'حالة الموظف أو تاريخ المباشرة':e?{
+        start:(st=>!st?'':(st<ym+'-01'?'before':(st>ym+'-31'?'after':st)))(attStartDateFor(id)||''),
+        periods:paidCopy(empStatusPeriods(e).filter(p=>(!p.from||p.from<=ym+'-31')&&(!p.to||p.to>=ym+'-01')).map(p=>({k:p.k,from:p.from||'',to:p.to&&p.to<=ym+'-31'?p.to:''})))
+      }:null
+    };
+  }
+  function paidBaseline(){
+    const m=new Map();
+    Object.keys(payrollRecords||{}).forEach(ym=>{ if(!/^\d{4}-\d{2}$/.test(ym)) return;
+      Object.keys(payrollRecords[ym]||{}).forEach(id=>{ if(!payIsPaid(ym,id)) return; const e=(employees||[]).find(x=>String(x.id)===id);
+        m.set(ym+'|'+id,{inputs:paidInputs(ym,id),rec:paidCopy(payrollRecords[ym][id]),emp:paidCopy(e),comm:paidCopy((commencements||[]).filter(c=>String(c.empId)===id))}); }); });
+    paidBase=m;
+  }
+  function paidRestore(ym,id,before,part){
+    const inM=d=>String(d||'').slice(0,7)===ym, old=before.inputs[part];
+    if(part==='الحضور والانصراف'){ attendance[ym]=attendance[ym]||{}; if(old===undefined) delete attendance[ym][id]; else attendance[ym][id]=paidCopy(old); }
+    else if(part==='إجراءات الموظف') penalties=penalties.filter(p=>!(String(p.empId)===id&&inM(p.date))).concat(paidCopy(old));
+    else if(part==='التغطيات') coverage=coverage.filter(c=>!((String(c.guardId||'')===id||String(c.absentId||'')===id)&&inM(c.date))).concat(paidCopy(old));
+    else if(part==='تعديلات المسير') payrollRecords[ym][id]=paidCopy(before.rec);
+    else if(part==='حالة الموظف أو تاريخ المباشرة'&&before.emp){
+      const e=employees.find(x=>String(x.id)===id);
+      if(!e) employees.push(paidCopy(before.emp)); else ['startdate','statuses','statusPeriods'].forEach(k=>{ e[k]=paidCopy(before.emp[k]); });
+      commencements=commencements.filter(c=>String(c.empId)!==id).concat(paidCopy(before.comm));
+    }
+  }
+  function paidGuard(){
+    const bad=[];
+    paidBase.forEach((before,key)=>{
+      const [ym,id]=key.split('|');
+      if(!payIsPaid(ym,id)){ // إلغاء الصرف مسموح فقط عبر زر «إلغاء الصرف» (يُسجَّل في سجل البنك)
+        const log=(payrollRecords?.[ym]?.[id]?.bank?.log)||[]; if(log.length && log[log.length-1].t==='unpay') return;
+        payrollRecords[ym]=payrollRecords[ym]||{}; payrollRecords[ym][id]=paidCopy(before.rec); bad.push({ym,id,part:'سجل الصرف'}); return; }
+      const now=paidInputs(ym,id);
+      Object.keys(before.inputs).forEach(part=>{
+        if(JSON.stringify(now[part])===JSON.stringify(before.inputs[part])) return;
+        paidRestore(ym,id,before,part); bad.push({ym,id,part});
+      });
+    });
+    if(!bad.length) return false;
+    const lines=bad.map(b=>`• ${paidBase.get(b.ym+'|'+b.id).rec.bank.name||b.id} — ${monthLabel(b.ym)}: محاولة تعديل ${b.part}`);
+    alert('تم رفض التعديل: الراتب مصروف.\n'+[...new Set(lines)].join('\n')+'\n\nلازم «إلغاء الصرف» من كشف البنك أولًا ثم عدّل.');
+    setTimeout(()=>{ try{ renderAttendanceAndPenalties?.(); renderReports(); renderCoverage(); }catch(_){} },0);
+    return true;
+  }
+  // تغطيات «في الرواتب» المحسوبة تلقائيًا بالقسمة القديمة على 30 تُعاد على أيام الشهر (للشهور غير المصروفة فقط)
+  function covFixDivisor(){
+    (coverage||[]).forEach(c=>{
+      const sal=Number(c.projectGuardSalary)||0, ym=String(c.date||'').slice(0,7);
+      if(c.amountManual!==false || c.kind==='support' || c.paystatus!=='payroll' || !sal || !/^\d{4}-\d{2}$/.test(ym) || payIsPaid(ym,c.guardId)) return;
+      if(Math.abs((Number(c.amount)||0)-r2(sal/30))<0.011) c.amount=r2(sal/daysInMonth(ym));
+    });
+  }
   function persistCloud(message='تم حفظ التغييرات بنجاح'){
+    if(!cloudApplying){ if(paidGuard()) message=''; paidBaseline(); }
     persistLocal();
     if(message) showToast(message);
     if(!window.FB?.saveState || cloudApplying) return;
@@ -258,6 +323,7 @@
   }
   // حفظ سحابي فوري يُنتظر نجاحه فعلاً (يُستخدم عند حفظ العقد) بدل إظهار «تم الحفظ» قبل انتهاء الكتابة.
   async function saveCloudNow(){
+    paidGuard(); paidBaseline();
     persistLocal();
     if(!window.FB?.saveState) return;
     clearTimeout(cloudSaveTimer);
@@ -2936,8 +3002,8 @@
   }
   function attAdditionsFor(e, cols, dayRate){
     const out={overtime:0,app:0}, isoSet=new Set(cols.map(c=>c.iso));
-    const recs=(penalties||[]).filter(p=>String(p.empId)===String(e.id) && isoSet.has(String(p.date||'').slice(0,10)) && ACT_ADD_CODES.includes(penRecCode(p)));
-    recs.forEach(rec=>{ const code=penRecCode(rec); out[code==='ض'?'overtime':'app']+=recordAddAmount(rec,code,dayRate); });
+    const recs=(penalties||[]).filter(p=>String(p.empId)===String(e.id) && isoSet.has(String(p.date||'').slice(0,10)) && ACT_ADD_CODES.includes(penRecCode(p)) && (!e.__scope || sameProjectName(p.project,e.__scope)));
+    recs.forEach(rec=>{ const code=penRecCode(rec); out[code==='ض'?'overtime':'app']+=recordAddAmount(rec,code,recDayRate(e,rec,rec.date,dayRate)); });
     // أيام «ض» المسجلة في الحضور بدون إجراء مسجل: يوم إضافي افتراضي (أجر اليوم × 1.5)
     const otRec=new Set(recs.filter(r=>penRecCode(r)==='ض').map(r=>String(r.date||'').slice(0,10)));
     cols.forEach(c=>{ if(!otRec.has(c.iso) && attCodeAt(c.ym,e.id,c.d)==='ض') out.overtime+=dayRate*OVERTIME_FACTOR; });
@@ -2947,15 +3013,14 @@
   // التغطيات ↔ الرواتب: (1) مستحق الحارس المغطّي يُضاف لراتبه إن كان السداد «في الرواتب»، (2) الغائب يُخصم يومه حسب المخالفة المختارة من لائحة المشروع
   // بديل الراحات: كل يوم «ط» مسجل في الإجراءات = راتب حارس المشروع الذي غطّى فيه ÷ 30 (ما لم يكن اليوم مسجلًا في تبويب التغطيات فلا يُحسب مرتين)
   function reliefActionPayAdd(e,cols){
-    const isoSet=new Set((cols||[]).map(c=>c.iso)), covDays=new Set(), seen=new Set(); let s=0;
+    const isoSet=new Set((cols||[]).map(c=>c.iso)), covDays=new Set(); let s=0;
     (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && String(c.guardId||'')===String(e.id)) covDays.add(String(c.date||'').slice(0,10)); });
     (penalties||[]).forEach(p=>{
       const d=String(p.date||'').slice(0,10);
-      if(String(p.empId)!==String(e.id) || penRecCode(p)!=='ط' || !isoSet.has(d) || covDays.has(d) || seen.has(d) || (relPayScope && !sameProjectName(p.project,relPayScope))) return;
-      seen.add(d);
+      if(String(p.empId)!==String(e.id) || penRecCode(p)!=='ط' || !isoSet.has(d) || covDays.has(d) || (relPayScope && !sameProjectName(p.project,relPayScope))) return;
       if(p.manualAmount!=null && p.manualAmount!=='') { s+=Number(p.manualAmount)||0; return; }
       const days=(p.manualDays && p.days!=='' && p.days!=null) ? (Number(p.days)||0) : 1;
-      s+=days*projectGuardSalary(p.project)/30;
+      s+=days*projectGuardSalary(p.project||e.project)/daysInMonth(d.slice(0,7));
     });
     return r2(s);
   }
@@ -2968,6 +3033,8 @@
     const c=(coverage||[]).find(x=>String(x.absentId||'')===String(empId) && String(x.date||'').slice(0,10)===iso && x.penaltyType && covStatusCode(x.status)===code);
     return c?c.penaltyType:'';
   }
+  // بديل الراحات بلا راتب ثابت: أجر اليوم من راتب مشروع الإجراء ÷ أيام الشهر
+  function recDayRate(e,rec,iso,dayRate){ return isReliefEmp(e) ? projectGuardSalary(rec&&rec.project)/daysInMonth(String(iso).slice(0,7)) : dayRate; }
   function attDeductionsFor(e, cols, dayRate){
     const list=policyFor(e), out={absence:0,withdrawal:0,penalty:0,absenceCount:0,items:[]};
     const DED=['غ','س','ج'];
@@ -2980,7 +3047,7 @@
       // كل إجراء مسجل في هذا اليوم يُخصم حسب لائحة المشروع، بغض النظر عن خانة الحضور
       const recs=(penalties||[]).filter(p=>String(p.empId)===String(e.id) && String(p.date||'').slice(0,10)===c.iso && DED.includes(penRecCode(p)));
       if(recs.length){
-        recs.forEach(rec=>{ const code=penRecCode(rec); add(code, recordPolicyAmount(e, rec, code, dayRate, list), c.iso); });
+        recs.forEach(rec=>{ const code=penRecCode(rec); add(code, recordPolicyAmount(e, rec, code, recDayRate(e,rec,c.iso,dayRate), list), c.iso); });
         return;
       }
       // لا يوجد إجراء مسجل لكن الحضور مسجل غ/س/ج: الخصم الافتراضي من اللائحة
@@ -2998,7 +3065,7 @@
   function attWorkDays(cols, empId){
     if(!cols.length) return 0;
     let coded=0; cols.forEach(c=>{ const k=attCodeAt(c.ym, empId, c.d); if(k && k!=='-' && k!=='إجازة') coded++; });
-    return Math.min(payMonthDaysFor(cols), coded);
+    return Math.min(payMonthDaysFor(cols), coded)+attExtraShifts(cols,empId);
   }
   function payIsPaid(ym,id){ const r=payrollRecords&&payrollRecords[ym]&&payrollRecords[ym][id]; return !!(r&&r.bank&&r.bank.paidAt); }
   // موظف تم صرف راتبه في شهر: مسيره مقفول (حضور/جزاءات/مكافآت/خصومات/إعادة احتساب) حتى «إلغاء الصرف» من كشف البنك
@@ -3054,7 +3121,7 @@
   const PAY_SUM_ZERO={'ح':0,'-':0,'غ':0,'ش':0,'ج':0,'راحة':0,'ط':0,'ض':0,'س':0,'جمع':0,'عيد':0,'ق':0,'إجازة':0,'مرضية':0};
   function payCanFreeze(){ return !(window.HRAuth&&typeof window.HRAuth.canFinance==='function') || !!window.HRAuth.canFinance(); }
   // الموظف يدخل مسير الشهر فقط إذا باشر في هذا الشهر أو قبله (أول حضور له لا يقع بعد نهاية الشهر)
-  function reliefPayFor(e,ym,proj){ const old=relPayScope; relPayScope=proj||''; try{ const cols=monthCols(ym); return covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols); } finally { relPayScope=old; } }
+  function reliefPayFor(e,ym,proj){ const old=relPayScope; relPayScope=proj||''; try{ const cols=monthCols(ym); const ad=attAdditionsFor(relPayScope?{...e,__scope:relPayScope}:e,cols,0); return covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols)+ad.overtime+ad.app; } finally { relPayScope=old; } }
   function reliefHasPayInMonth(e,ym){ return reliefPayFor(e,ym,'')>0; }
   function payProjOk(e,ym,pf){ if(!pf) return true; if(isReliefEmp(e)) return reliefPayFor(e,ym,pf)>0; return String(e.project||'')===pf; }
   function employeeInPayrollMonth(e,ym){ return employeeEligibleForHR(e) && !employeeNotStartedFor(e,monthCols(ym)) && !empStoppedForCols(e,monthCols(ym)) && (!isReliefEmp(e) || reliefHasPayInMonth(e,ym)); }
@@ -3069,7 +3136,8 @@
     (coverage||[]).forEach(x=>{ if(String(x.date||'').slice(0,7)===ym && (String(x.guardId||'')===String(e.id)||String(x.absentId||'')===String(e.id))) s+='^'+[x.id,x.amount,x.paystatus,x.penaltyType,x.status].join(':'); });
     { const iv=invPayrollDeduction(e.id,ym); if(iv) s+='~'+iv; }
     { const stx=empStatusInfo(e,cols); if(stx.text) s+='@'+stx.text; }
-    if(isReliefEmp(e)) s+='!relief3';   // بديل راحات: يُحسب بأيام التغطية فقط — يُبطل أي نسخة قديمة مثبّتة براتب ثابت
+    if(isReliefEmp(e)) s+='!relief3';
+    if(isReliefEmp(e) || (penalties||[]).some(x=>String(x.empId)===String(e.id) && String(x.date||'').slice(0,7)===ym && penRecCode(x)==='ط')) s+='!v4';   // بديل راحات: يُحسب بأيام التغطية فقط — يُبطل أي نسخة قديمة مثبّتة براتب ثابت
     let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0;
     return (h>>>0).toString(36)+'.'+s.length.toString(36);
   }
@@ -3230,7 +3298,7 @@
     const rel0=isReliefEmp(e);   // بديل راحات: بلا راتب ثابت — يُحاسب بأيام التغطية فقط من راتب المشروع الذي غطّى فيه
     const basic=rel0?0:(Number(e.basicsalary)||0),housing=rel0?0:(Number(e.housing)||0),transport=rel0?0:(Number(e.transport)||0),otherAllow=rel0?0:(Number(e.otherallow)||0);
     const MD=payMonthDaysFor(cols), monthlyGross=basic+housing+transport+otherAllow, day=empDayRate(e,MD);
-    const addn=attAdditionsFor(e,cols,day), overtime=addn.overtime, appAdd=addn.app, covAdd=r2(covPayrollAdd(e,cols)+(rel0?reliefActionPayAdd(e,cols):0)), bonus=Number(a.bonus)||0, totalEarned=r2(monthlyGross+overtime+appAdd+covAdd+bonus);
+    const addn=attAdditionsFor(e,cols,day), overtime=addn.overtime, appAdd=addn.app, covAdd=r2(covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols)), bonus=Number(a.bonus)||0, totalEarned=r2(monthlyGross+overtime+appAdd+covAdd+bonus);
     const notStarted=employeeNotStartedFor(e,cols);
     // فترة لم تنتهِ بعد (الشهر الجاري): يُستحق الراتب بعدد الأيام المنقضية فقط (من المباشرة حتى اليوم) ويزيد يوميًا تلقائيًا حتى اكتمال الشهر
     const periodOpen=cols.length>0 && cols[cols.length-1].iso>todayISO();
@@ -5154,6 +5222,7 @@
     return {...base,'xl/styles.xml':styles,'xl/worksheets/sheet1.xml':sheet};
   }
   async function bankDownloadRows(rows,fileName){
+    { const bad=rows.filter(x=>x.stale); if(bad.length){ alert('لم يتم التنزيل — أعد ترحيل هؤلاء أولًا:\n'+[...new Set(bad.map(x=>`${x.guard||x.name}: ${x.stale}`))].join('\n')); return false; } }
     if(!window.JSZip){ showToast('مكتبة Excel غير محمّلة — تحقق من الاتصال بالإنترنت'); return false; }
     const files=rajhiSheetFiles(rows), zip=new JSZip();
     Object.keys(files).forEach(k=>zip.file(k,files[k]));
@@ -5200,13 +5269,22 @@
     if(!parts||!parts.length||Math.abs(parts.reduce((t,x)=>t+(Number(x.total)||0),0)-(Number(b.total)||0))>0.05) return [row];
     return parts.map(x=>({...row,...x,split:true,region:(projects.find(p=>sameProjectName(p?.name,x.project))?.region)||row.region}));
   }
+  // المرحَّل الذي لم يُصرف: هل ما زال مطابقًا للمسير الحالي؟ (يرجع سبب الاختلاف أو '')
+  function bankStaleReason(ym,id,b){
+    if(!b||b.paidAt) return '';
+    const e=employees.find(x=>String(x.id)===String(id)); if(!e) return 'الموظف غير موجود';
+    const p=payrollStatementForCols(e,monthCols(ym));
+    if(p.held) return 'راتبه موقوف حاليًا';
+    if(Math.abs((Number(p.net)||0)-(Number(b.total)||0))>0.01) return `المسير الحالي ${r2(p.net)} والمرحَّل ${r2(b.total)}`;
+    return '';
+  }
   function bankPostedRows(ym){
     const m=(payrollRecords&&payrollRecords[ym])||{}, out=[];
     Object.keys(m).forEach(id=>{
       const b=m[id]&&m[id].bank; if(!b) return;
       const e=employees.find(x=>String(x.id)===String(id))||{};
       const guardName=e.fullname||b.name||'', dlg=!!(e.bankAccountType==='تفويض بنكي'||String(e.delegate_name||'').trim()), dName=String(e.delegate_name||'').trim(), dId=String(e.delegate_id||'').trim();
-      out.push(...bankExpandRow({id,guard:guardName,delegated:dlg,name:(dlg&&dName)?dName:guardName,iban:String(e.iban||'').replace(/\s+/g,'').toUpperCase(),empno:e.empcode||'',idnum:(dlg&&dId)?dId:(e.idnum||''),dept:e.dept||'',job:e.jobtitle||'',project:e.project||'',region:e.region||'',total:b.total,basic:b.basic,housing:b.housing,other:b.other,ded:b.ded,at:b.at||'',paid:!!b.paidAt,paidAt:b.paidAt||'',returned:!!b.returned,retAt:(b.returned&&b.returned.at)||'',retReason:(b.returned&&b.returned.reason)||'',batch:b.batch||(b.paidAt?1:0),retCount:(b.log||[]).filter(l=>l&&l.t==='return').length,remarks:'إيداع راتب'},e,b,ym));
+      out.push(...bankExpandRow({stale:bankStaleReason(ym,id,b),id,guard:guardName,delegated:dlg,name:(dlg&&dName)?dName:guardName,iban:String(e.iban||'').replace(/\s+/g,'').toUpperCase(),empno:e.empcode||'',idnum:(dlg&&dId)?dId:(e.idnum||''),dept:e.dept||'',job:e.jobtitle||'',project:e.project||'',region:e.region||'',total:b.total,basic:b.basic,housing:b.housing,other:b.other,ded:b.ded,at:b.at||'',paid:!!b.paidAt,paidAt:b.paidAt||'',returned:!!b.returned,retAt:(b.returned&&b.returned.at)||'',retReason:(b.returned&&b.returned.reason)||'',batch:b.batch||(b.paidAt?1:0),retCount:(b.log||[]).filter(l=>l&&l.t==='return').length,remarks:'إيداع راتب'},e,b,ym));
     });
     return out.sort((a,b)=>String(a.empno).localeCompare(String(b.empno),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar'));
   }
@@ -5215,6 +5293,7 @@
   function bankBatchCell(x){ if(x.mergedN){ return x.batchAll?escapeHtml(x.batchAll):'—'; } return x.paid?escapeHtml(String(x.batch||1)):'—'; }
   function bankStatusHtml(x){
     if(x.partial&&!x.returned) return `<b class="bk-ret-tag" style="color:#b54708">جزئي</b><br><small>${x.partial}</small>`;
+    if(x.stale) return `<b class="bk-ret-tag">⚠ أعد الترحيل</b><br><small>${escapeHtml(x.stale)}</small>`;
     const rc=x.retCount?`<br><small class="bk-ret-count">ارتد ${x.retCount} مرة</small>`:'';
     if(x.returned) return `<b class="bk-ret-tag">⚠ مرتد</b><br>${escapeHtml(fmtDMY(String(x.retAt).slice(0,10)))}${x.retReason?`<br><small>${escapeHtml(x.retReason)}</small>`:''}${rc}`;
     if(x.paid) return `<b class="bk-paid-tag">✓ تم الصرف</b> <small>(دفعة ${x.batch||1})</small><br>${escapeHtml(fmtDMY(String(x.paidAt).slice(0,10)))}${rc}`;
@@ -5238,7 +5317,7 @@
     const nk=v=>normalizeArabicSearch(String(v||'')).replace(/\s+/g,' ').trim();
     const byKey=new Map();
     rows.forEach((x,i)=>{
-      [x.iban?'i:'+x.iban:'', nk(x.name)?'n:'+nk(x.name):''].map(k=>k&&x.split?k+'|'+x.project:k).filter(Boolean).forEach(k=>{
+      [x.iban?'i:'+x.iban:'', nk(x.name)?'n:'+nk(x.name):''].filter(Boolean).forEach(k=>{
         if(byKey.has(k)) un(byKey.get(k),i); else byKey.set(k,i);
       });
     });
@@ -5249,8 +5328,8 @@
       const f=g[0], paidN=g.filter(x=>x.paid&&!x.returned).length, retN=g.filter(x=>x.returned).length;
       const sum=k=>r2(g.reduce((t,x)=>t+(Number(x[k])||0),0));
       const batches=uniq(g.filter(x=>x.paid).map(x=>String(x.batch||1))).sort((a,b)=>Number(a)-Number(b));
-      return {...f,
-        id:g.map(x=>x.id).join(','), ids:g.map(x=>x.id), mergedN:g.length, delegated:false,
+      return {...f, stale:uniq(g.map(x=>x.stale)).join('، '),
+        id:uniq(g.map(x=>x.id)).join(','), ids:uniq(g.map(x=>x.id)), mergedN:g.length, delegated:false,
         guard:uniq(g.map(x=>x.guard)).join('، '), name:f.name, iban:uniq(g.map(x=>x.iban))[0]||'',
         empnoAll:uniq(g.map(x=>x.empno)).join('، '), idnum:uniq(g.map(x=>x.idnum))[0]||'',
         job:uniq(g.map(x=>x.job)).join('، '), project:uniq(g.map(x=>x.project)).join('، '), region:uniq(g.map(x=>x.region)).join('، '),
@@ -5328,6 +5407,8 @@
   function bankSetPaid(ids,paid){
     if(!pdrCanFinance()){ showToast('الصرف يحتاج صلاحية المالية'); return 0; }
     const ym=bankState.month, m=(payrollRecords&&payrollRecords[ym])||{}; let n=0; const at=new Date().toISOString(), batch=paid?bankNextBatch(ym):0;
+    const skipped=paid?[...new Set(ids)].filter(id=>m[id]&&bankStaleReason(ym,id,m[id].bank)):[];
+    if(skipped.length){ alert(`لم يُسجَّل صرف ${skipped.length} موظف لأن المبلغ المرحَّل لم يعد مطابقًا للمسير:\n`+skipped.map(id=>`${m[id].bank.name}: ${bankStaleReason(ym,id,m[id].bank)}`).join('\n')+'\nأعد ترحيلهم من تقارير الرواتب.'); ids=ids.filter(id=>!skipped.includes(id)); }
     ids.forEach(id=>{
       const rec=m[id]; if(!rec||!rec.bank) return;
       if(paid){
@@ -5432,6 +5513,7 @@
   });
   document.getElementById('bankPrintBtn')?.addEventListener('click',()=>{
     const rows=bankDisplayRows(); if(!rows.length){ showToast('لا توجد بيانات للطباعة'); return; }
+    if(rows.some(x=>x.stale)){ alert('لا يمكن الطباعة: يوجد موظفون يلزم إعادة ترحيلهم (مُعلَّمون ⚠ في الكشف).'); return; }
     const w=window.open('','_blank'); if(!w){ showToast('اسمح بالنوافذ المنبثقة للطباعة'); return; }
     w.document.write(`<!doctype html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>كشف البنك — ${escapeHtml(monthLabel(bankState.month))}</title><style>body{font-family:Arial,Tahoma,sans-serif;margin:14px;color:#111}.bank-banner{background:#0a3fcc;color:#fff;text-align:center;padding:12px;font-size:16px}.bank-banner b,.bank-banner span{display:block}table{width:100%;border-collapse:collapse;font-size:11px;margin-top:0}th,td{border:1px solid #bbb;padding:5px 6px;text-align:center}th{background:#dce6f5}th b,th span{display:block}.bk-total{background:#e6e6e6;font-weight:700}.bank-foot td{font-weight:700;background:#f2f4f8}.no-print{display:none}@page{size:A4 landscape;margin:8mm}</style></head><body>${bankSheetHtml(rows,true)}</body></html>`);
     w.document.close(); w.focus(); setTimeout(()=>{ try{w.print();}catch(_){} },300);
@@ -5440,6 +5522,7 @@
   document.getElementById('bankPdfBtn')?.addEventListener('click',async()=>{
     if(!pdrCanFinance()){ showToast('تنزيل كشف البنك يحتاج صلاحية المالية'); return; }
     const rows=bankDisplayRows(); if(!rows.length){ showToast('لا توجد بيانات لتنزيلها'); return; }
+    if(bankDisplayRows().some(x=>x.stale)){ alert('لا يمكن التنزيل: يوجد موظفون يلزم إعادة ترحيلهم (مُعلَّمون ⚠ في الكشف).'); return; }
     if(!window.html2canvas||!(window.jspdf&&window.jspdf.jsPDF)){ showToast('مكتبة PDF غير محمّلة — تحقق من الاتصال بالإنترنت'); return; }
     const month=monthLabel(bankState.month), btn=document.getElementById('bankPdfBtn');
     const host=document.createElement('div'); host.id='bankPdfHost'; host.dir='rtl';
@@ -5822,9 +5905,17 @@
     if(raw!==undefined && raw!=='') return raw;
     return autoAttendanceCode(ym, empId, day);
   }
+  // عدد ورديات التغطية («ط») في اليوم: سجلات التغطية، وإن لم توجد فإجراءات «ط»
+  function attShiftsOn(empId, iso){
+    const id=String(empId);
+    const n=(coverage||[]).filter(c=>String(covGuardAttId(c)||'')===id && String(c.date||'').slice(0,10)===iso).length;
+    return n || (penalties||[]).filter(p=>String(p.empId)===id && penRecCode(p)==='ط' && String(p.date||'').slice(0,10)===iso).length;
+  }
+  function attExtraShifts(cols, empId){ let x=0; cols.forEach(c=>{ if(attCodeAt(c.ym,empId,c.d)==='ط') x+=Math.max(0,attShiftsOn(empId,c.iso)-1); }); return x; }
   function attSummaryForCols(cols, empId){
     const counts = {'ح':0,'-':0,'غ':0,'ش':0,'ج':0,'راحة':0,'ط':0,'ض':0,'س':0,'جمع':0,'عيد':0,'ق':0,'إجازة':0,'مرضية':0};
     cols.forEach(c=>{ const code=attCodeAt(c.ym, empId, c.d); if(Object.prototype.hasOwnProperty.call(counts,code)) counts[code]++; });
+    counts['ط']+=attExtraShifts(cols,empId);
     return counts;
   }
   function initAttendanceMonthControls(){
@@ -5916,10 +6007,10 @@
   function relRowCode(r,c){ return r.__relDays.has(c.iso) ? (attCodeAt(c.ym,r.id,c.d)||'') : ''; }
   function relRowSum(r,cols){
     const counts={'ح':0,'-':0,'غ':0,'ش':0,'ج':0,'راحة':0,'ط':0,'ض':0,'س':0,'جمع':0,'عيد':0,'ق':0,'إجازة':0,'مرضية':0};
-    cols.forEach(c=>{ const k=relRowCode(r,c); if(Object.prototype.hasOwnProperty.call(counts,k)) counts[k]++; });
+    cols.forEach(c=>{ const k=relRowCode(r,c); if(Object.prototype.hasOwnProperty.call(counts,k)) counts[k]++; if(k==='ط') counts['ط']+=Math.max(0,attShiftsOn(r.id,c.iso)-1); });
     return counts;
   }
-  function relRowWork(r,cols){ let n=0; cols.forEach(c=>{ const k=relRowCode(r,c); if(k && k!=='-' && k!=='إجازة') n++; }); return n; }
+  function relRowWork(r,cols){ let n=0; cols.forEach(c=>{ const k=relRowCode(r,c); if(k && k!=='-' && k!=='إجازة') n++; if(k==='ط') n+=Math.max(0,attShiftsOn(r.id,c.iso)-1); }); return n; }
   // سبب عدم أهلية الموظف لمسير الرواتب (للرسائل)
   function hrMissingText(e){ if(!e) return 'غير مضاف كموظف'; const a=[]; if(!employeeContractInfo(e.id).contract) a.push('بلا عقد'); if(!commencementForEmployee(e.id)) a.push('بلا مباشرة'); return a.join(' و') || ''; }
   // تشخيص: لماذا لا يظهر موظف يطابق البحث في كشف الحضور؟
@@ -6116,7 +6207,7 @@
         const opts = ATT_CODES.map(k=>`<option value="${k}" title="${ATT_CODE_LABELS[k]||''}" ${k===code?'selected':''}>${attLabel(e.id,c.iso,k)||'—'}</option>`).join('');
         const man = (rel ? rel.__relDays.has(c.iso) : (!gdays && !e.isCov)) && attManualAt(c.ym, e.id, c.d);
         const autoC = man ? (attSystemCode(c.ym, e.id, c.d)||'—') : '';
-        cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${code==='ط'?`title="${escapeAttr(attTaSource(e.id,c))}"`:(man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:'')} disabled>${opts}</select></td>`;
+        cells += `<td${man?' class="att-manual-td"':''}><select class="att-select code-${code}${man?' att-manual':''}" data-emp="${e.id}" data-ym="${c.ym}" data-day="${c.d}" ${code==='ط'?`title="${escapeAttr(attTaSource(e.id,c))}"`:(man?`title="تعديل يدوي — التلقائي من الإجراءات: ${escapeAttr(autoC)}"`:'')} disabled>${opts}</select>${code==='ط'&&attShiftsOn(e.id,c.iso)>1?`<small class="att-cov-badge">×${attShiftsOn(e.id,c.iso)}</small>`:''}</td>`;
       });
       cells += `<td class="sum-col" data-sum="work" data-emp="${e.id}">${rel?relRowWork(rel,cols):(gdays?gdays.size:attWorkDays(cols, e.id))}</td>
         <td class="sum-col" data-sum="ح" data-emp="${e.id}">${sum['ح']}</td>
@@ -7428,7 +7519,7 @@
     el.value=names.includes(selected)?selected:'';
   }
   function projectGuardSalary(projectName){
-    const p=projects.find(x=>String(x?.name||'')===String(projectName||''));
+    const p=projects.find(x=>String(x?.name||'')===String(projectName||'')) || (projectName?projects.find(x=>sameProjectName(x?.name,projectName)):null);
     if(!p)return 0;
     const rows=Array.isArray(p.costItems?.guards)?p.costItems.guards:[];
     const row=rows.find(x=>Number(x?.unit)>0)||rows[0];
@@ -7438,9 +7529,9 @@
     const amountEl=document.getElementById('c_amount'), loc=document.getElementById('c_location'), hint=document.getElementById('covAmountHint');
     if(!amountEl||!loc)return;
     if(amountEl.dataset.manual==='1'&&!force)return;
-    const salary=projectGuardSalary(loc.value), daily=salary/30;
+    const covD=document.getElementById('c_date')?.value||todayISO(), MD=daysInMonth(covD.slice(0,7)), salary=projectGuardSalary(loc.value), daily=salary/MD;
     amountEl.value=salary?daily.toFixed(2):'';
-    if(hint)hint.textContent=salary?`راتب الحارس في المشروع: ${fmt(salary)} ريال ÷ 30 = ${daily.toFixed(2)} ريال لليوم.`:'اختر المشروع ليتم احتساب اليومية من راتب الحارس في المشروع ÷ 30.';
+    if(hint)hint.textContent=salary?`راتب الحارس في المشروع: ${fmt(salary)} ريال ÷ ${MD} = ${daily.toFixed(2)} ريال لليوم.`:'اختر المشروع ليتم احتساب اليومية من راتب الحارس في المشروع ÷ أيام الشهر.';
   }
   function updateCoverageBank(){
     const el=document.getElementById('c_iban'); if(!el)return;
@@ -7585,7 +7676,7 @@
   document.getElementById('c_status').addEventListener('change',()=>renderCoveragePenaltyOptions('',true));
   document.getElementById('c_penalty').addEventListener('change',updateCoveragePenaltyHint);
   document.getElementById('c_absent').addEventListener('change',updateCoveragePenaltyHint);
-  document.getElementById('c_date').addEventListener('change',()=>{updateCoveragePenaltyHint();updateCoveragePayHint();});
+  document.getElementById('c_date').addEventListener('change',()=>{updateCoverageAmount(false);updateCoveragePenaltyHint();updateCoveragePayHint();});
   document.getElementById('c_pay').addEventListener('change',updateCoveragePayHint);
   document.getElementById('c_guard').addEventListener('change',updateCoveragePayHint);
   document.getElementById('c_location').addEventListener('change',()=>{document.getElementById('c_amount').dataset.manual='';updateCoverageAmount(true);renderCoverageAbsentOptions('');});
@@ -8153,7 +8244,7 @@
     g('sup_iban').addEventListener('input',refreshBank);
     g('sup_project').addEventListener('change',()=>{
       const s=projectGuardSalary(g('sup_project').value);
-      if(g('sup_rate').dataset.manual!=='1' && !edit) g('sup_rate').value=s?(s/30).toFixed(2):'';
+      if(g('sup_rate').dataset.manual!=='1' && !edit) g('sup_rate').value=s?(s/daysInMonth((g('sup_from').value||todayISO()).slice(0,7))).toFixed(2):'';
       g('sup_total').dataset.manual=''; recalc(); refreshNo();
     });
     g('sup_rate').addEventListener('input',()=>{ g('sup_rate').dataset.manual='1'; });
@@ -10670,6 +10761,7 @@
         persistLocal();
         refreshEmployeeDependencies();
       }
+      covFixDivisor(); paidBaseline();
       window.FB.startRealtimeSync((state)=>{
         if(!state) return;
         // تجاهل أي snapshot يصل أثناء/بعد حفظ محلي مباشرة: قد يكون قديماً فيمسح العقد الذي حفظناه للتو.
@@ -10694,7 +10786,7 @@
           if(currentView!=='contracts') switchView(currentView);
           if(currentView==='employees') renderEmployeeTable();
           renderAttendanceAndPenalties?.();
-        } finally { cloudApplying=false; }
+        } finally { cloudApplying=false; covFixDivisor(); paidBaseline(); }
       });
     }catch(err){
       console.error('Cloud initialization failed:',err);
@@ -10720,6 +10812,7 @@
   refreshRegionSelects();
   refreshEmployeeProjectSelect();
   await initCloud();
+  covFixDivisor(); paidBaseline();
   renderRegions();
   renderProjects();
   refreshRegionSelects();
