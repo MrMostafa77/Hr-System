@@ -1733,6 +1733,7 @@ if(!data.startDate&&!isMainAdmin(data.name)){showToast('تاريخ بداية ا
     const hist=employeeIbanHistory(e).filter(x=>x.from!==today);
     hist.push({iban:item.iban,bankname:item.bankname,accountno:item.accountno,bankcode:item.bankcode,from:today});
     if(!Array.isArray(e.ibans)||!e.ibans.length) e.ibans=employeeIbanList(e);
+    if(item.type){ e.bankAccountType=item.type; e.delegate_name=item.delegate_name; e.delegate_id=item.delegate_id; }
     e.ibanHistory=hist; e.iban=item.iban; e.bankname=item.bankname; e.accountno=item.accountno; e.bankcode=item.iban.slice(4,6);
     saveEmployees(); renderAllEmployees();
     showToast('تم تفعيل الآيبان كافتراضي من تاريخ '+fmtDMY(today));
@@ -2157,7 +2158,7 @@ const add=ev.target.closest('.iban-add'); if(add){ loadIntoForm(add.dataset.emp)
   }
   let extraIbanSeq=0;
   function clearExtraIbans(){ const box=document.getElementById('extraIbans'); if(box) box.innerHTML=''; }
-  function addExtraIbanRow(val=''){
+  function addExtraIbanRow(val='',info={}){
     const box=document.getElementById('extraIbans'); if(!box) return;
     const n=++extraIbanSeq, row=document.createElement('div'); row.className='iban-extra-card';
     row.innerHTML=`<div class="field-grid">
@@ -2165,12 +2166,17 @@ const add=ev.target.closest('.iban-add'); if(add){ loadIntoForm(add.dataset.emp)
       <div class="field"><label>اسم البنك</label><input type="text" class="extra-bankname" readonly></div>
       <div class="field"><label>رقم الحساب البنكي</label><input type="text" class="mono extra-accountno" readonly></div>
       <div class="field"><label>رمز البنك</label><input type="text" class="mono extra-bankcode" readonly></div>
+      <div class="field"><label>نوع الحساب البنكي</label><select class="extra-type"><option value="">اختر</option><option>حساب شخصي</option><option>تفويض بنكي</option></select></div>
+      <div class="field extra-dlg"><label>اسم المفوض</label><input type="text" id="f_extra_dname_${n}" class="extra-dname"></div>
+      <div class="field extra-dlg"><label>هوية المفوض</label><input type="text" id="f_extra_did_${n}" class="extra-did mono" maxlength="15" inputmode="numeric"></div>
     </div><button type="button" class="btn btn-sm btn-danger iban-extra-del" title="حذف هذا الآيبان">حذف</button>`;
     box.appendChild(row);
     const inp=row.querySelector('.extra-iban');
     const sync=()=>{ inp.value=inp.value.replace(/[^a-zA-Z0-9]/g,'').toUpperCase().slice(0,24); const i=ibanBankInfo(inp.value.length>=6?inp.value:'');
       row.querySelector('.extra-bankname').value=i.bankname; row.querySelector('.extra-bankcode').value=i.bankcode; row.querySelector('.extra-accountno').value=i.accountno; };
     inp.addEventListener('input',sync); inp.value=val; sync();
+    const type=row.querySelector('.extra-type'); type.value=info.type||''; row.querySelector('.extra-dname').value=info.delegate_name||''; row.querySelector('.extra-did').value=info.delegate_id||'';
+    const tg=()=>row.querySelectorAll('.extra-dlg').forEach(x=>x.hidden=type.value!=='تفويض بنكي'); type.addEventListener('change',tg); tg();
     row.querySelector('.iban-extra-del').addEventListener('click',()=>row.remove());
     return inp;
   }
@@ -2179,7 +2185,10 @@ const add=ev.target.closest('.iban-add'); if(add){ loadIntoForm(add.dataset.emp)
     clearExtraIbans();
     const list=employeeIbanList(e); if(!list.length) return;
     const f=document.getElementById('f_iban'); if(f){ f.value=list[0].iban; updateBankFromIBAN(); }
-    list.slice(1).forEach(x=>addExtraIbanRow(x.iban));
+    const info=x=>x.type?x:(x.iban===e.iban?{type:e.bankAccountType||'حساب شخصي',delegate_name:e.delegate_name,delegate_id:e.delegate_id}:{});
+    const first=info(list[0]), radio=document.querySelector(`input[name=bankAccountType][value="${first.type||'حساب شخصي'}"]`); if(radio) radio.checked=true; syncBankAccountType();
+    const dn=document.getElementById('f_delegate_name'), di=document.getElementById('f_delegate_id'); if(dn) dn.value=first.delegate_name||''; if(di) di.value=first.delegate_id||'';
+    list.slice(1).forEach(x=>addExtraIbanRow(x.iban,info(x)));
   }
   function collectExtraIbanInputs(){ return [...document.querySelectorAll('#extraIbans .extra-iban')]; }
   function markField(id, message=''){
@@ -2187,7 +2196,7 @@ const add=ev.target.closest('.iban-add'); if(add){ loadIntoForm(add.dataset.emp)
   }
   function clearValidation(){ document.querySelectorAll('.field-invalid').forEach(x=>x.classList.remove('field-invalid')); document.querySelectorAll('.field-error').forEach(x=>x.remove()); }
   function showFormError(errors, focusId){
-    clearValidation(); Object.entries(errors).forEach(([id,msg])=>markField(id,msg)); if(focusId){(document.getElementById(focusId)||document.getElementById('f_'+focusId))?.focus();} const first=Object.keys(errors)[0]; const tab=first && ['firstname','fathername','grandname','familyname','fullname','idnum','nationality','dob','gender','iddate_issue','iddate_expiry','idplace','phone9','email','address','emname','emphone'].includes(first)?'personal':(first&&['iban','bankname','accountno','basicsalary','housing','transport','otherallow','gosi','otherded'].includes(first)?'pay':'job'); if(tab) document.querySelector(`.tab[data-tab="${tab}"]`)?.click(); if(first&&String(first).startsWith('f_extra_iban')) document.querySelector('.tab[data-tab="bank"]')?.click(); showToast(Object.values(errors)[0]); }
+    clearValidation(); Object.entries(errors).forEach(([id,msg])=>markField(id,msg)); if(focusId){(document.getElementById(focusId)||document.getElementById('f_'+focusId))?.focus();} const first=Object.keys(errors)[0]; const tab=first && ['firstname','fathername','grandname','familyname','fullname','idnum','nationality','dob','gender','iddate_issue','iddate_expiry','idplace','phone9','email','address','emname','emphone'].includes(first)?'personal':(first&&['iban','bankname','accountno','basicsalary','housing','transport','otherallow','gosi','otherded'].includes(first)?'pay':'job'); if(tab) document.querySelector(`.tab[data-tab="${tab}"]`)?.click(); if(first&&/^f_(extra|delegate)/.test(String(first))) document.querySelector('.tab[data-tab="bank"]')?.click(); showToast(Object.values(errors)[0]); }
 
   // توحيد التحقق من الخانات الإلزامية وإظهار رسالة واضحة بدل الاعتماد على تنبيه المتصفح فقط.
   document.addEventListener('invalid', ev=>{
@@ -2769,26 +2778,35 @@ if(phone9&&!/^\d{9}$/.test(phone9)) errors.phone9='رقم الجوال يجب أ
     if(data.iban&&!ibanCheck.ok) errors.iban=ibanCheck.message;
     else if(ibanCheck.ok) { data.bankname=ibanCheck.bank; data.accountno=ibanCheck.account; data.bankcode=ibanCheck.bankCode; }
     if(!data.region) errors.region='اختر المنطقة / المدينة.';
-    const extraChecked=[]; const seenIban=new Set([String(data.iban||'').replace(/\s+/g,'').toUpperCase()]);
+    data.delegate_id=document.getElementById('f_delegate_id')?.value.trim()||'';
+if(data.bankAccountType==='تفويض بنكي'){ if(!data.delegate_name.trim()) errors.f_delegate_name='اسم المفوض إجباري.'; if(!data.delegate_id) errors.f_delegate_id='هوية المفوض إجبارية.'; }
+const extraInfo={}; const extraChecked=[]; const seenIban=new Set([String(data.iban||'').replace(/\s+/g,'').toUpperCase()]);
     collectExtraIbanInputs().forEach(inp=>{
       const raw=inp.value.replace(/\s+/g,'').toUpperCase(); if(!raw) return;
       const v=validateSaudiIBAN(raw);
       if(!v.ok){ errors[inp.id]=v.message; return; }
       if(seenIban.has(raw)){ errors[inp.id]='هذا الآيبان مكرر.'; return; }
-      seenIban.add(raw); extraChecked.push(raw);
+      const card=inp.closest('.iban-extra-card'), type=card.querySelector('.extra-type').value, dnEl=card.querySelector('.extra-dname'), diEl=card.querySelector('.extra-did'), dlg=type==='تفويض بنكي';
+if(!type){ errors[inp.id]='حدد نوع الحساب: شخصي أم تفويض.'; return; }
+if(dlg&&!dnEl.value.trim()) errors[dnEl.id]='اسم المفوض إجباري.';
+if(dlg&&!diEl.value.trim()) errors[diEl.id]='هوية المفوض إجبارية.';
+extraInfo[raw]={type,delegate_name:dlg?dnEl.value.trim():'',delegate_id:dlg?diEl.value.trim():''};
+seenIban.add(raw); extraChecked.push(raw);
     });
     if(Object.keys(errors).length){ showFormError(errors,Object.keys(errors)[0]); return; }
     data.idnum=normalizeDigits(data.idnum); data.iban=data.iban.replace(/\s+/g,'').toUpperCase();
     {
       const prev=employees.find(x=>x.id===id), prevList=employeeIbanList(prev);
       const mk=raw=>{ const i=ibanBankInfo(raw), old=prevList.find(x=>x.iban===raw); return {id:old?.id||('ib'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)), iban:raw, bankname:i.bankname, accountno:i.accountno, bankcode:i.bankcode}; };
-      const list=[data.iban,...extraChecked].filter(Boolean).map(mk);
+      const primary=data.bankAccountType==='تفويض بنكي'?{type:'تفويض بنكي',delegate_name:data.delegate_name.trim(),delegate_id:data.delegate_id}:{type:'حساب شخصي',delegate_name:'',delegate_id:''};
+const list=[data.iban,...extraChecked].filter(Boolean).map(raw=>({...mk(raw),...(raw===data.iban?primary:extraInfo[raw])}));
       const prevActive=prev?.iban;
       const active=list.find(x=>x.iban===prevActive) || list[0] || {iban:'',bankname:'',accountno:''};
       let hist=prev?[...employeeIbanHistory(prev)]:[];
       const lastH=hist.length?[...hist].sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')))[hist.length-1]:null;
       if(active.iban && (!lastH || lastH.iban!==active.iban)) hist.push({iban:active.iban,bankname:active.bankname,accountno:active.accountno,bankcode:active.bankcode,from:hist.length?todayISO():''});
       data.ibans=list; data.ibanHistory=hist;
+if(active.type){ data.bankAccountType=active.type; data.delegate_name=active.delegate_name; data.delegate_id=active.delegate_id; }
       data.iban=active.iban; data.bankname=active.bankname; data.accountno=active.accountno; data.bankcode=String(active.iban||'').slice(4,6);
     }
     if(id && employees.find(x=>x.id===id)?.empcode) data.empcode=employees.find(x=>x.id===id).empcode; else data.empcode=nextEmployeeCode(data.region,'');
@@ -4264,10 +4282,11 @@ if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من �
   function delegationRows(){
     const rows=[];
     (employees||[]).forEach(e=>{
-      if(!(e.bankAccountType==='تفويض بنكي'||String(e.delegate_name||'').trim())) return;
+      const old=e.bankAccountType==='تفويض بنكي'||!!String(e.delegate_name||'').trim();
+      if(!old && !employeeIbanList(e).some(x=>x.type==='تفويض بنكي')) return;
       const list=employeeIbanList(e), base={guard:e.fullname||'',delegate:e.delegate_name||'',did:e.delegate_id||'',project:e.project||''};
       if(!list.length){ rows.push({...base,iban:'',bank:'',code:''}); return; }
-      list.forEach(x=>{ const info=ibanBankInfo(String(x.iban||'').replace(/\s/g,'')); rows.push({...base,iban:x.iban||'',bank:x.bankname||info.bankname||'',code:x.bankcode||info.bankcode||''}); });
+      list.filter(x=>x.type?x.type==='تفويض بنكي':old).forEach(x=>{ const info=ibanBankInfo(String(x.iban||'').replace(/\s/g,'')); rows.push({...base,...(x.type?{delegate:x.delegate_name,did:x.delegate_id}:{}),iban:x.iban||'',bank:x.bankname||info.bankname||'',code:x.bankcode||info.bankcode||''}); });
     });
     return rows;
   }
