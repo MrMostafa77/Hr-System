@@ -5693,7 +5693,7 @@
     return m;
   }
   function covDerivedAt(empId, dateStr){
-    if(payIsPaid(dateStr.slice(0,7), empId)) return null;
+    /* التغطيات تظهر في الحضور حتى بعد الصرف (مبالغ الشهر المصروف مثبّتة في نسخة المسير) */
     return covIndex().get(String(empId)+'|'+dateStr)||null;
   }
   function autoAttendanceCode(ym, empId, day){
