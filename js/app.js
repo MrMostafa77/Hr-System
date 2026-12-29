@@ -3069,7 +3069,7 @@
     (coverage||[]).forEach(x=>{ if(String(x.date||'').slice(0,7)===ym && (String(x.guardId||'')===String(e.id)||String(x.absentId||'')===String(e.id))) s+='^'+[x.id,x.amount,x.paystatus,x.penaltyType,x.status].join(':'); });
     { const iv=invPayrollDeduction(e.id,ym); if(iv) s+='~'+iv; }
     { const stx=empStatusInfo(e,cols); if(stx.text) s+='@'+stx.text; }
-    if(isReliefEmp(e)) s+='!relief2';   // بديل راحات: يُحسب بأيام التغطية فقط — يُبطل أي نسخة قديمة مثبّتة براتب ثابت
+    if(isReliefEmp(e)) s+='!relief3';   // بديل راحات: يُحسب بأيام التغطية فقط — يُبطل أي نسخة قديمة مثبّتة براتب ثابت
     let h=5381; for(let i=0;i<s.length;i++) h=((h<<5)+h+s.charCodeAt(i))|0;
     return (h>>>0).toString(36)+'.'+s.length.toString(36);
   }
@@ -3090,7 +3090,53 @@
     st.dedItems=Array.isArray(snap.ded)?snap.ded:[]; st.adjustment=a; st.held=!!snap.held; st.statusText=snap.stt||'';
     return st;
   }
+  /* ===== بديل الراحات: سطر مستقل لكل مشروع في المسير وكشف البنك ===== */
+  const RELIEF_MONEY=['overtime','appAdd','bonus','nonWorkDed','gosi','absence','penalty','withdrawal','uniform','uniformInv','newspaper','advance','other','deduction'];
+  function reliefSplit(e,cols,total){
+    if(!isReliefEmp(e)) return null;
+    const isoSet=new Set(cols.map(c=>c.iso)), id=String(e.id), found=[];
+    const add=(name,date)=>{ const n=String(name||'').trim(), d=String(date||'').slice(0,10); if(!n||!isoSet.has(d)) return; let g=found.find(x=>sameProjectName(x.project,n)); if(!g){ g={project:n,days:new Set()}; found.push(g); } g.days.add(d); };
+    (coverage||[]).forEach(c=>{ if(c.guardType!=='manual' && c.paystatus==='payroll' && String(c.guardId||'')===id) add(c.location,c.date); });
+    (penalties||[]).forEach(p=>{ if(String(p.empId)===id && penRecCode(p)==='ط') add(p.project,p.date); });
+    const old=relPayScope; let parts;
+    try{ parts=found.map(g=>{ relPayScope=g.project; return {project:g.project,days:g.days.size,cov:r2(covPayrollAdd(e,cols)+reliefActionPayAdd(e,cols))}; }).filter(x=>x.cov>0); } finally { relPayScope=old; }
+    const rest=r2((Number(total.covAdd)||0)-parts.reduce((t,x)=>t+x.cov,0));
+    if(rest>0.05) parts.push({project:REL_NOPROJ,days:0,cov:rest});
+    if(!parts.length) return null;
+    parts.sort((a,b)=>b.cov-a.cov);
+    // المبالغ العامة (مكافأة/سلفة/خصومات) على سطر المشروع الأكبر، وتُوزَّع بالنسبة فقط إن كان سيصبح صافيه سالبًا
+    const sumCov=parts.reduce((t,x)=>t+x.cov,0), extra=r2((Number(total.totalEarned)||0)-(Number(total.covAdd)||0));
+    const prorate=parts[0].cov+extra-(Number(total.deduction)||0)<0;
+    const used={}, out=[];
+    for(let i=parts.length-1;i>=0;i--){
+      const x=parts[i], p={...total};
+      RELIEF_MONEY.concat('covAdd').forEach(k=>{
+        const all=Number(total[k])||0;
+        const v=i===0 ? r2(all-(used[k]||0)) : (k==='covAdd'?x.cov:(prorate?r2(all*x.cov/sumCov):0));
+        p[k]=v; used[k]=r2((used[k]||0)+v);
+      });
+      p.totalEarned=r2(p.covAdd+p.overtime+p.appAdd+p.bonus); p.net=r2(p.totalEarned-p.deduction);
+      if(i>0){ p.nonWorkDays=0; p.absenceDays=0; }
+      out.unshift({project:x.project,days:x.days,p,main:i===0});
+    }
+    return out;
+  }
+  function reliefZero(total){ const p={...total,covAdd:0,totalEarned:0,net:0,nonWorkDays:0,absenceDays:0}; RELIEF_MONEY.forEach(k=>{ p[k]=0; }); return p; }
+  // صفوف العرض: صف لكل مشروع لبديل الراحات، وصف واحد لغيره
+  function payDisplayParts(e,cols,p,pf){
+    if(!isReliefEmp(e)) return [{project:e.project||e.region||'',label:e.project||e.region||'',p,main:true}];
+    const old=relPayScope; relPayScope=''; let split;
+    try{ split=reliefSplit(e,cols,payrollStatementForCols(e,cols)); } finally { relPayScope=old; }
+    if(split&&pf) split=split.filter(x=>sameProjectName(x.project,pf));
+    if(!split||!split.length) return [{project:pf||'',label:pf||'بديل راحات (متنقل)',p,main:true}];
+    return split.map(x=>({...x,label:x.project+(x.days?` (${x.days} يوم)`:'')}));
+  }
   function payrollStatementForCols(e,cols,sumIn){
+    if(relPayScope && isReliefEmp(e)){   // عرض مشروع واحد: نحسب الإجمالي أولًا ثم نأخذ حصة المشروع
+      const scope=relPayScope; relPayScope='';
+      try{ const total=payrollStatementForCols(e,cols,sumIn), x=(reliefSplit(e,cols,total)||[]).find(y=>sameProjectName(y.project,scope)); return x?x.p:reliefZero(total); }
+      finally { relPayScope=scope; }
+    }
     const ym=cols.length?cols[0].ym:currentMonthStr();
     if(cols.length&&cols[0].d===1&&cols.length===daysInMonth(ym)&&cols.every(c=>c.ym===ym)){ const pr=payrollRecords&&payrollRecords[ym]&&payrollRecords[ym][e.id]; if(pr&&pr.bank&&pr.bank.paidAt&&pr.snap&&pr.snap.v===2&&pr.snap.p) { const st0=payStatementFromSnap(pr.snap,cols,payrollAdjustmentFor(ym,e.id)); if(!st0.statusText) st0.statusText=empStatusInfo(e,cols).text; return st0; } }   // مصروف: الأرقام مثبّتة ولا تتغير (الحالة للعرض فقط)
     if(!payFreezeApplies(ym,cols) || employeeNotStartedFor(e,cols)) return payrollComputeStatement(e,cols,sumIn);
@@ -4872,26 +4918,26 @@
     const list=baseList.filter((e,i)=>keepIdx[i]), stmts=baseStmts.filter((s0,i)=>keepIdx[i]);
     try{ payDisbRefreshUi(baseList,baseStmts,dState); }catch(err){ console.error(err); }
     { const np=list.filter(e=>payIsPosted(ym,e.id)).length; document.getElementById('payrollCount').textContent=`${list.length} موظف — مرحّل ${np} | غير مرحّل ${list.length-np}`; }
-    body.innerHTML=list.map((e,i)=>{
-      const p=stmts[i],a=p.adjustment||{};
+    body.innerHTML=list.flatMap((e,i)=>payDisplayParts(e,monthCols(ym),stmts[i],pf).map(part=>({e,i,part}))).map(({e,i,part})=>{
+      const p=part.p,a=p.adjustment||{};
       const red=v=>Number(v)>0?' style="color:#b42318;font-weight:700"':'';
       return `<tr data-pay-row="${escapeAttr(e.id)}"${p.held?' class="pay-held"':''}>
-      <td class="mono g1 st1">${i+1}</td><td class="g1 st2"><label class="pay-sel"><input type="checkbox" data-pay-sel="${escapeAttr(e.id)}" ${paySelected.has(String(e.id))?'checked':''}></label><b>${escapeHtml(e.fullname||'—')}</b><small class="pay-code">${escapeHtml(e.empcode||'')}</small></td><td class="g1">${escapeHtml(isReliefEmp(e)?(pf||'بديل راحات (متنقل)'):(e.project||e.region||'—'))}</td><td class="g1">${escapeHtml(e.jobtitle||'—')}</td>
+      <td class="mono g1 st1">${i+1}</td><td class="g1 st2"><label class="pay-sel"><input type="checkbox" data-pay-sel="${escapeAttr(e.id)}" ${paySelected.has(String(e.id))?'checked':''}></label><b>${escapeHtml(e.fullname||'—')}</b><small class="pay-code">${escapeHtml(e.empcode||'')}</small></td><td class="g1">${escapeHtml(part.label||'—')}</td><td class="g1">${escapeHtml(e.jobtitle||'—')}</td>
       <td class="mono g2">${fmt(p.day)}</td><td class="mono g2">${fmt(p.basic)}</td><td class="mono g2">${fmt(p.housing)}</td><td class="mono g2">${fmt(p.transport)}</td><td class="mono g2">${fmt(p.otherAllow)}</td><td class="mono g2 tot">${fmt(p.monthlyGross)}</td>
-      <td class="mono g2">${fmt(p.overtime)}</td><td class="mono g2">${fmt(p.appAdd)}</td><td class="mono g2">${fmt(p.covAdd)}</td><td class="pay-input-cell g2"><input type="number" min="0" step=".01" data-pay-field="bonus" data-emp="${escapeAttr(e.id)}" value="${Number(a.bonus)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td><td class="mono g2 tot">${fmt(p.totalEarned)}</td>
+      <td class="mono g2">${fmt(p.overtime)}</td><td class="mono g2">${fmt(p.appAdd)}</td><td class="mono g2">${fmt(p.covAdd)}</td><td class="pay-input-cell g2">${part.main?`<input type="number" min="0" step=".01" data-pay-field="bonus" data-emp="${escapeAttr(e.id)}" value="${Number(a.bonus)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>`:'—'}</td><td class="mono g2 tot">${fmt(p.totalEarned)}</td>
       <td class="mono g3" ${red(p.nonWorkDed)}>${fmt(p.nonWorkDed)}${p.nonWorkDays?`<small class="pay-red-note">${p.nonWorkDays} يوم</small>`:''}</td><td class="mono g3">${fmt(p.gosi)}</td>
       <td class="mono g3" ${red(p.absence)}>${fmt(p.absence)}${p.absenceDays?`<small class="pay-red-note">${p.absenceDays} يوم</small>`:''}</td><td class="mono g3">${fmt(p.penalty)}</td><td class="mono g3">${fmt(p.withdrawal)}</td>
-      <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="uniform" data-emp="${escapeAttr(e.id)}" value="${Number(a.uniform)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>${Number(p.uniformInv)>0?`<small class="pay-status-note posted">+ ${fmt(p.uniformInv)} من المخزون</small>`:''}</td>
-      <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="newspaper" data-emp="${escapeAttr(e.id)}" value="${Number(a.newspaper)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td>
-      <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="advance" data-emp="${escapeAttr(e.id)}" value="${Number(a.advance)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td>
-      <td class="pay-input-cell g3"><input type="number" min="0" step=".01" data-pay-field="other" data-emp="${escapeAttr(e.id)}" value="${Number(a.other)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}></td>
+      <td class="pay-input-cell g3">${part.main?`<input type="number" min="0" step=".01" data-pay-field="uniform" data-emp="${escapeAttr(e.id)}" value="${Number(a.uniform)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>`:'—'}${Number(p.uniformInv)>0?`<small class="pay-status-note posted">+ ${fmt(p.uniformInv)} من المخزون</small>`:''}</td>
+      <td class="pay-input-cell g3">${part.main?`<input type="number" min="0" step=".01" data-pay-field="newspaper" data-emp="${escapeAttr(e.id)}" value="${Number(a.newspaper)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>`:'—'}</td>
+      <td class="pay-input-cell g3">${part.main?`<input type="number" min="0" step=".01" data-pay-field="advance" data-emp="${escapeAttr(e.id)}" value="${Number(a.advance)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>`:'—'}</td>
+      <td class="pay-input-cell g3">${part.main?`<input type="number" min="0" step=".01" data-pay-field="other" data-emp="${escapeAttr(e.id)}" value="${Number(a.other)||0}" ${hrSourceReadOnly&&String(hrSourceEmployeeId)===String(e.id)?'disabled':''}>`:'—'}</td>
       <td class="mono g3 tot" ${red(p.deduction)}>${fmt(p.deduction)}</td><td class="mono g4 tot" style="font-weight:700;color:var(--teal)">${fmt(p.net)}</td>
       <td class="g5"><div class="pay-badges">${(()=>{ const st=payDisbState(p.ym,e.id), m={paid:['ok','🔒 تم الصرف'],posted:['info','✓ مرحّل للبنك'],returned:['bad','⚠ مرتد'],none:['mute','○ غير مرحّل']}[st]; return `<span class="pay-badge ${m[0]}">${m[1]}</span><span class="pay-badge ${p.held?'bad':p.statusText?'warn':'ok'}">${escapeHtml(p.statusText||'على رأس العمل')}</span>`; })()}</div></td>
       </tr>`;
     }).join('')||'<tr><td colspan="27" class="empty-note">لا يوجد موظفون مطابقون.</td></tr>';
     { const ymL=document.getElementById('payrollMonth')?.value; body.querySelectorAll('tr[data-pay-row]').forEach(tr=>{ if(payPaidLock(ymL,tr.dataset.payRow)){ tr.classList.add('pay-paid'); tr.querySelectorAll('[data-pay-field]').forEach(el=>{ el.disabled=true; el.title='تم الصرف — ألغِ الصرف من كشف البنك للتعديل'; }); } }); }
     body.querySelectorAll('[data-pay-field]').forEach(el=>el.addEventListener('change',()=>updatePayrollField(el.dataset.emp,el.dataset.payField,el.value)));
-    body.querySelectorAll('[data-pay-sel]').forEach(cb=>cb.addEventListener('change',()=>{ cb.checked?paySelected.add(cb.dataset.paySel):paySelected.delete(cb.dataset.paySel); paySelRefresh(); }));
+    body.querySelectorAll('[data-pay-sel]').forEach(cb=>cb.addEventListener('change',()=>{ cb.checked?paySelected.add(cb.dataset.paySel):paySelected.delete(cb.dataset.paySel); body.querySelectorAll('[data-pay-sel]').forEach(o=>{ if(o.dataset.paySel===cb.dataset.paySel) o.checked=cb.checked; }); paySelRefresh(); }));
     try{ renderPayrollTotals(list,stmts); }catch(err){ console.error(err); }
     paySelRefresh();
     payPinApply();
@@ -5125,13 +5171,13 @@
       if(!(p.net>0)){ zero++; return; }      // لا يُرحّل صافي صفر أو سالب
       if(!String(e.iban||'').replace(/\s+/g,'')) noIban++;
       const basic=Number(p.basic)||0, housing=Number(p.housing)||0;
-      posted.push({id:e.id,name:e.fullname||'',total:p.net,basic,housing,other:r2((Number(p.totalEarned)||0)-basic-housing),ded:Number(p.deduction)||0});
+      posted.push({id:e.id,parts:bankPartsFor(e,cols,p),name:e.fullname||'',total:p.net,basic,housing,other:r2((Number(p.totalEarned)||0)-basic-housing),ded:Number(p.deduction)||0});
     });
     if(!posted.length){ showToast(held?`لا يمكن ترحيل راتب ${held} موظف لأن عليه حالة موقوفة (إيقاف الإدارة / تغيب) — ألغِ الحالة من ملف الموظف أولًا`:'لا يوجد موظفون لهم صافي راتب لترحيلهم'); return; }
     // تسجيل الترحيل في النظام: يظهر هؤلاء فقط في صفحة «كشف البنك»
     const at=new Date().toISOString();
     if(!payrollRecords[ym]) payrollRecords[ym]={};
-    posted.forEach(x=>{ payrollRecords[ym][x.id]={...payrollAdjustmentFor(ym,x.id),bank:{at,name:x.name,total:x.total,basic:x.basic,housing:x.housing,other:x.other,ded:x.ded}}; });
+    posted.forEach(x=>{ payrollRecords[ym][x.id]={...payrollAdjustmentFor(ym,x.id),bank:{at,name:x.name,total:x.total,basic:x.basic,housing:x.housing,other:x.other,ded:x.ded,...(x.parts?{parts:x.parts}:{})}}; });
     persistCloud('');
     // الترحيل يسجّل الموظفين في «كشف البنك» فقط — لا ينزّل Excel تلقائيًا؛ التنزيل من زر «تنزيل Excel» في صفحة كشف البنك
     const notes=[]; if(held) notes.push(`${held} راتب موقوف لم يُرحّل`); if(zero) notes.push(`${zero} بصافي صفر لم يُرحّل`); if(noIban) notes.push(`${noIban} بدون آيبان`);
@@ -5143,13 +5189,24 @@
   const bankSel={mode:'',ids:new Set()};   // mode: ''|'pay'|'unpay'
   const bankNum=n=>'SAR '+(Number(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   function bankMonths(){ return Object.keys(payrollRecords||{}).filter(ym=>/^\d{4}-\d{2}$/.test(ym)&&Object.values(payrollRecords[ym]||{}).some(r=>r&&r.bank)).sort().reverse(); }
+  function bankPartsFor(e,cols,p){
+    const split=reliefSplit(e,cols,p); if(!split) return null;
+    return split.map(x=>({project:x.project,total:x.p.net,basic:0,housing:0,other:x.p.totalEarned,ded:x.p.deduction}));
+  }
+  // المرحَّل سابقًا بدون تفصيل يُقسَّم من التغطيات بشرط أن يطابق مجموعه المبلغ المرحَّل
+  function bankExpandRow(row,e,b,ym){
+    let parts=b.parts;
+    if(!parts && isReliefEmp(e)){ const cols=monthCols(ym); parts=bankPartsFor(e,cols,payrollStatementForCols(e,cols)); }
+    if(!parts||!parts.length||Math.abs(parts.reduce((t,x)=>t+(Number(x.total)||0),0)-(Number(b.total)||0))>0.05) return [row];
+    return parts.map(x=>({...row,...x,split:true,region:(projects.find(p=>sameProjectName(p?.name,x.project))?.region)||row.region}));
+  }
   function bankPostedRows(ym){
     const m=(payrollRecords&&payrollRecords[ym])||{}, out=[];
     Object.keys(m).forEach(id=>{
       const b=m[id]&&m[id].bank; if(!b) return;
       const e=employees.find(x=>String(x.id)===String(id))||{};
       const guardName=e.fullname||b.name||'', dlg=!!(e.bankAccountType==='تفويض بنكي'||String(e.delegate_name||'').trim()), dName=String(e.delegate_name||'').trim(), dId=String(e.delegate_id||'').trim();
-      out.push({id,guard:guardName,delegated:dlg,name:(dlg&&dName)?dName:guardName,iban:String(e.iban||'').replace(/\s+/g,'').toUpperCase(),empno:e.empcode||'',idnum:(dlg&&dId)?dId:(e.idnum||''),dept:e.dept||'',job:e.jobtitle||'',project:e.project||'',region:e.region||'',total:b.total,basic:b.basic,housing:b.housing,other:b.other,ded:b.ded,at:b.at||'',paid:!!b.paidAt,paidAt:b.paidAt||'',returned:!!b.returned,retAt:(b.returned&&b.returned.at)||'',retReason:(b.returned&&b.returned.reason)||'',batch:b.batch||(b.paidAt?1:0),retCount:(b.log||[]).filter(l=>l&&l.t==='return').length,remarks:'إيداع راتب'});
+      out.push(...bankExpandRow({id,guard:guardName,delegated:dlg,name:(dlg&&dName)?dName:guardName,iban:String(e.iban||'').replace(/\s+/g,'').toUpperCase(),empno:e.empcode||'',idnum:(dlg&&dId)?dId:(e.idnum||''),dept:e.dept||'',job:e.jobtitle||'',project:e.project||'',region:e.region||'',total:b.total,basic:b.basic,housing:b.housing,other:b.other,ded:b.ded,at:b.at||'',paid:!!b.paidAt,paidAt:b.paidAt||'',returned:!!b.returned,retAt:(b.returned&&b.returned.at)||'',retReason:(b.returned&&b.returned.reason)||'',batch:b.batch||(b.paidAt?1:0),retCount:(b.log||[]).filter(l=>l&&l.t==='return').length,remarks:'إيداع راتب'},e,b,ym));
     });
     return out.sort((a,b)=>String(a.empno).localeCompare(String(b.empno),'ar',{numeric:true})||String(a.name).localeCompare(String(b.name),'ar'));
   }
@@ -5181,7 +5238,7 @@
     const nk=v=>normalizeArabicSearch(String(v||'')).replace(/\s+/g,' ').trim();
     const byKey=new Map();
     rows.forEach((x,i)=>{
-      [x.iban?'i:'+x.iban:'', nk(x.name)?'n:'+nk(x.name):''].filter(Boolean).forEach(k=>{
+      [x.iban?'i:'+x.iban:'', nk(x.name)?'n:'+nk(x.name):''].map(k=>k&&x.split?k+'|'+x.project:k).filter(Boolean).forEach(k=>{
         if(byKey.has(k)) un(byKey.get(k),i); else byKey.set(k,i);
       });
     });
@@ -5232,7 +5289,7 @@
     { const ps=document.getElementById('bankPaidFilter'); if(ps&&ps.value!==bankState.paid) ps.value=bankState.paid; }
     { const bs=document.getElementById('bankBatchFilter');
       if(bs){
-        const bm=new Map(); all.forEach(x=>{ if(x.paid){ const k=String(x.batch||1); const o=bm.get(k)||{n:0,at:''}; o.n++; if(!o.at||String(x.paidAt)<o.at) o.at=String(x.paidAt||''); bm.set(k,o); } });
+        const bm=new Map(); all.forEach(x=>{ if(x.paid){ const k=String(x.batch||1); const o=bm.get(k)||{n:0,at:'',ids:new Set()}; o.ids.add(x.id); o.n=o.ids.size; if(!o.at||String(x.paidAt)<o.at) o.at=String(x.paidAt||''); bm.set(k,o); } });
         const ks=[...bm.keys()].sort((a,b)=>Number(a)-Number(b));
         if(bankState.batch&&bankState.batch!=='__none'&&!bm.has(bankState.batch)) bankState.batch='';
         bs.innerHTML='<option value="">كل الدفعات</option>'+ks.map(k=>`<option value="${escapeAttr(k)}">دفعة ${escapeHtml(k)}${bm.get(k).at?' — '+escapeHtml(fmtDMY(bm.get(k).at.slice(0,10))):''} (${bm.get(k).n})</option>`).join('')+'<option value="__none">غير مصروف (بدون دفعة)</option>';
@@ -5244,11 +5301,12 @@
     const rawRows=bankFilteredRows(), t=bankTotals(rawRows), rows=bankState.merge?bankMergeRows(rawRows):rawRows;
     { const vis=new Set(rawRows.map(x=>String(x.id))); [...bankSel.ids].forEach(id=>{ if(!vis.has(id)) bankSel.ids.delete(id); }); }
     const bSum=a=>r2(a.reduce((q,x)=>q+(Number(x.total)||0),0)), bOk=rawRows.filter(x=>x.paid&&!x.returned), bRt=rawRows.filter(x=>x.returned), bUn=rawRows.filter(x=>!x.paid);
-    const cnt=document.getElementById('bankCount'); if(cnt) cnt.textContent=bankState.merge?`${rows.length} سطر مجمّع (${rawRows.length} موظف من ${all.length})`:`${rows.length} من ${all.length} موظف`;
+    const nEmp=a=>new Set(a.map(x=>x.id)).size;
+    const cnt=document.getElementById('bankCount'); if(cnt) cnt.textContent=bankState.merge?`${rows.length} سطر مجمّع (${nEmp(rawRows)} موظف من ${nEmp(all)})`:`${nEmp(rows)} من ${nEmp(all)} موظف`;
     if(!months.length){ { const st=document.getElementById('bankStats'); if(st) st.innerHTML=''; } out.innerHTML='<div class="empty-note">لا توجد رواتب مرحّلة بعد. من «تقارير الرواتب» اضغط «ترحيل الرواتب كلها» أو «ترحيل موظفين معينين» وستظهر هنا.</div>'; return; }
     const card=(label,val,cls='',sub='')=>`<div class="pay-stat ${cls}"><small title="${label}">${label}</small><b>${val}</b>${sub?`<em>${sub}</em>`:''}</div>`;
     const stats=document.getElementById('bankStats');
-    if(stats) stats.innerHTML=card('عدد الموظفين',rawRows.length,'',bankState.merge?`${rows.length} سطر مجمّع`:`من ${all.length}`)+card('إجمالي الرواتب',bankNum(t.total),'main')+card('الأساسي',bankNum(t.basic))+card('بدل السكن',bankNum(t.housing))+card('بدلات أخرى',bankNum(t.other))+card('الخصومات',bankNum(t.ded),'ded')+card('✔ مصروف فعلًا',bankNum(bSum(bOk)),'paid',`${bOk.length} موظف`)+card('⚠ مرتد',bankNum(bSum(bRt)),bRt.length?'ret':'',`${bRt.length} موظف`)+card('⏳ لم يُصرف',bankNum(bSum(bUn)),'unpaid',`${bUn.length} موظف`);
+    if(stats) stats.innerHTML=card('عدد الموظفين',nEmp(rawRows),'',bankState.merge?`${rows.length} سطر مجمّع`:`من ${nEmp(all)}`)+card('إجمالي الرواتب',bankNum(t.total),'main')+card('الأساسي',bankNum(t.basic))+card('بدل السكن',bankNum(t.housing))+card('بدلات أخرى',bankNum(t.other))+card('الخصومات',bankNum(t.ded),'ded')+card('✔ مصروف فعلًا',bankNum(bSum(bOk)),'paid',`${nEmp(bOk)} موظف`)+card('⚠ مرتد',bankNum(bSum(bRt)),bRt.length?'ret':'',`${nEmp(bRt)} موظف`)+card('⏳ لم يُصرف',bankNum(bSum(bUn)),'unpaid',`${nEmp(bUn)} موظف`);
     out.innerHTML=bankSheetHtml(rows,false);
     bankPinApply();
     bankSelRefresh();
@@ -6264,11 +6322,11 @@
   function buildPayrollModel(list,cols,single){
     const first=cols[0],last=cols[cols.length-1],isMonth=first.d===1&&first.ym===last.ym&&cols.length===daysInMonth(first.ym),periodLabel=isMonth?`شهر ${monthLabel(first.ym)}`:`الفترة من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)}`;
     const pfNow=document.getElementById('payrollProjectFilter')?.value||'',projs=pfNow?[pfNow]:[...new Set(list.map(e=>e.project).filter(Boolean))],scope=single?`الموظف: ${list[0].fullname||''}`:(projs.length===1?`المشروع: ${projs[0]}`:'كل المشاريع');
-    let rows; relPayScope=pfNow; try{ rows=list.map((e,i)=>({i:i+1,name:e.fullname||'',location:isReliefEmp(e)?(pfNow||'بديل راحات (متنقل)'):(e.project||e.region||''),job:e.jobtitle||'',p:payrollStatementForCols(e,cols)})); } finally { relPayScope=''; }
-    const totals=ppSumCols(rows,()=>true), heldTotals=ppSumCols(rows,r=>r.p.held), activeTotals=ppSumCols(rows,r=>!r.p.held), heldCount=rows.filter(r=>r.p.held).length;
-    const title=`${single?'مسير راتب':'مسير رواتب'} ${periodLabel}`,sub=`${scope} — من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)} — أساس الحساب ${payMonthDaysFor(cols)} يوم${single?'':` — عدد الموظفين: ${rows.length}`} — تاريخ الإعداد: ${fmtDMY(todayISO())}`;
+    const rows=list.flatMap((e,i)=>payDisplayParts(e,cols,payrollStatementForCols(e,cols),pfNow).map(x=>({i:i+1,name:e.fullname||'',location:x.label,job:e.jobtitle||'',p:x.p,empId:String(e.id)})));
+    const totals=ppSumCols(rows,()=>true), heldTotals=ppSumCols(rows,r=>r.p.held), activeTotals=ppSumCols(rows,r=>!r.p.held), heldCount=new Set(rows.filter(r=>r.p.held).map(r=>r.empId)).size, empCount=new Set(rows.map(r=>r.empId)).size;
+    const title=`${single?'مسير راتب':'مسير رواتب'} ${periodLabel}`,sub=`${scope} — من ${fmtDMY(first.iso)} إلى ${fmtDMY(last.iso)} — أساس الحساب ${payMonthDaysFor(cols)} يوم${single?'':` — عدد الموظفين: ${empCount}`} — تاريخ الإعداد: ${fmtDMY(todayISO())}`;
     const fileBase=`مسير_${single?(list[0].fullname||'موظف'):(projs.length===1?projs[0]:'كل_المشاريع')}_${isMonth?monthLabel(first.ym):fmtDMY(first.iso)+'_'+fmtDMY(last.iso)}`.replace(/[\\/:*?"<>|]/g,'-').replace(/\s+/g,'_');
-    return {title,sub,rows,totals,heldTotals,activeTotals,heldCount,single,fileBase,cls:'pay-paper',monthDays:payMonthDaysFor(cols)};
+    return {title,sub,rows,empCount,totals,heldTotals,activeTotals,heldCount,single,fileBase,cls:'pay-paper',monthDays:payMonthDaysFor(cols)};
   }
   // رقم مجموعة اللون لكل عمود (تدرج لوني حسب أقسام الجدول)
   function ppColGroups(){ const g=[]; PP_GROUPS.forEach(([t,n],gi)=>{ for(let k=0;k<n;k++) g.push(gi+1); }); return g; }
@@ -6285,7 +6343,7 @@
     m.rows.forEach(r=>{ h+='<tr>'+PP_COLS.map((c,i)=>`<td class="pg${cg[i]} ${c.t==='s'?'s ':''}${c.b?'b ':''}${c.tot?'ptot ':''}${c.net?'net':''}">${escapeHtml(ppFmt(c,c.k(r)))}</td>`).join('')+'</tr>'; });
     if(!m.single){
       const footRow=(label,arr)=>`<tr><td colspan="5">${escapeHtml(label)}</td>`+PP_COLS.slice(5).map((c,i)=>`<td class="pg${cg[i+5]}${c.tot?' ptot':''}">${arr[i+5]==null?'':escapeHtml(ppFmt(c,arr[i+5]))}</td>`).join('')+'</tr>';
-      h+='</tbody><tfoot>'+footRow(`الإجمالي — ${m.rows.length} موظف`,m.totals)+(m.heldCount?footRow(`منهم موقوف (${m.heldCount})`,m.heldTotals)+footRow('الإجمالي بعد استبعاد الموقوفين',m.activeTotals):'')+'</tfoot>';
+      h+='</tbody><tfoot>'+footRow(`الإجمالي — ${m.empCount} موظف`,m.totals)+(m.heldCount?footRow(`منهم موقوف (${m.heldCount})`,m.heldTotals)+footRow('الإجمالي بعد استبعاد الموقوفين',m.activeTotals):'')+'</tfoot>';
     } else h+='</tbody>';
     h+=`</table><div class="pay-footnote"><b>ملاحظات:</b> جميع المبالغ بالريال السعودي — أساس احتساب الشهر ${m.monthDays||''} يومًا (أيام الشهر الفعلية).${!m.single&&m.heldCount?`<br>الرواتب الموقوفة (${m.heldCount} موظف) تظهر في سطر الموظف وتدخل في «الإجمالي»، ولا تُرحَّل ولا تُصرف؛ والصف الأخير يبيّن الإجمالي بعد استبعادها.`:''}</div><div class="pay-signatures"><div>إعداد<i></i></div><div>مراجعة<i></i></div><div>اعتماد<i></i></div></div>`;
     return h;
@@ -6371,7 +6429,7 @@
       rowsXml.push(`<row r="${r}">${PP_COLS.map((c,i)=>{ const v=c.k(row); return c.t==='s'||c.t==='c' ? sc(r,i,v,5) : nc(r,i,v,c.t==='n'?7:6); }).join('')}</row>`); r++;
     });
     if(!m.single){
-      const feet=[[`الإجمالي — ${m.rows.length} موظف`,m.totals]]; if(m.heldCount){ feet.push([`منهم موقوف (${m.heldCount})`,m.heldTotals]); feet.push(['الإجمالي بعد استبعاد الموقوفين',m.activeTotals]); }
+      const feet=[[`الإجمالي — ${m.empCount} موظف`,m.totals]]; if(m.heldCount){ feet.push([`منهم موقوف (${m.heldCount})`,m.heldTotals]); feet.push(['الإجمالي بعد استبعاد الموقوفين',m.activeTotals]); }
       feet.forEach(([lab,arr])=>{
         let t=sc(r,0,lab,8); for(let k=1;k<5;k++) t+=blank(r,k,8); merges.push(`A${r}:E${r}`);
         PP_COLS.forEach((c,i)=>{ if(i<5) return; t+= arr[i]==null ? blank(r,i,8) : nc(r,i,arr[i],c.t==='n'?10:9); });
