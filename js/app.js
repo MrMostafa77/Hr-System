@@ -813,7 +813,7 @@
   }
   function resetProjectSection(section){
     if(section==='basic'){
-      ['projectName','projectCR','projectVatNo','projectAddress','projectRepId','projectRepName','projectStartDate','projectStopDate'].forEach(id=>document.getElementById(id).value='');
+      ['projectName','projectCR','projectVatNo','projectAddress','projectBuildingNo','projectShortAddress','projectRepId','projectRepName','projectStartDate','projectStopDate'].forEach(id=>document.getElementById(id).value='');
       document.getElementById('projectVat').value='15'; const siB=document.getElementById('projectSiToggle'); if(siB) siB.checked=false; const medB=document.getElementById('projectMedToggle'); if(medB) medB.checked=false; const penB=document.getElementById('projectDefaultPenaltiesToggle'); if(penB) penB.checked=false; setMulti('phone',[]);setMulti('email',[]);
       refreshRegionSelects();
       document.getElementById('projectRegion').value='';
@@ -843,7 +843,7 @@
   function loadProjectForEdit(p){
     if(!p) return;
       document.getElementById('projectId').value=p.id;syncProjectStopBtn(p);document.getElementById('projectName').value=p.name||'';document.getElementById('projectRegion').value=p.region||'';
-      const sv=(id,v)=>document.getElementById(id).value=v??''; sv('projectCR',p.cr);sv('projectVatNo',p.vatNo);sv('projectStartDate',p.startDate);sv('projectStopDate',p.stopDate);sv('projectAddress',p.address);sv('projectRepId',p.repId);sv('projectRepName',p.repName);sv('projectVat',p.vatRate??15);setMulti('phone',p.phones);setMulti('email',p.emails);
+      const sv=(id,v)=>document.getElementById(id).value=v??''; sv('projectCR',p.cr);sv('projectVatNo',p.vatNo);sv('projectStartDate',p.startDate);sv('projectStopDate',p.stopDate);sv('projectAddress',p.address); sv('projectBuildingNo',p.buildingNo); sv('projectShortAddress',p.shortAddress);sv('projectRepId',p.repId);sv('projectRepName',p.repName);sv('projectVat',p.vatRate??15);setMulti('phone',p.phones);setMulti('email',p.emails);
       const rev=p.revenueItems||{}, cost=p.costItems||{};
       document.querySelectorAll('[data-project-revenue-toggle]').forEach(c=>c.checked=c.dataset.projectRevenueToggle==='guards' || Array.isArray(rev[c.dataset.projectRevenueToggle]));
       document.querySelectorAll('[data-project-cost-toggle]').forEach(c=>c.checked=c.dataset.projectCostToggle==='guards' || Array.isArray(cost[c.dataset.projectCostToggle]));
@@ -868,11 +868,19 @@
     const e=document.getElementById('projectRegion');if(e){const cur=e.value;e.innerHTML=opts;e.value=cur;}
     const r=document.getElementById('f_region');if(r){const cur=r.value;r.innerHTML=opts;r.value=cur;}
   }
+  /* ===== فترة تشغيل المشروع (الإدارة الرئيسية ليست مشروعاً: بلا بداية ولا نهاية) ===== */
+  function isMainAdmin(name){ return String(name||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/\s+/g,' ').trim()==='الاداره الرئيسيه'; }
+  function projectClosedOn(name,iso){
+    if(!name||isMainAdmin(name)) return false;
+    const p=projects.find(x=>String(x.name||'')===String(name)), end=String(p&&p.stopDate||'').slice(0,10);
+    return !!end && String(iso||'').slice(0,10)>end;   // يوم النهاية نفسه آخر يوم عمل
+  }
+  function projectSelectable(p){ return isMainAdmin(p.name) || (!!p.startDate && !projectClosedOn(p.name,todayISO())); }
   function refreshEmployeeProjectSelect(regionValue=''){
     const e=document.getElementById('f_project'); if(!e)return;
     const region=String(regionValue ?? document.getElementById('f_region')?.value ?? '').trim();
     const cur=e.value;
-    const filtered=region ? projects.filter(p=>String(p.region||'').trim()===region) : projects;
+    const filtered=(region ? projects.filter(p=>String(p.region||'').trim()===region) : projects).filter(p=>projectSelectable(p)||String(p.name||'')===String(cur));
     const curStillValid=filtered.some(p=>String(p.name||'')===String(cur));
     e.innerHTML='<option value="">اختر المشروع</option>'+filtered.map(p=>`<option value="${escapeAttr(p.name)}">${escapeHtml(p.name)}</option>`).join('');
     e.value=curStillValid?cur:'';
@@ -917,6 +925,8 @@
     data.revenueTotal=allRevenueCards.reduce((a,c)=>a+(Number(c.querySelector('.pd-qty')?.value)||0)*(Number(c.querySelector('.pd-unit')?.value)||0),0);
     data.costTotal=sumRows(projectBreakdown().cost).ex;
     data.startDate=document.getElementById('projectStartDate')?.value||''; data.stopDate=document.getElementById('projectStopDate')?.value||'';   // فترة تشغيل الموقع (تعتمد عليها تقارير الدوام)
+data.buildingNo=document.getElementById('projectBuildingNo')?.value.trim()||''; data.shortAddress=document.getElementById('projectShortAddress')?.value.trim()||'';
+if(!data.startDate&&!isMainAdmin(data.name)){showToast('تاريخ بداية المشروع إجباري');return;}
     if(data.startDate&&data.stopDate&&data.stopDate<data.startDate){showToast('تاريخ توقف المشروع قبل تاريخ بدايته');return;}
     if(!data.name||!data.region){showToast('يرجى إدخال اسم المشروع واختيار المنطقة');return;}
     const existing=projects.find(x=>x.id===data.id);
@@ -1711,14 +1721,15 @@
         <td>${since?`<span class="pill pill-gray">${escapeHtml(since)}</span>`:''}</td>
         <td><button type="button" class="btn btn-sm btn-danger iban-del" data-emp="${escapeAttr(e.id)}" data-iban="${escapeAttr(x.iban)}">حذف</button></td></tr>`;
     }).join('')||'<tr><td colspan="7" class="empty-note">لا توجد آيبانات مضافة.</td></tr>';
-    return `<tr class="iban-sub-row" data-sub="${escapeAttr(e.id)}"><td colspan="19"><div class="iban-sub-box"><div class="iban-sub-title">آيبانات ${escapeHtml(e.fullname||'')} — علّم على الآيبان المفعّل ليصبح الافتراضي من تاريخ اليوم، وما قبله يبقى على الآيبان السابق</div>
-      <table class="iban-sub-table"><thead><tr><th>مفعّل</th><th>اسم البنك</th><th>رقم الآيبان</th><th>رقم الحساب</th><th>رمز البنك</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></td></tr>`;
+    return `<tr class="iban-sub-row" data-sub="${escapeAttr(e.id)}"><td colspan="19"><div class="iban-sub-box"><div class="iban-sub-title">آيبانات ${escapeHtml(e.fullname||'')} — علّم على الآيبان المفعّل ليصبح الافتراضي من التاريخ الذي تدخله، وما قبله يبقى على الآيبان السابق</div>
+      <table class="iban-sub-table"><thead><tr><th>مفعّل</th><th>اسم البنك</th><th>رقم الآيبان</th><th>رقم الحساب</th><th>رمز البنك</th><th>الحالة</th><th></th></tr></thead><tbody>${rows}</tbody></table><button type="button" class="btn btn-sm btn-ghost iban-add" data-emp="${escapeAttr(e.id)}">+ إضافة آيبان</button></div></td></tr>`;
   }
   function setActiveIban(empId, iban){
     const e=employees.find(x=>x.id===empId); if(!e) return;
     const item=employeeIbanList(e).find(x=>x.iban===iban); if(!item) return;
     if(e.iban===iban){ showToast('هذا هو الآيبان المفعّل حالياً — فعّل آيبان آخر لتغييره'); renderAllEmployees(); return; }
-    const today=todayISO();
+    const today=String(prompt('تاريخ تفعيل الآيبان (سنة-شهر-يوم)',todayISO())||'').trim();
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(today)||isNaN(Date.parse(today))){ showToast('لم يتم التفعيل: التاريخ غير صحيح'); renderAllEmployees(); return; }
     const hist=employeeIbanHistory(e).filter(x=>x.from!==today);
     hist.push({iban:item.iban,bankname:item.bankname,accountno:item.accountno,bankcode:item.bankcode,from:today});
     if(!Array.isArray(e.ibans)||!e.ibans.length) e.ibans=employeeIbanList(e);
@@ -1737,6 +1748,7 @@
   document.getElementById('allEmployeesTableBody')?.addEventListener('click',ev=>{
     const t=ev.target.closest('.iban-toggle');
     if(t){ const id=t.dataset.id; if(allEmpIbanOpen.has(id)) allEmpIbanOpen.delete(id); else allEmpIbanOpen.add(id); renderAllEmployees(); return; }
+const add=ev.target.closest('.iban-add'); if(add){ loadIntoForm(add.dataset.emp); switchView('add'); document.querySelector('[data-tab="bank"]')?.click(); addExtraIbanRow(); return; }
     const del=ev.target.closest('.iban-del'); if(del){ deleteEmployeeIban(del.dataset.emp, del.dataset.iban); return; }
   });
   document.getElementById('allEmployeesTableBody')?.addEventListener('change',ev=>{
@@ -2708,7 +2720,7 @@
     formFields.forEach(f=>{ const el = document.getElementById('f_'+f); data[f] = el ? el.value : ''; });
     { const cd=String(commencementForEmployee(id)?.startDate||'').slice(0,10); if(cd) data.startdate=cd; } // تاريخ المباشرة من شاشة المباشرة فقط
     const phone9=normalizeDigits(document.getElementById('f_phone9')?.value||'');
-    data.phone='+966'+phone9;
+    data.phone=phone9?'+966'+phone9:'';
     data.fullname=['firstname','fathername','grandname','familyname'].map(k=>data[k]).filter(Boolean).join(' ');
     if(isReliefEmp(data)) data.project='';   // بديل راحات: بدون مشروع ثابت
     data.housingPct=Number(document.getElementById('f_housing_pct')?.value)||0;
@@ -2744,15 +2756,18 @@
     if(!data.familyname) errors.familyname='اسم العائلة مطلوب.';
     if(!/^\d{10}$/.test(normalizeDigits(data.idnum))) errors.idnum='رقم الهوية يجب أن يكون 10 أرقام فقط.';
     if(!data.nationality) errors.nationality='اختر الجنسية.';
-    if(!data.idplace) errors.idplace='اختر منطقة إصدار الهوية.';
-    if(!/^\d{9}$/.test(phone9)) errors.phone9='رقم الجوال يجب أن يكون 9 أرقام بعد +966.';
+        if(!data.gender) errors.gender='اختر الجنس.';
+if(!data.dob) errors.dob='اختر تاريخ الميلاد.';
+else { const b=new Date(data.dob+'T00:00:00'), t=new Date(); let a=t.getFullYear()-b.getFullYear(); if(t.getMonth()<b.getMonth()||(t.getMonth()===b.getMonth()&&t.getDate()<b.getDate())) a--; if(a<16||a>65) errors.dob='العمر يجب أن يكون من 16 إلى 65 سنة.'; }
+if(!isReliefEmp(data)&&!data.project) errors.project='اختر المشروع.';
+if(phone9&&!/^\d{9}$/.test(phone9)) errors.phone9='رقم الجوال يجب أن يكون 9 أرقام بعد +966.';
     if(!data.dept) errors.dept='اختر القسم / الإدارة.';
     if(!data.jobtitle) errors.jobtitle='اختر المسمى الوظيفي.';
     const availableJobs=jobsForDepartment(data.dept);
     if(data.jobtitle && !availableJobs.includes(normalizeJobName(data.jobtitle))) errors.jobtitle='المسمى الوظيفي يجب أن يكون من الوظائف المسجلة داخل القسم المختار.';
     const ibanCheck=validateSaudiIBAN(data.iban);
-    if(!ibanCheck.ok) errors.iban=ibanCheck.message;
-    else { data.bankname=ibanCheck.bank; data.accountno=ibanCheck.account; data.bankcode=ibanCheck.bankCode; }
+    if(data.iban&&!ibanCheck.ok) errors.iban=ibanCheck.message;
+    else if(ibanCheck.ok) { data.bankname=ibanCheck.bank; data.accountno=ibanCheck.account; data.bankcode=ibanCheck.bankCode; }
     if(!data.region) errors.region='اختر المنطقة / المدينة.';
     const extraChecked=[]; const seenIban=new Set([String(data.iban||'').replace(/\s+/g,'').toUpperCase()]);
     collectExtraIbanInputs().forEach(inp=>{
@@ -2767,14 +2782,14 @@
     {
       const prev=employees.find(x=>x.id===id), prevList=employeeIbanList(prev);
       const mk=raw=>{ const i=ibanBankInfo(raw), old=prevList.find(x=>x.iban===raw); return {id:old?.id||('ib'+Date.now().toString(36)+Math.random().toString(36).slice(2,6)), iban:raw, bankname:i.bankname, accountno:i.accountno, bankcode:i.bankcode}; };
-      const list=[mk(data.iban), ...extraChecked.map(mk)];
+      const list=[data.iban,...extraChecked].filter(Boolean).map(mk);
       const prevActive=prev?.iban;
-      const active=list.find(x=>x.iban===prevActive) || list[0];
+      const active=list.find(x=>x.iban===prevActive) || list[0] || {iban:'',bankname:'',accountno:''};
       let hist=prev?[...employeeIbanHistory(prev)]:[];
       const lastH=hist.length?[...hist].sort((a,b)=>String(a.from||'').localeCompare(String(b.from||'')))[hist.length-1]:null;
-      if(!lastH || lastH.iban!==active.iban) hist.push({iban:active.iban,bankname:active.bankname,accountno:active.accountno,bankcode:active.bankcode,from:hist.length?todayISO():''});
+      if(active.iban && (!lastH || lastH.iban!==active.iban)) hist.push({iban:active.iban,bankname:active.bankname,accountno:active.accountno,bankcode:active.bankcode,from:hist.length?todayISO():''});
       data.ibans=list; data.ibanHistory=hist;
-      data.iban=active.iban; data.bankname=active.bankname; data.accountno=active.accountno; data.bankcode=active.iban.slice(4,6);
+      data.iban=active.iban; data.bankname=active.bankname; data.accountno=active.accountno; data.bankcode=String(active.iban||'').slice(4,6);
     }
     if(id && employees.find(x=>x.id===id)?.empcode) data.empcode=employees.find(x=>x.id===id).empcode; else data.empcode=nextEmployeeCode(data.region,'');
     const capacityWarning=validateEmployeeCapacity(data,id);
@@ -2804,6 +2819,8 @@
           +`• الرواتب التي سبق ترحيلها على كشف البنك تبقى بأرقامها القديمة؛ ألغِ ترحيلها ثم رحّلها من جديد لتأخذ الراتب الجديد.<br><br>هل تريد المتابعة؟`
       });
     }
+{ const pr=projects.find(x=>String(x.name||'')===String(data.project)), k=roleCapacityKey(data.jobtitle), max=pr&&k?projectRoleSalary(pr,k):0;
+if(max>0&&data.lastwage>max+0.01) warnings.push({title:'راتب أعلى من راتب المشروع',html:`راتب الموظف <b>${money(data.lastwage)}</b> أعلى من راتب الفئة في المشروع <b>${money(max)}</b>. هل تريد المتابعة؟`}); }
     if(warnings.length){
       const proceed=await confirmProjectEmployeeWarnings(warnings);
       if(!proceed){ showToast('لم يتم حفظ الموظف.'); return; }
@@ -3258,6 +3275,7 @@
   }
   function attStatusCodeAt(empId,iso){ const d=attStatusDefAt(empId,iso); return d?d.code:''; }
   function attStatusOverride(empId,iso,raw){
+    { const pe=employees.find(x=>String(x.id)===String(empId)); if(pe&&!isReliefEmp(pe)&&projectClosedOn(pe.project,iso)) return ''; }
     if(iso>todayISO()) return '';
     const st=attStartDateFor(empId); if(!st||iso<st) return '';
     const d=attStatusDefAt(empId,iso); if(!d) return '';
@@ -3267,6 +3285,7 @@
   }
   // الموظف المنتهي (إيقاف/استقالة/تغيب/مخالصة): لا يظهر في حضور ولا مسير أي فترة تبدأ من تاريخ الحالة أو بعده
   function empStoppedForCols(e,cols){
+    if(cols&&cols.length&&e&&!isReliefEmp(e)&&projectClosedOn(e.project,cols[0].iso)) return true;
     if(!cols||!cols.length) return false;
     if(empStatusPeriods(e).some(p=>(p.k==='stop'||p.k==='resign'||p.k==='settle'||p.k==='absent') && p.from && cols[0].iso>=stEff(p))) return true;
     // مخالصة محفوظة من شاشة «المخالصة» (حتى لو لم تُضف حالة «مخالصة» في ملف الموظف): تاريخها آخر يوم عمل، فلا يظهر من اليوم التالي له فصاعدًا
@@ -5838,6 +5857,7 @@
     return covIndex().get(String(empId)+'|'+dateStr)||null;
   }
   function autoAttendanceCode(ym, empId, day){
+    { const pe=employees.find(x=>String(x.id)===String(empId)); if(pe&&!isReliefEmp(pe)&&projectClosedOn(pe.project,`${ym}-${String(day).padStart(2,'0')}`)) return ''; }
     const dateStr = `${ym}-${String(day).padStart(2,'0')}`;
     const cv = covDerivedAt(empId, dateStr)||{}, cvG=cv.g||'', cvA=cv.a||'';
     { const er=employees.find(x=>String(x.id)===String(empId)); if(isReliefEmp(er)) return attActionCodeFor(empId,dateStr) || cvA || cvG || ''; }
@@ -6783,6 +6803,7 @@
   const actBulk={sel:new Set(), amt:{}, proj:''};
   function actBulkOn(){ return !!$a('p_bulk')?.checked; }
   function actBulkStoppedOn(e,date){
+    if(e&&!isReliefEmp(e)&&projectClosedOn(e.project,date)) return true;
     if(!date) return false;
     return empStatusPeriods(e).some(p=>['stop','resign','settle'].includes(p.k) && p.from && stEff(p)<=date);
   }
@@ -6870,6 +6891,7 @@
   });
   function actBulkSubmit(){
     const rec=actFormRec();
+if(projectClosedOn(rec.project,rec.date)){ showToast('المشروع منتهي في هذا التاريخ'); return; }
     if(!rec.project){ showToast('اختر المشروع'); return; }
     if(!rec.date){ showToast('اختر التاريخ'); return; }
     if(!rec.type) rec.type=ATT_CODE_LABELS[rec.code]||'';
@@ -7697,7 +7719,8 @@
     const absentId=document.getElementById('c_absent').value, absent=employees.find(e=>e.id===absentId);
     if(!absent){showToast('الحارس الغائب يجب أن يكون مضافًا مسبقًا في الموظفين');return;}
     const location=document.getElementById('c_location').value, salary=projectGuardSalary(location);
-    const amount=Number(document.getElementById('c_amount').value)||0;
+    if(projectClosedOn(location,document.getElementById('c_date').value)){showToast('المشروع منتهي في هذا التاريخ');return;}
+const amount=Number(document.getElementById('c_amount').value)||0;
     if(!amount){showToast('يرجى إدخال المستحق أو اختيار المشروع لاحتسابه تلقائيًا');return;}
     const paystatus=document.getElementById('c_pay').value||'payroll', penaltyType=document.getElementById('c_penalty').value||'';
     if(paystatus==='payroll'){
@@ -9978,6 +10001,7 @@
     if(!target) return;
     const emp=employees.find(e=>e.id===target.empId);
     const employeeName=emp?.fullname || 'هذا الموظف';
+    if(Object.keys(payrollRecords||{}).some(ym=>payIsPaid(ym,target.empId))){ showToast('لا يمكن حذف العقد: تم صرف راتب لهذا الموظف'); return; }
     const label=contractCode ? `العقد ${contractCode}` : 'هذا العقد';
     if(!window.confirm(`هل أنت متأكد من حذف ${label} للموظف ${employeeName}؟\n\nسيتم حذف العقد المحفوظ فقط ولن يتم حذف الموظف.`)) return;
     contracts=contracts.filter(c=>c.id!==contractId);

@@ -262,7 +262,9 @@
           <div class="field"><label>المنطقة <span class="req">*</span></label><select id="projectRegion" required></select></div>
           <div class="field"><label>السجل التجاري</label><input id="projectCR" inputmode="numeric"></div>
           <div class="field"><label>الرقم الضريبي</label><input id="projectVatNo" inputmode="numeric"></div>
-          <div class="field full"><label>العنوان</label><input id="projectAddress"></div>
+          <div class="field full"><label>العنوان الوطني</label><input id="projectAddress"></div>
+          <div class="field"><label>رقم المبنى</label><input id="projectBuildingNo"></div>
+          <div class="field"><label>العنوان المختصر</label><input id="projectShortAddress"></div>
           <div class="field"><label>أرقام التواصل</label><div id="projectPhones" class="multi-list"></div><button type="button" class="small-btn add-type" id="addProjectPhone">+ إضافة رقم</button></div>
           <div class="field"><label>إيميلات التواصل</label><div id="projectEmails" class="multi-list"></div><button type="button" class="small-btn add-type" id="addProjectEmail">+ إضافة إيميل</button></div>
           <div class="field"><label>هوية ممثل الشركة</label><input id="projectRepId" inputmode="numeric"></div>
@@ -494,8 +496,8 @@
             <div class="field"><label>تاريخ الميلاد</label><div class="derived-action-row dob-age-row"><input type="date" id="f_dob"><input type="text" id="f_age" class="derived-field age-badge" readonly tabindex="-1" placeholder="العمر" title="العمر يُحسب تلقائيًا"></div></div>
             <div class="field"><label>تاريخ إصدار الهوية</label><input type="date" id="f_iddate_issue"></div>
             <div class="field"><label>تاريخ انتهاء الهوية</label><input type="date" id="f_iddate_expiry"></div>
-            <div class="field"><label>مكان الإصدار <span class="req">*</span></label><select id="f_idplace" required><option value="">اختر المنطقة</option></select></div>
-            <div class="field"><label>رقم الهاتف المحمول <span class="req">*</span></label><div class="phone-split"><input type="text" value="+966" readonly class="phone-code mono"><input type="tel" id="f_phone9" class="mono" inputmode="numeric" maxlength="9" placeholder="537013542" required></div></div>
+            <div class="field"><label>مكان الإصدار <span class="req">*</span></label><select id="f_idplace"><option value="">اختر المنطقة</option></select></div>
+            <div class="field"><label>رقم الهاتف المحمول <span class="req">*</span></label><div class="phone-split"><input type="text" value="+966" readonly class="phone-code mono"><input type="tel" id="f_phone9" class="mono" inputmode="numeric" maxlength="9" placeholder="537013542"></div></div>
             <div class="field"><label>البريد الإلكتروني</label><input type="email" id="f_email" class="mono"></div>
             <div class="field full"><label>عنوان السكن الحالي</label><input type="text" id="f_address"></div>
             <div class="field"><label>اسم شخص الطوارئ</label><input type="text" id="f_emname"></div>
@@ -533,7 +535,7 @@
             <div class="field full delegate-only"><label>اسم المفوض</label><input type="text" id="f_delegate_name" placeholder="اسم المفوض"></div>
             <div class="field delegate-only"><label>هوية المفوض</label><input type="text" id="f_delegate_id" class="mono" placeholder="رقم الهوية / الإقامة" maxlength="15" inputmode="numeric"></div>
             <div class="field delegate-only"><label>مذكرة التفويض</label><div class="delegate-memo-row"><button type="button" class="btn btn-sm" id="delegateMemoBtn">تحميل مذكرة التفويض</button><input type="file" id="f_delegate_memo" accept=".pdf,.jpg,.jpeg,.png" hidden><span id="delegateMemoName"></span></div></div>
-            <div class="field"><label>رقم الايبان البنكي <span class="req">*</span></label><input type="text" id="f_iban" class="mono" placeholder="SA..." maxlength="24" inputmode="text" required></div>
+            <div class="field"><label>رقم الايبان البنكي <span class="req">*</span></label><input type="text" id="f_iban" class="mono" placeholder="SA..." maxlength="24" inputmode="text"></div>
             <div class="field"><label>اسم البنك</label><input type="text" id="f_bankname" readonly></div>
             <div class="field"><label>رقم الحساب البنكي</label><input type="text" id="f_accountno" class="mono" readonly></div>
             <div class="field"><label>رمز البنك</label><input type="text" id="f_bankcode" class="mono" readonly></div>
