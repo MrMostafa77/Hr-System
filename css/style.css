@@ -3272,7 +3272,7 @@ tr.pay-paid input[disabled],tr.pay-paid select[disabled]{opacity:.65;cursor:not-
 .offer-page .of-h2{margin-top:6px}
 .offer-page .of-table{width:100%;min-width:0;border-collapse:collapse;table-layout:fixed;margin:0 0 6px;background:rgba(255,255,255,.88)}
 .offer-page .of-table th,.offer-page .of-table td{border:1px solid #222;padding:3px 4px;text-align:center;font-size:.95em;line-height:1.45;white-space:normal;word-break:break-word}
-.offer-page .of-table th{font-weight:800;background:rgba(255,255,255,.9)}
+.offer-page .of-table th{font-weight:800;background:#000!important;color:#fff!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .offer-page .of-note{color:#d11;font-weight:800;margin:0 0 4px}
 .offer-page .of-close{text-align:center;margin:0 0 2px}
 .offer-page .of-foot{position:relative;margin-top:auto;height:37mm;flex:0 0 auto}
