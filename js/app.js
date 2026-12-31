@@ -10422,6 +10422,11 @@ const amount=Number(document.getElementById('c_amount').value)||0;
       const cnt=String(r.count==null?'':r.count).trim()===''?'':N(r.count);
       return `<tr><td>${D(i+1)}</td><td>${name}</td><td>${cnt}</td><td><b>${hoursTxt(r.hours)}</b></td><td>${N(p)}</td><td>${N(tax)}</td><td>${N(tot)}</td></tr>`;
     }).join('');
+    // صفوف الإجمالي الشهري: (تكلفة الفرد × العدد) لكل البنود، والعدد الفارغ يُحسب ١
+    const sub=Math.round(rows.reduce((t,r)=>t+(Number(r.price)||0)*(String(r.count==null?'':r.count).trim()===''?1:(Number(r.count)||0)),0)*100)/100;
+    const subVat=Math.round(sub*vr)/100;
+    const totRow=(label,v)=>`<tr class="of-total"><td colspan="6"><b>${label}</b></td><td><b>${N(v)}</b></td></tr>`;
+    const totalsHtml=rows.length?totRow('الإجمالي الشهري قبل الضريبة',sub)+totRow('ضريبة القيمة المضافة ('+D(vr)+'%)',subVat)+totRow('الإجمالي الشهري شامل الضريبة',sub+subVat):'';
     const lines=s=>String(s||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
     const li=(i,t)=>`<div class="of-li"><span class="of-n">${D(i)}.</span><span class="of-t">${t}</span></div>`;
     const methods=lines(S.methods).map((t,i)=>li(i+1,esc(t))).join('');
@@ -10434,7 +10439,7 @@ const amount=Number(document.getElementById('c_amount').value)||0;
       <p class="of-intro">وتقوم منهجية الشركة في تقديم خدماتها على اختيار وتأهيل أفراد الأمن ورفع مستوى الجاهزية والانضباط، مع الإشراف والمتابعة المستمرة لضمان جودة الأداء واستمرارية الخدمة، وذلك من خلال:</p>
       <div class="of-list">${methods}</div>
       <div class="of-h">العرض المالي</div>
-      <table class="of-table"><thead><tr><th style="width:5%">م</th><th style="width:27%">البيان</th><th style="width:7%">عدد</th><th style="width:13%">ساعات العمل</th><th style="width:14%">تكلفة الفرد شهريا</th><th style="width:9%">ضريبة</th><th style="width:25%">اجمالي تكلفة فرد شهري شامل الضريبة</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      <table class="of-table"><thead><tr><th style="width:5%">م</th><th style="width:27%">البيان</th><th style="width:7%">عدد</th><th style="width:13%">ساعات العمل</th><th style="width:14%">تكلفة الفرد شهريا</th><th style="width:9%">ضريبة</th><th style="width:25%">اجمالي تكلفة فرد شهري شامل الضريبة</th></tr></thead><tbody>${rowsHtml}${totalsHtml}</tbody></table>
       ${String(S.note||'').trim()?`<p class="of-note">${esc(S.note)}</p>`:''}
       <div class="of-h">التزاماتنا تجاه العميل</div>
       <div class="of-list">${duties}</div>
